@@ -1,13 +1,23 @@
 /**
- * Прелоадер «лог загрузки по UART» (storyboard §1, docs/motion/preloader.md).
- * Каждая строка печатается в момент реального события загрузки; числа —
- * реальные замеры (время, начертания, размер и формат фона). Неизвестное
- * значение не выдумывается: строка печатается без него.
- * Плашка видна только при html.js; CSS-страховка скрывает её через 4 с.
+ * Прелоадер «Предполётная проверка» (motion system-v2.md S1, заявка F3; токены
+ * motion-tokens.json → signature.preflight). Заменяет лог UART v1.
+ *
+ * Чек-лист из четырёх строк — каждая строка закрывается РЕАЛЬНЫМ событием
+ * загрузки (честность, как в v1): шрифты (document.fonts), сцена (решение о
+ * WebGL), модель (готовность сцены или «в фоне» по таймауту), фон (окружение
+ * или фото). Линейка из 96 штрихов и счётчик 000→100 идут за долей закрытых
+ * строк; между событиями счётчик ползёт к следующей отметке, но не доходит до неё.
+ *
+ * Показывается при первом визите в сессии (sessionStorage site.seen), если
+ * сцена запускается или критический набор не готов за 0,12 с. Выход: пауза на
+ * 100 → штрихи схлопываются в линию → линия растягивается во всю ширину
+ * («горизонт») → стекло уходит вверх (clip-path). Мягкий режим — только
+ * прозрачность. CSS-страховка скрывает плашку через 4 с (main.css).
  */
 import { gsap } from './gsap';
 import { motion, T } from './env';
 import type { PageData } from '../lib/page-data';
+import { signature } from '../../motion-tokens.json';
 
 export interface PreloaderSignals {
   fonts: Promise<unknown>;
@@ -20,22 +30,16 @@ export interface PreloaderSignals {
 }
 
 export interface PreloaderResult {
-  /** Плашка с логом показывалась (тогда фото «садится» после неё). */
+  /** Плашка показывалась (тогда вход героя идёт с перекрытием после неё). */
   shown: boolean;
 }
 
 const SEEN_KEY = 'site.seen';
+const PF = signature.preflight;
 
-/** Подстановка {x}; неизвестное значение убирается вместе с единицей («{kb} КБ»). */
-function fill(tpl: string, vars: Record<string, string | number | undefined>): string {
-  return tpl
-    .replace(/\{(\w+)\}(\s*(?:КБ|KB))?/g, (_m, key: string, unit = '') => {
-      const v = vars[key];
-      return v === undefined ? '' : `${v}${unit}`;
-    })
-    .replace(/\s{2,}/g, ' ')
-    .replace(/:\s+…/, ': …');
-}
+type CheckId = 'fonts' | 'scene' | 'model' | 'background';
+
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export async function runPreloader(
   data: PageData,
@@ -50,18 +54,17 @@ export async function runPreloader(
     } catch {
       /* приватный режим */
     }
+    html.classList.add('preloader-done');
     return { shown };
   };
   if (!root || html.classList.contains('no-preloader')) return done(false);
-  const log = root.querySelector<HTMLElement>('.preloader__log')!;
-  const L = data.preloader;
-  const P = T.preloader;
+  const L = data.preflight ?? {};
   const reduced = motion.reduced;
 
-  // Критический набор готов за 0,12 с — лог не показываем, плашка просто гаснет.
+  // Сцены нет и критический набор готов за 0,12 с — проверку не показываем.
   const quick = await Promise.race([
     Promise.all([signals.fonts, signals.bg]).then(() => true),
-    new Promise<false>((r) => setTimeout(() => r(false), P.showIfNotReadyAfter * 1000)),
+    wait(T.preloader.showIfNotReadyAfter * 1000).then(() => false),
   ]);
   if (quick && !signals.scene) {
     await gsap.to(root, { opacity: 0, duration: T.duration.reducedFade, ease: 'none' });
@@ -69,102 +72,118 @@ export async function runPreloader(
   }
 
   const shownAt = performance.now();
-  root.classList.add('is-logging');
+  root.classList.add('is-checking');
+  const count = root.querySelector<HTMLElement>('[data-preflight-count]');
+  const ruler = root.querySelector<HTMLElement>('[data-preflight-ruler]');
+  const horizon = root.querySelector<HTMLElement>('[data-preflight-horizon]');
+  const glass = root.querySelector<HTMLElement>('.preflight');
 
-  /* очередь строк: не чаще одной за 0,07 с */
-  const queue: string[] = [];
-  let pumping: Promise<void> | null = null;
-  const pump = async () => {
-    while (queue.length) {
-      const line = queue.shift()!;
-      const row = document.createElement('span');
-      row.className = 'preloader__line';
-      row.textContent = line;
-      log.querySelector('.preloader__cursor')?.remove();
-      log.append(row);
-      if (!reduced && !document.hidden) {
-        gsap.fromTo(
-          row,
-          { opacity: 0, y: P.lineIn.fromY },
-          { opacity: 1, y: 0, duration: P.lineIn.duration, ease: 'tap' },
-        );
-        await new Promise((r) => setTimeout(r, T.stagger.preloaderLineMinInterval * 1000));
-      }
-    }
-    pumping = null;
+  /* ---------- чек-лист ---------- */
+  const total = 4;
+  let closed = 0;
+  const close = (id: CheckId, value: string, state: 'ok' | 'warn' = 'ok') => {
+    const row = root.querySelector<HTMLElement>(`[data-check="${id}"]`);
+    if (!row || row.dataset.state) return;
+    row.dataset.state = state;
+    const val = row.querySelector<HTMLElement>('[data-check-val]');
+    if (val) val.textContent = value;
+    closed += 1;
   };
-  const print = (line: string, info = true) => {
-    queue.push(info ? `I (${Math.round(performance.now())}) ${line}` : line);
-    pumping ??= pump();
-  };
+  const ok = L.ok ?? 'OK';
 
-  print(L.boot1 ?? '', false);
-  print(L.boot2 ?? '', false);
-  print(fill(L.boot ?? '', { build: data.build, lang: data.lang }));
-  print(fill(L.content ?? '', { projects: data.projects }));
+  void signals.fonts.then(() => close('fonts', ok));
+  void signals.bg.then(() => close('background', ok));
+  if (signals.gl === 'ok') close('scene', ok);
+  else close('scene', L.static ?? '—', 'warn');
 
-  const fontsLine = signals.fonts.then(() => {
-    const faces = Array.from(document.fonts).filter((f) => f.status === 'loaded').length;
-    print(fill(L.fonts ?? '', { faces: faces || undefined }));
-  });
-  const bgLine = signals.bg.then((bg) => {
-    if (bg && 'env' in bg) print(fill(L.bgEnv ?? '', { preset: bg.env }));
-    else print(fill(L.bg ?? '', bg ? { w: bg.w, h: bg.h, fmt: bg.fmt } : {}));
-  });
-  if (signals.gl === 'ok') print(L.gl ?? '');
-  else print(`W (${Math.round(performance.now())}) ${L.glNo ?? ''}`, false);
-
-  const deadline = new Promise<'late'>((r) => setTimeout(() => r('late'), P.maxVisible * 1000));
-  const sceneLine = signals.scene
-    ? Promise.race([signals.scene.then(() => 'ok' as const), deadline]).then((res) => {
-        if (res === 'ok') print(fill(L.model ?? '', {}));
-        else print(`W (${Math.round(performance.now())}) ${L.modelLate ?? ''}`, false);
+  const deadline = wait(PF.maxVisible * 1000).then(() => 'late' as const);
+  const modelDone = signals.scene
+    ? Promise.race([signals.scene.then((r) => (r ? 'ok' : 'no')), deadline]).then((res) => {
+        if (res === 'ok') close('model', ok);
+        else close('model', res === 'late' ? (L.late ?? '…') : (L.static ?? '—'), 'warn');
       })
-    : Promise.resolve();
+    : Promise.resolve(close('model', L.static ?? '—', 'warn'));
 
-  await Promise.race([Promise.all([fontsLine, bgLine, sceneLine]), deadline]);
-  print(
-    motion.source === 'user' || motion.source === 'url'
-      ? fill(L.motionUser ?? '', { mode: motion.mode })
-      : motion.source === 'system'
-        ? (L.motionSystem ?? '')
-        : fill(L.motion ?? '', { mode: signals.gl === 'ok' ? 'full' : 'lite' }),
-  );
-  print(L.ready ?? '');
-  await (pumping ?? Promise.resolve());
-  const cursor = document.createElement('span');
-  cursor.className = 'preloader__cursor';
-  cursor.textContent = '▌';
-  log.lastElementChild?.append(cursor);
+  /* ---------- счётчик и линейка ---------- */
+  // Отображаемая доля догоняет закрытые строки; между событиями ползёт к следующей
+  // отметке, но останавливается на 85 % пути до неё (не обещает того, чего нет).
+  let shown = 0;
+  let raf: number | undefined;
+  const paint = () => {
+    const target = closed / total;
+    const ceiling = closed < total ? target + (0.85 / total) * 0.6 : 1;
+    const speed = closed < total ? 0.04 : 0.18;
+    shown += (Math.max(target, Math.min(ceiling, shown + 0.004)) - shown) * speed;
+    if (closed >= total && 1 - shown < 0.004) shown = 1;
+    const pct = Math.round(shown * 100);
+    if (count) count.textContent = String(pct).padStart(PF.counterDigits, '0');
+    root.style.setProperty('--pf', shown.toFixed(4));
+    if (shown < 1) raf = requestAnimationFrame(paint);
+  };
+  if (reduced) {
+    // Мягкий режим: без «ползущих» чисел — значение меняется только по событиям.
+    const step = () => {
+      const pct = Math.round((closed / total) * 100);
+      if (count) count.textContent = String(pct).padStart(PF.counterDigits, '0');
+      root.style.setProperty('--pf', String(closed / total));
+    };
+    const id = setInterval(step, 120);
+    await Promise.race([
+      Promise.all([signals.fonts, signals.bg, modelDone]).then(() => undefined),
+      deadline,
+    ]);
+    clearInterval(id);
+    step();
+  } else {
+    requestAnimationFrame(paint);
+    await Promise.race([
+      Promise.all([signals.fonts, signals.bg, modelDone]).then(() => undefined),
+      deadline,
+    ]);
+    // Дождаться, пока счётчик докатится до 100 (≤ 0,6 с).
+    const until = performance.now() + 600;
+    while (shown < 1 && performance.now() < until) await wait(30);
+    if (raf !== undefined) cancelAnimationFrame(raf);
+    shown = 1;
+    if (count) count.textContent = '100';
+    root.style.setProperty('--pf', '1');
+  }
 
-  // Минимум 0,6 с показа — без вспышки.
-  const left = P.minVisible * 1000 - (performance.now() - shownAt);
-  if (left > 0) await new Promise((r) => setTimeout(r, left));
+  // Не меньше minVisible — без вспышки.
+  const left = PF.minVisible * 1000 - (performance.now() - shownAt);
+  if (left > 0) await wait(left);
 
-  // Выход: строки уходят вверх, плашка сворачивается к верхнему краю.
-  const lines = Array.from(log.children).reverse();
   if (reduced || document.hidden) {
     await gsap.to(root, { opacity: 0, duration: T.duration.reducedFade, ease: 'none' });
     return done(true);
   }
-  const tl = gsap.timeline();
-  tl.to(
-    lines,
-    { opacity: 0, y: -8, duration: P.exit.duration, ease: 'fold', stagger: P.exit.linesStagger },
-    0,
-  );
-  tl.to(
-    root.querySelector('.preloader__plate'),
-    {
+
+  /* ---------- выход: линейка → горизонт → стекло вверх ---------- */
+  const tl = gsap.timeline({ delay: PF.holdAt100 });
+  if (ruler)
+    tl.to(ruler, {
       scaleY: 0,
-      transformOrigin: 'top center',
-      duration: P.exit.duration,
-      ease: 'fold',
-    },
-    0.1,
-  );
+      duration: PF.collapse.duration,
+      ease: PF.collapse.ease,
+      transformOrigin: '50% 50%',
+    });
+  if (horizon)
+    tl.fromTo(
+      horizon,
+      { scaleX: 0.6, opacity: 1 },
+      { scaleX: 1, duration: PF.horizon.duration, ease: PF.horizon.ease },
+      '<0.15',
+    ).to(horizon, { opacity: 0, duration: 0.5, ease: 'none' }, '>-0.1');
+  const panelAt = PF.holdAt100 + PF.collapse.duration + 0.15;
+  if (glass)
+    tl.fromTo(
+      glass,
+      { clipPath: PF.plateExit.clipPath[0] },
+      { clipPath: PF.plateExit.clipPath[1], duration: PF.plateExit.duration, ease: 'glide' },
+      panelAt - PF.holdAt100,
+    );
   tl.eventCallback('onComplete', () => root.remove());
-  // Фото начинает «садиться» с перекрытием (delay.preloaderToBg = −0,35 от конца сворачивания).
-  await new Promise((r) => setTimeout(r, (0.1 + P.exit.duration + T.delay.preloaderToBg) * 1000));
+  // Вход героя и подлёт дрона — с перекрытием (droneOverlap −0,4 с от конца стекла).
+  await wait((panelAt + PF.plateExit.duration + PF.droneOverlap) * 1000);
   return done(true, false);
 }

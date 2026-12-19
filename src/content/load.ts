@@ -7,12 +7,15 @@ import {
   creditsSchema,
   DRAFT_MARKERS,
   droneForPageSchema,
+  modelsManifestSchema,
   projectSchema,
   siteSchema,
   tagsSchema,
   uiSchema,
   type CreditsData,
   type DroneForPage,
+  type I18nText,
+  type ModelsManifest,
   type ProjectData,
   type SiteData,
   type TagsData,
@@ -36,12 +39,36 @@ const rootFiles = import.meta.glob<unknown>(
   { eager: true, import: 'default' },
 );
 
+const manifestFiles = import.meta.glob<unknown>('/assets/models/projects/manifest.json', {
+  eager: true,
+  import: 'default',
+});
+
+export const MODELS_DIR = 'assets/models/projects';
+
+/** Глава-витрина, собранная из project.json → showcase и manifest.json моделей. */
+export interface Showcase {
+  /** Ключ в manifest.json. */
+  key: string;
+  /** Путь к GLB от корня репозитория. */
+  model: string;
+  poster: { assembled: string; exploded: string | null };
+  tagline: I18nText;
+  /** Короткое название для рейки и меню. */
+  shortTitle: I18nText;
+  hotspots: { id: string; label: I18nText }[];
+  temporary: boolean;
+  alt: I18nText | null;
+}
+
 export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export interface Project extends ProjectData {
   slug: string;
   /** Путь к файлу от корня репозитория — для сообщений. */
   file: string;
+  /** Глава-витрина (есть showcase и модель в manifest), иначе null. */
+  chapter: Showcase | null;
 }
 
 export interface Content {
@@ -54,6 +81,8 @@ export interface Content {
   drone: DroneForPage | null;
   /** Все проекты, отсортированы по order, затем по slug. */
   projects: Project[];
+  /** manifest.json моделей проектов (ведут 3D); null — файла нет или он не читается. */
+  models: ModelsManifest | null;
   /** Предупреждения: маркеры [УТОЧНИТЬ]/[ЗАПОЛНИТЬ]/[ЧЕРНОВИК] и мягкие правила. */
   warnings: string[];
 }
@@ -105,6 +134,15 @@ export function loadContent(opts: LoadOptions = {}): Content {
     warnings.push(...soft.map((w) => `${w} (выноски не выводятся)`));
   }
 
+  // manifest.json моделей ведут 3D: ошибка в нём убирает модели глав (остаются постеры/текст).
+  let models: ModelsManifest | null = null;
+  const manifestRaw = manifestFiles['/assets/models/projects/manifest.json'];
+  if (manifestRaw !== undefined) {
+    const soft: string[] = [];
+    models = check(modelsManifestSchema, manifestRaw, `${MODELS_DIR}/manifest.json`, soft) ?? null;
+    warnings.push(...soft.map((w) => `${w} (главы-витрины без моделей)`));
+  }
+
   const projects: Project[] = [];
   for (const [key, raw] of Object.entries(projectFiles)) {
     const file = key.slice(1);
@@ -117,7 +155,7 @@ export function loadContent(opts: LoadOptions = {}): Content {
     }
     const data = check(projectSchema, raw, file, problems);
     if (!data) continue;
-    projects.push({ ...data, slug, file });
+    projects.push({ ...data, slug, file, chapter: chapterOf(data, file, models, warnings) });
     findMarkers(raw, file, '', warnings);
   }
 
@@ -152,5 +190,51 @@ export function loadContent(opts: LoadOptions = {}): Content {
     throw new ContentError(warnings.map((w) => `[STRICT] ${w}`));
   }
 
-  return { site: site!, ui: ui!, credits: credits!, tags: tags!, drone, projects, warnings };
+  return { site: site!, ui: ui!, credits: credits!, tags: tags!, drone, projects, models, warnings };
+}
+
+/** project.json → showcase + manifest → глава; чего нет в контенте — берётся из manifest. */
+function chapterOf(
+  p: ProjectData,
+  file: string,
+  models: ModelsManifest | null,
+  warnings: string[],
+): Showcase | null {
+  const sc = p.showcase;
+  if (!sc) return null;
+  const entry = models?.projects[sc.model];
+  if (!entry) {
+    warnings.push(`${file} → showcase.model: «${sc.model}» нет в ${MODELS_DIR}/manifest.json`);
+    return null;
+  }
+  const previews = (entry.previews ?? []).map((x) => `${MODELS_DIR}/${x}`);
+  const assembled = sc.poster?.assembled ?? previews[0];
+  if (!assembled) {
+    warnings.push(`${file} → showcase: нет постера (poster и manifest.previews пусты)`);
+    return null;
+  }
+  const nodeIds = (entry.hotspots ?? []).map((h) => h.node.replace(/^hotspot_/, ''));
+  const hotspots =
+    sc.hotspots ??
+    (entry.hotspots ?? [])
+      .filter((h) => h.label)
+      .slice(0, 4)
+      .map((h) => ({ id: h.node.replace(/^hotspot_/, ''), label: h.label! }));
+  for (const h of hotspots)
+    if (!nodeIds.includes(h.id))
+      warnings.push(`${file} → showcase.hotspots: «${h.id}» — в модели нет узла hotspot_${h.id}`);
+  if (!sc.tagline) warnings.push(`${file} → showcase.tagline: нет — выводится summary`);
+  return {
+    key: sc.model,
+    model: `${MODELS_DIR}/${entry.file}`,
+    poster: {
+      assembled,
+      exploded: sc.poster ? (sc.poster.exploded ?? null) : (previews[1] ?? null),
+    },
+    tagline: sc.tagline ?? p.summary,
+    shortTitle: sc.shortTitle ?? p.title,
+    hotspots,
+    temporary: sc.temporaryModel ?? entry.temporary ?? true,
+    alt: entry.alt ?? null,
+  };
 }

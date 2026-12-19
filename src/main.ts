@@ -5,6 +5,7 @@
  */
 import 'virtual:tokens.css';
 import './styles/main.css';
+import './styles/hybrid.css';
 import { readPageData, type PageData } from './lib/page-data';
 import { startScene, type SceneBridge } from './lib/scene-bridge';
 import { initLangSwitch, type SwitchHooks } from './i18n/switch';
@@ -18,6 +19,10 @@ import { runPreloader } from './motion/preloader';
 import { initProjectIndex } from './ui/project-index';
 import { initMotionToggle } from './ui/motion-toggle';
 import { createCallouts } from './ui/callouts';
+import { initMenu } from './ui/menu';
+import { initRail } from './ui/rail';
+import { initShowcase } from './ui/showcase';
+import { initOdometers } from './motion/odometer';
 
 /** Фон для строки прелоадера: фото (размер и формат) или пресет окружения WebGL/CSS. */
 function bgSignal(): Promise<{ w: number; h: number; fmt: string } | { env: string } | null> {
@@ -72,7 +77,10 @@ function applyMotionMode(): void {
 async function bootHome(data: PageData): Promise<void> {
   const box = document.querySelector<HTMLElement>('[data-callouts]');
   const callouts = box ? createCallouts(box) : null;
-  const scene: SceneBridge = startScene(data, callouts);
+  let showcase: ReturnType<typeof initShowcase> = null;
+  safe('showcase', () => (showcase = initShowcase()));
+  safe('rail', initRail);
+  const scene: SceneBridge = startScene(data, callouts, showcase);
 
   const result = await runPreloader(data, {
     fonts: document.fonts.ready,
@@ -110,12 +118,16 @@ function boot(): void {
   // Первым: снять исходные тексты до разбиения заголовков на слова.
   safe('langSwitch', () => initLangSwitch(data, hooks));
   safe('motionToggle', initMotionToggle);
+  safe('menu', initMenu);
   safe('projectIndex', initProjectIndex);
   safe('anchors', initAnchors);
   safe('motionMode', applyMotionMode);
   safe('magnet', initMagnet);
   // Появления — после загрузки шрифтов: SplitText режет строки по настоящим метрикам.
-  void fontsSettled().then(() => safe('scrollReveals', () => initScrollReveals()));
+  void fontsSettled().then(() => {
+    safe('scrollReveals', () => initScrollReveals());
+    safe('odometers', () => initOdometers());
+  });
   motion.onChange(() => {
     safe('killReveals', killScrollReveals);
     safe('motionMode', applyMotionMode);

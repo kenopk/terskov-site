@@ -58,7 +58,7 @@ try {
   if (!entry) throw new Error('В манифесте Vite нет src/main.ts');
   // Пути от корня сайта; пререндер сам добавит base или «../».
   const fontFiles = [...(entry.assets ?? []), ...Object.values(manifest).map((m) => m.file)];
-  const preloadFont = fontFiles.find((f) => /Commissioner-VF.*\.woff2$/.test(f));
+  const preloadFont = fontFiles.find((f) => /Geologica-VF.*\.woff2$/.test(f));
   const assets = {
     js: [entry.file],
     css: entry.css ?? [],

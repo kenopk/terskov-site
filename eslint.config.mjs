@@ -71,6 +71,11 @@ export default tseslint.config(
     languageOptions: { globals: node },
   },
   {
+    // Инструменты дизайнеров объявляют глобальные имена комментарием /* global … */.
+    files: ['docs/**/tools/**/*.mjs'],
+    rules: { 'no-redeclare': ['error', { builtinGlobals: false }] },
+  },
+  {
     files: ['src/**/*.ts'],
     languageOptions: { globals: browser },
   },

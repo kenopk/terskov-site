@@ -719,8 +719,7 @@
     ],
     "still": {
       "src": "assets/models/renders/drone-hero.webp",
-      "fallbackSrc": "assets/models/renders/drone-hero.png",
-      "fileExists": false,
+      "fileExists": true,
       "transparentBackground": true,
       "intrinsicSize": {
         "width": 1200,
@@ -732,10 +731,11 @@
       },
       "widthVw": 60,
       "alt": {
-        "ru": "Беспилотник самолётного типа над полем (временная модель)",
-        "en": "Fixed-wing VTOL drone above the field (temporary model)"
+        "ru": "Беспилотник самолётного типа (временная модель)",
+        "en": "Fixed-wing VTOL drone (temporary model)"
       },
-      "$comment": "Рендер самой модели с прозрачным фоном при освещении из lighting; накладывается на фото поверх CSS. Будет сделан после скачивания модели (рендер из three.js, не нейросеть)."
+      "$comment": "Кадр модели drone.glb в позе героя (sections.items.hero.rotationDeg), прозрачный фон (WebP с альфой), свет «дня в стратосфере» (солнце слева-сверху, холодный контровой) — ложится на CSS-фолбэк фона героя. Программный растеризатор: node assets/models/src/render-drone.mjs (не нейросеть, не снимок сцены сайта). Модель вписана на 92 % ширины кадра; размер на странице — widthVw.",
+      "bytes": 22620
     },
     "procedural": {
       "enabled": true,
@@ -900,7 +900,21 @@
         "radialSegments": 24
       }
     },
-    "photoOnly": true
+    "photoOnly": true,
+    "stillNight": {
+      "src": "assets/models/renders/drone-night.webp",
+      "bytes": 16832,
+      "transparentBackground": false,
+      "intrinsicSize": {
+        "width": 1200,
+        "height": 800
+      },
+      "alt": {
+        "ru": "Беспилотник самолётного типа на тёмном фоне (временная модель)",
+        "en": "Fixed-wing VTOL drone on a dark background (temporary model)"
+      },
+      "$comment": "Запасной кадр для ночных глав и проверка вида на тёмной сцене гибрида: ключ #F2F6FF, контровой #9FD8FF, полоса горизонта (свет дрона направления Б). Тот же скрипт render-drone.mjs."
+    }
   },
   "verifyAfterDownload": [
     "model.forwardAxis и rotationOffsetDeg — куда смотрит нос (у Sketchfab-моделей часто +Y вверх, нос по −Z или +X)",
@@ -930,14 +944,20 @@
     },
     "status": "candidate-not-downloaded"
   },
-  "ownModelCredits": {
-    "$comment": "Атрибуция собственной модели. Поле credits страницы (src/content/schema.ts → droneForPageSchema) требует source — https-адрес источника, которого у собственной модели нет; поэтому блок временно лежит здесь, а страница «Авторы и лицензии» показывает пункт kind=model из content/credits.json. Заявка full-stack на доске: сделать credits.source необязательным — тогда блок переименовать в credits.",
-    "title": "Модель беспилотника самолётного типа (VTOL)",
-    "titleEn": "Fixed-wing VTOL drone model",
-    "author": "Команда сайта по заказу владельца (Терсков А. И.)",
-    "authorEn": "Site team, commissioned by the owner (A. I. Terskov)",
-    "license": "Собственная разработка, сторонние файлы не используются",
-    "licenseEn": "Own work, no third-party files",
+  "credits": {
+    "$comment": "Атрибуция собственной модели (страница «Авторы и лицензии»). Схема: src/content/schema.ts → droneForPageSchema.credits — title/author/license как {ru,en}, source необязателен (внешнего источника нет), changes {ru,en}.",
+    "title": {
+      "ru": "Модель беспилотника самолётного типа (VTOL)",
+      "en": "Fixed-wing VTOL drone model"
+    },
+    "author": {
+      "ru": "Команда сайта по заказу владельца (Терсков А. И.)",
+      "en": "Site team, commissioned by the owner (A. I. Terskov)"
+    },
+    "license": {
+      "ru": "Собственная разработка, сторонние файлы не используются",
+      "en": "Own work, no third-party files"
+    },
     "changes": {
       "ru": "Модель построена кодом (three.js) и временная — до утверждения владельцем.",
       "en": "Built with code (three.js); temporary until approved by the owner."

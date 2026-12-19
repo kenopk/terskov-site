@@ -102,6 +102,10 @@ export function initAnchors(): void {
     const target = id ? document.getElementById(id) : null;
     if (!target) return;
     ev.preventDefault();
+    // Глава в горизонтальной ленте (телефон): сначала сдвинуть ленту к ней.
+    const ribbon = target.closest<HTMLElement>('[data-chapters]');
+    if (ribbon && ribbon.scrollWidth > ribbon.clientWidth)
+      ribbon.scrollTo({ left: target.offsetLeft - ribbon.offsetLeft, behavior: 'auto' });
     scrollToTarget(target, () => {
       if (
         !target.hasAttribute('tabindex') &&

@@ -211,7 +211,11 @@ export function runEnvTests(test, near, droneConfig) {
       }
     }
     const s = P.sectionAtmospheres(P.PRESETS.stratosphere, IDS);
-    assert.ok(droneLighting(P.PRESETS.stratosphere, s[3]).keyIntensity > droneLighting(P.PRESETS.stratosphere, s[5]).keyIntensity * 0.99);
+    // Гибрид: день в герое ярче ночи у витрин; ночью ключ — холодная луна.
+    const day = droneLighting(P.PRESETS.stratosphere, s[0]);
+    const nightS = droneLighting(P.PRESETS.stratosphere, s[2]);
+    assert.ok(day.keyIntensity > nightS.keyIntensity, 'день ярче ночи');
+    assert.ok(nightS.keyColor[2] >= nightS.keyColor[0], 'ночью у витрин ключ холодный');
     const night = droneLighting(P.PRESETS.relief, P.sectionAtmospheres(P.PRESETS.relief, IDS)[0]);
     assert.ok(night.keyColor[2] > night.keyColor[0], 'ночью ключ холодный');
   });

@@ -5,7 +5,8 @@
  * Заголовок и чанки GLB, ≤ 600 КБ, 5–40 тыс. треугольников, расширения
  * (только известные three без декодеров), узлы из manifest (взрыв, якоря,
  * эффекты, pose_passport), ≤ 4 якоря, нет узлов-«надписей», загрузка через
- * GLTFLoader, клипы explode + свой, центр габарита около 0.
+ * GLTFLoader, клипы explode + свой, центр габарита около 0; облегчённый
+ * вариант lite (≤ 15 тыс. треуг., те же узлы и клипы) и постеры WebP ≤ 60 КБ.
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -75,6 +76,42 @@ for (const [slug, e] of Object.entries(manifest.projects)) {
   const s = box.getSize(new Vector3());
   ok(c.length() < 0.02 * Math.max(s.x, s.y, s.z) + 1e-3, `центр габарита ≈ 0 (${c.toArray().map((v) => v.toFixed(3)).join(', ')})`);
   ok(e.caption?.ru === 'модель временная' && e.caption?.en === 'temporary model', 'подпись «модель временная»');
+  ok(names.has('pose_passport') && e.posePassport === 'pose_passport', 'узел pose_passport в GLB и в manifest');
+
+  // Облегчённый вариант для телефона.
+  const lf = e.lite && resolve(dir, e.lite.file);
+  ok(!!lf && existsSync(lf), `lite: ${e.lite?.file ?? 'нет записи'}`);
+  if (lf && existsSync(lf)) {
+    const lb = readFileSync(lf);
+    const ljl = lb.readUInt32LE(12);
+    const lj = JSON.parse(new TextDecoder().decode(lb.subarray(20, 20 + ljl)));
+    let lt = 0;
+    for (const m of lj.meshes) for (const p of m.primitives) lt += lj.accessors[p.indices].count / 3;
+    ok(lt <= 15000 && lt < tris, `lite: треугольников ${lt} (≤ 15 тыс., меньше полной)`);
+    ok(lb.length === e.lite.bytes && lt === e.lite.triangles, 'lite: размер и треугольники совпадают с manifest');
+    ok(lb.length < buf.byteLength, `lite: ${(lb.length / 1024).toFixed(1)} КиБ < полной`);
+    const lnames = new Set(lj.nodes.map((n) => n.name));
+    const lmiss = [...names].filter((n) => n && !lnames.has(n) && !/__/.test(n));
+    ok(lmiss.length === 0, `lite: те же узлы (части, якоря, fx, pose_passport)${lmiss.length ? ': нет ' + lmiss.join(', ') : ''}`);
+    try {
+      const lg = await loadGLB(lf);
+      const ln = lg.animations.map((a) => a.name).join(',');
+      ok(ln === clipNames.join(','), `lite: GLTFLoader, клипы ${ln}`);
+    } catch (err) {
+      ok(false, `lite: GLTFLoader: ${err.message}`);
+    }
+  }
+
+  // Постеры (режим без WebGL).
+  for (const k of ['assembled', 'exploded']) {
+    const pf = e.poster?.[k] && resolve(dir, e.poster[k]);
+    const exists = !!pf && existsSync(pf);
+    ok(exists, `постер ${k}: ${e.poster?.[k] ?? 'нет записи'}`);
+    if (!exists) continue;
+    const pb = readFileSync(pf);
+    ok(pb.subarray(0, 4).toString() === 'RIFF' && pb.subarray(8, 12).toString() === 'WEBP', `постер ${k}: WebP`);
+    ok(pb.length <= 60 * 1024, `постер ${k}: ${(pb.length / 1024).toFixed(1)} КиБ ≤ 60`);
+  }
 }
 console.log(fail ? `ОШИБОК: ${fail}` : 'всё в порядке');
 process.exit(fail ? 1 : 0);

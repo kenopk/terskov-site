@@ -11,5 +11,48 @@
   "tags": ["pcb", "drones"],
   "links": [],
   "order": 10,
-  "featured": true
+  "featured": true,
+  "showcase": {
+    "model": "flight-controller-pixhawk",
+    "shortTitle": {
+      "ru": "Полётный контроллер",
+      "en": "Flight controller"
+    },
+    "tagline": {
+      "ru": "Свой полётный контроллер для дрона на основе схемотехники Pixhawk",
+      "en": "My own drone flight controller, based on the Pixhawk schematics"
+    },
+    "hotspots": [
+      {
+        "id": "mcu",
+        "label": {
+          "ru": "главный микроконтроллер",
+          "en": "main microcontroller"
+        }
+      },
+      {
+        "id": "sensors",
+        "label": {
+          "ru": "датчики на плате",
+          "en": "on-board sensors"
+        },
+        "_check": "Какие датчики будут на плате, владелец не сообщал; подпись общая."
+      },
+      {
+        "id": "ports",
+        "label": {
+          "ru": "разъёмы периферии",
+          "en": "peripheral connectors"
+        }
+      },
+      {
+        "id": "case",
+        "label": {
+          "ru": "корпус с крышкой",
+          "en": "case with lid"
+        }
+      }
+    ],
+    "temporaryModel": true
+  }
 }

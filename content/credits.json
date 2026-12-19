@@ -26,10 +26,17 @@
     },
     {
       "kind": "font",
-      "title": "Commissioner",
-      "author": "Kostas Bartsokas (The Commissioner Project Authors)",
+      "title": "Geologica",
+      "author": "Monokrom (Sindre Bremnes, Frode Helland)",
       "license": "SIL Open Font License 1.1",
-      "url": "https://github.com/kosbarts/Commissioner"
+      "url": "https://github.com/google/fonts/tree/main/ofl/geologica"
+    },
+    {
+      "kind": "font",
+      "title": "Geist Mono",
+      "author": "Vercel",
+      "license": "SIL Open Font License 1.1",
+      "url": "https://github.com/google/fonts/tree/main/ofl/geistmono"
     },
     {
       "kind": "library",

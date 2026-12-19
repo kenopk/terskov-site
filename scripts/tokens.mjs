@@ -87,13 +87,74 @@ export function tokensToCss(design, motion) {
       add(`--${group}-${slug(k)}`, v);
     }
   }
+  // v0.5: варианты для телефона (type.*.size-phone, weight-phone, lineHeight-phone).
+  for (const [k, v] of Object.entries(design.type ?? {})) {
+    if (typeof v !== 'object' || v === null) continue;
+    const t = /** @type {any} */ (v);
+    add(`--type-${slug(k)}-size-phone`, t['size-phone']);
+    add(`--type-${slug(k)}-weight-phone`, t['weight-phone']);
+    add(`--type-${slug(k)}-lh-phone`, t['lineHeight-phone']);
+  }
+
+  // v0.5 «гибрид»: стекло — имена переменных заданы в самих токенах (поле css).
+  // Альфа плашки зависит от фазы неба: по умолчанию день, фазы — правилами ниже.
+  /** @type {Record<string, Record<string, string | number>>} */
+  const phases = {};
+  const glass = /** @type {any} */ (design.glass ?? {});
+  for (const [k, v] of Object.entries(glass)) {
+    if (k === 'alpha') {
+      for (const [ak, av] of Object.entries(/** @type {any} */ (v))) {
+        const css = /** @type {any} */ (av)?.css;
+        const value = /** @type {any} */ (av)?.value;
+        const phase = /^plate-(day|night|dawn)$/.exec(ak)?.[1];
+        if (phase) {
+          (phases[phase] ??= {})[css] = value;
+          if (phase === 'day') add(css, value);
+        } else if (css) add(css, value);
+      }
+    } else if (v && typeof v === 'object' && /** @type {any} */ (v).css)
+      add(/** @type {any} */ (v).css, /** @type {any} */ (v).value);
+  }
+  if (glass.blur?.phone) add('--glass-blur-phone', glass.blur.phone);
+
+  // Рейка, подписи узлов, линии, HUD — плоско: --rail-*, --hotspot-*, --line-*.
+  // Описания словами («auto (justify-content…)», «scale 1 → 1.8, …») — не значения CSS, пропускаем.
+  const prose = (/** @type {unknown} */ v) =>
+    typeof v === 'string' && /[А-Яа-яЁё→]|, offset |^auto \(/.test(v);
+  const addCss = (/** @type {string} */ n, /** @type {unknown} */ v) => {
+    if (!prose(v)) add(n, v);
+  };
+  const rail = /** @type {any} */ (design.rail ?? {});
+  for (const k of ['width', 'height', 'right']) addCss(`--rail-${k}`, rail[k]);
+  for (const [k, v] of Object.entries(rail.tick ?? {})) addCss(`--rail-tick-${slug(k)}`, v);
+  for (const [k, v] of Object.entries(rail.color ?? {})) addCss(`--rail-color-${slug(k)}`, v);
+  const hotspot = /** @type {any} */ (design.hotspot ?? {});
+  for (const part of ['dot', 'ring'])
+    for (const [k, v] of Object.entries(hotspot[part] ?? {}))
+      addCss(`--hotspot-${part}-${slug(k)}`, v);
+  if (hotspot.label?.offset) addCss('--hotspot-offset', hotspot.label.offset);
+  for (const [k, v] of Object.entries(design.line ?? {}))
+    if (k !== 'note') addCss(`--line-${slug(k)}`, v);
+  const bracket = /** @type {any} */ (design.lidar ?? {}).bracket;
+  if (bracket)
+    for (const k of ['size', 'stroke', 'color', 'pad']) addCss(`--bracket-${k}`, bracket[k]);
+
   for (const [k, v] of Object.entries(motion.easing ?? {}))
     add(`--ease-${slug(k)}`, /** @type {any} */ (v).css);
   for (const [k, v] of Object.entries(motion.duration ?? {})) add(`--dur-${slug(k)}`, `${v}s`);
 
+  const phaseCss = Object.entries(phases)
+    .filter(([ph]) => ph !== 'day')
+    .map(
+      ([ph, map]) =>
+        `html[data-sky='${ph}'] {\n${Object.entries(map)
+          .map(([n, v]) => `  ${n}: ${v};`)
+          .join('\n')}\n}\n`,
+    )
+    .join('');
   return `/* Сгенерировано из design-tokens.json и motion-tokens.json (scripts/tokens.mjs). Не править вручную. */\n:root {\n${vars
     .map(([n, v]) => `  ${n}: ${v};`)
-    .join('\n')}\n}\n`;
+    .join('\n')}\n}\n${phaseCss}`;
 }
 
 /** @returns {import('vite').Plugin} */

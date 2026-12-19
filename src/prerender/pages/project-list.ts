@@ -14,8 +14,10 @@ export function projectIndex(
   ctx: Ctx,
   projects: Project[],
   idPrefix: string,
-  /** Уровень заголовка строки: h3 под h2 секции на главной, h2 сразу под h1 на «Все проекты» (QA П3-1). */
-  level: 2 | 3 = 3,
+  /** Уровень заголовка строки: h4 под h3 индекса на главной, h2 сразу под h1 на «Все проекты» (QA П3-1). */
+  level: 2 | 3 | 4 = 3,
+  /** Проекты с главой-витриной на этой странице: строка получает ссылку «Смотреть главу». */
+  chapters: ReadonlySet<string> = new Set(),
 ): SafeHtml {
   const { ui } = ctx.content;
   const pl = ui.projectList;
@@ -25,13 +27,13 @@ export function projectIndex(
       ><span>${tx(ctx, pl.colStatus)}</span><span></span>
     </div>
     <ul class="pindex__list" role="list">
-      ${projects.map((p) => row(ctx, p, `${idPrefix}-${p.slug}`, level))}
+      ${projects.map((p) => row(ctx, p, `${idPrefix}-${p.slug}`, level, chapters.has(p.slug)))}
     </ul>
     <p class="pindex__indicator" aria-hidden="true" data-pindex-indicator></p>
   </div>`;
 }
 
-function row(ctx: Ctx, p: Project, id: string, level: 2 | 3): SafeHtml {
+function row(ctx: Ctx, p: Project, id: string, level: 2 | 3 | 4, hasChapter: boolean): SafeHtml {
   const { ui, tags } = ctx.content;
   const pl = ui.projectList;
   const repos = p.links.filter((l) => l.kind === 'repo');
@@ -112,13 +114,24 @@ function row(ctx: Ctx, p: Project, id: string, level: 2 | 3): SafeHtml {
             ${repos.map(
               (l) =>
                 html`<li>
-                  <a href="${l.url}" target="_blank" rel="noopener noreferrer"
-                    >${l.label} <span class="prow__link-arrow" aria-hidden="true">↗</span
-                    ><span class="visually-hidden"> (${newTab})</span></a
+                  <a href="${l.url}" target="_blank" rel="noopener noreferrer" data-arrow
+                    >${l.label}<span class="visually-hidden"> (${newTab})</span></a
                   >
                 </li>`,
             )}
           </ul>`
+        : null
+    }
+    ${
+      hasChapter
+        ? html`<p class="prow__chapter">
+            <a class="text-link" href="#project-${p.slug}"
+              >${tx(ctx, ui.showcase.view)}<span class="visually-hidden"
+                >: ${tx(ctx, p.title)}</span
+              >
+              <span aria-hidden="true">↑</span></a
+            >
+          </p>`
         : null
     }
     ${

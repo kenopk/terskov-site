@@ -17,10 +17,15 @@ import {
 import type { SectionId, Lang } from '../content/schema';
 import { motion } from '../motion/env';
 import type { CalloutsController } from '../ui/callouts';
+import type { ShowcaseController } from '../ui/showcase';
 
 /* Модуль сцены ищется через glob: пока файла нет, сборка не падает. */
 const sceneModules = import.meta.glob<SceneModule>('../scene/index.ts');
 const droneConfigs = import.meta.glob<unknown>('/content/drone.config.json', { import: 'default' });
+/* Манифест моделей проектов (ведут 3D) — сцене для взрыва, камеры и клипов глав. */
+const modelManifests = import.meta.glob<unknown>('/assets/models/projects/manifest.json', {
+  import: 'default',
+});
 
 export interface SceneBridge {
   decision: SceneDecision | null;
@@ -61,7 +66,11 @@ async function applyCssEnv(preset: string): Promise<void> {
   applyEnvFallback(document.documentElement, rawEnv, 'hero', preset);
 }
 
-export function startScene(data: PageData, callouts: CalloutsController | null): SceneBridge {
+export function startScene(
+  data: PageData,
+  callouts: CalloutsController | null,
+  showcase: ShowcaseController | null = null,
+): SceneBridge {
   const html = document.documentElement;
   const root = document.getElementById('scene-root');
   const load = sceneModules['../scene/index.ts'];
@@ -132,16 +141,27 @@ export function startScene(data: PageData, callouts: CalloutsController | null):
     html.dataset.sceneReason = reason;
     delete html.dataset.sceneReady;
     callouts?.detach();
+    showcase?.detachScene();
   };
 
   bridge.ready = (async () => {
     try {
       const loadConfig = droneConfigs['/content/drone.config.json'];
-      const [mod, config] = await Promise.all([load(), loadConfig ? loadConfig() : null]);
+      const loadManifest = data.showcase?.length
+        ? modelManifests['/assets/models/projects/manifest.json']
+        : undefined;
+      const [mod, config, manifest] = await Promise.all([
+        load(),
+        loadConfig ? loadConfig() : null,
+        loadManifest ? loadManifest().catch(() => null) : null,
+      ]);
       handle = await mod.initScene(root, config, sections, {
         lang: data.lang,
         basePath: data.base,
         signal: controller.signal,
+        ...(data.showcase?.length
+          ? { showcase: data.showcase, showcaseManifest: manifest ?? undefined }
+          : {}),
       });
     } catch (err) {
       fallback('error', err);
@@ -167,6 +187,7 @@ export function startScene(data: PageData, callouts: CalloutsController | null):
           onFrame((e as CustomEvent<CalloutsFrame>).detail),
         );
     }
+    showcase?.attachScene(handle, root);
     root.addEventListener(SCENE_EVENTS.lost, () => fallback('error'));
     window.addEventListener('pagehide', () => {
       controller.abort();

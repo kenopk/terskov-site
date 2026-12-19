@@ -10,7 +10,7 @@
         "ru": "Драйвер IMU для ESP32 — временная витрина",
         "en": "IMU driver for ESP32 — temporary showcase"
       },
-      "bytes": 363100,
+      "bytes": 363292,
       "triangles": 17112,
       "size": [
         0.815,
@@ -77,8 +77,8 @@
         }
       ],
       "previews": [
-        "projects/preview/imu-driver-esp32-clip-explode.webp",
-        "projects/preview/imu-driver-esp32-hero.webp"
+        "projects/poster/imu-driver-esp32.webp",
+        "projects/poster/imu-driver-esp32-exploded.webp"
       ],
       "source": "assets/models/src/projects/imu-driver-esp32.mjs",
       "author": {
@@ -94,7 +94,7 @@
         "ru": "Плата-визитка программиста — временная витрина",
         "en": "Programmer's PCB business card — temporary showcase"
       },
-      "bytes": 180392,
+      "bytes": 180580,
       "triangles": 8444,
       "size": [
         1.02,
@@ -159,8 +159,8 @@
         }
       ],
       "previews": [
-        "projects/preview/pcb-business-card-hero.webp",
-        "projects/preview/pcb-business-card-under.webp"
+        "projects/poster/pcb-business-card.webp",
+        "projects/poster/pcb-business-card-exploded.webp"
       ],
       "source": "assets/models/src/projects/pcb-business-card.mjs",
       "author": {
@@ -176,7 +176,7 @@
         "ru": "RFID-чип в ремешке часов — временная витрина",
         "en": "RFID chip in a watch strap — temporary showcase"
       },
-      "bytes": 284812,
+      "bytes": 284904,
       "triangles": 18812,
       "size": [
         0.433,
@@ -248,8 +248,8 @@
         }
       ],
       "previews": [
-        "projects/preview/rfid-watch-strap-clip-reveal.webp",
-        "projects/preview/rfid-watch-strap-hero.webp"
+        "projects/poster/rfid-watch-strap.webp",
+        "projects/poster/rfid-watch-strap-exploded.webp"
       ],
       "source": "assets/models/src/projects/rfid-watch-strap.mjs",
       "author": {
@@ -265,7 +265,7 @@
         "ru": "Методичка и лабораторная по пайке — временная витрина",
         "en": "Soldering guide and lab — temporary showcase"
       },
-      "bytes": 280912,
+      "bytes": 281108,
       "triangles": 15900,
       "size": [
         0.7727,
@@ -331,8 +331,8 @@
         }
       ],
       "previews": [
-        "projects/preview/soldering-guide-ipc-a-610d-clip-explode.webp",
-        "projects/preview/soldering-guide-ipc-a-610d-hero.webp"
+        "projects/poster/soldering-guide-ipc-a-610d.webp",
+        "projects/poster/soldering-guide-ipc-a-610d-exploded.webp"
       ],
       "source": "assets/models/src/projects/soldering-guide-ipc-a-610d.mjs",
       "author": {

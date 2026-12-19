@@ -190,6 +190,16 @@ export interface SceneConfig {
      * Элемент страницы с data-scene-zone главнее.
      */
     zone: { x0: number; y0: number; x1: number; y1: number } | null;
+    /**
+     * Есть зона дрона → силуэт (реальный bbox модели) ЗАПОЛНЯЕТ её целиком
+     * и центрируется в ней (герой крупно и целиком в кадре на любом экране).
+     * false — прежнее поведение (только уменьшение до зоны).
+     */
+    heroFill: boolean;
+    /** Верхняя граница доли героя при заполнении зоны (как heroHeightFraction). */
+    heroMaxFraction: number;
+    /** Запас на покачивание, мышь и крен в герое, доля меньшей стороны окна. */
+    motionPad: number;
   };
   airframe: Airframe;
   flight: FlightSpec;
@@ -318,6 +328,9 @@ function readCamera(cam: Obj): SceneConfig['camera'] {
     avoid: avoid.map(rect),
     cruiseMaxRelative: num(cam.cruiseMaxRelative, 0.3),
     zone: zone && zone.x1 > zone.x0 && zone.y1 > zone.y0 ? zone : null,
+    heroFill: cam.heroFill !== false,
+    heroMaxFraction: Math.max(hero, num(cam.heroMaxFraction, 2.4)),
+    motionPad: Math.max(0, Math.min(0.2, num(cam.motionPad, 0.025))),
   };
 }
 

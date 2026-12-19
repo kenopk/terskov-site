@@ -23,7 +23,7 @@ import type { CalloutPoint, CalloutsFrame, DroneRect } from '../scene-api';
 const GAP_TO_DRONE = 24; // px: design-tokens size.chip-to-drone
 const CHIP_GAP = 8; // px: design-tokens size.chip-gap
 const CLEAR_NAME = 16; // px: чипы держатся дальше имени
-const COUNT = { phone: 2, tablet: 4, desktop: 4 } as const;
+const COUNT = { phone: 2, tablet: 3, desktop: 3 } as const; // spec гибрида §2: ≤ 3 у дрона
 
 type Screen = keyof typeof COUNT;
 

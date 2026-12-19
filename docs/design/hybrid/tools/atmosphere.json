@@ -1,0 +1,114 @@
+{
+ "base": {
+  "altitudeKm": 24,
+  "haze": 0.04,
+  "exposure": 1.0,
+  "stars": 0.35,
+  "limbGlow": 0.45,
+  "limbColor": "#CFE6FF",
+  "rays": 0.12,
+  "raysColor": "#FFF3E2",
+  "cloudCover": 0.42,
+  "rim": 0.6,
+  "rimColor": "#9FD8FF",
+  "horizonY": 0.8,
+  "zenith": "#0A1426",
+  "horizon": "#1B2C4A",
+  "ground": "#070F1E",
+  "gradientMix": 0,
+  "albedo": "#3A4A60"
+ },
+ "sections": {
+  "hero": {
+   "sunElevation": 16,
+   "sunAzimuth": 30,
+   "horizonY": 0.9
+  },
+  "ru70": {
+   "sunElevation": 11,
+   "sunAzimuth": 26,
+   "altitudeKm": 27,
+   "horizonY": 0.83,
+   "yaw": 6,
+   "gradientMix": 0.15
+  },
+  "projects": {
+   "sunElevation": -45,
+   "sunAzimuth": 0,
+   "sunIntensity": 10,
+   "altitudeKm": 32,
+   "stars": 0.8,
+   "exposure": 1.5,
+   "limbGlow": 0.35,
+   "horizonY": 0.92,
+   "yaw": 14,
+   "cloudCover": 0.3,
+   "rays": 0,
+   "gradientMix": 0.75,
+   "moon": 0.55
+  },
+  "skills": {
+   "sunElevation": -45,
+   "sunAzimuth": 0,
+   "sunIntensity": 10,
+   "altitudeKm": 32,
+   "stars": 0.9,
+   "exposure": 1.5,
+   "limbGlow": 0.35,
+   "horizonY": 0.88,
+   "yaw": 22,
+   "rays": 0,
+   "gradientMix": 0.75,
+   "moon": 0.55
+  },
+  "experience": {
+   "sunElevation": -30,
+   "sunAzimuth": 20,
+   "altitudeKm": 28,
+   "stars": 0.7,
+   "exposure": 1.5,
+   "horizonY": 0.84,
+   "yaw": 30,
+   "limbColor": "#FFD9B8",
+   "rays": 0,
+   "gradientMix": 0.6,
+   "moon": 0.45
+  },
+  "contacts": {
+   "sunElevation": -20.5,
+   "sunAzimuth": 54,
+   "altitudeKm": 24,
+   "stars": 0.4,
+   "exposure": 1.2,
+   "limbGlow": 0.8,
+   "limbColor": "#FFC9A3",
+   "raysColor": "#FFD2B0",
+   "rays": 0.1,
+   "horizonY": 0.8,
+   "yaw": 36,
+   "cloudCover": 0.3,
+   "gradientMix": 0.25,
+   "moon": 0.35
+  }
+ },
+ "portrait": {
+  "hero": {
+   "horizonY": 0.94
+  },
+  "ru70": {
+   "horizonY": 0.9
+  },
+  "projects": {
+   "horizonY": 0.95
+  },
+  "skills": {
+   "horizonY": 0.95
+  },
+  "experience": {
+   "horizonY": 0.92
+  },
+  "contacts": {
+   "horizonY": 0.84
+  }
+ }
+}

@@ -93,6 +93,50 @@ const tagKey = z
   .regex(/^[a-z0-9][a-z0-9-]*$/, 'ключ тега из content/tags.json: латиница, цифры, дефис')
   .max(32, 'тег не длиннее 32 символов');
 
+/** id якоря модели: узел hotspot_<id> в GLB (латиница, цифры, подчёркивание, дефис). */
+const hotspotId = z.string().regex(/^[a-z0-9][a-z0-9_-]*$/, 'латиница, цифры, «_» или «-»');
+
+/**
+ * Витрина проекта на главной (docs/ux/showcase.md §1.2, §1.6): глава с 3D-моделью.
+ * model — ключ в assets/models/projects/manifest.json (файл, explode, camera, превью);
+ * poster — свои кадры, иначе previews из manifest; tagline — одна строка ≤ 80 знаков
+ * (нет — выводится summary); hotspots — подписи якорей hotspot_<id> (≤ 4; нет —
+ * нейтральные названия из manifest); temporaryModel — метка «условная модель»
+ * (нет — manifest.temporary).
+ */
+export const showcaseSchema = strictWithNotes({
+  model: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'ключ модели в manifest.json'),
+  /** Короткое название для рейки глав и меню (≤ 24 знаков); нет — title. */
+  shortTitle: i18nTextMax(24).optional(),
+  poster: z.strictObject({ assembled: repoPath, exploded: repoPath.optional() }).optional(),
+  tagline: i18nTextMax(80).optional(),
+  hotspots: z
+    .array(strictWithNotes({ id: hotspotId, label: i18nTextMax(40) }))
+    .max(4, 'не больше 4 подписей на модель')
+    .optional(),
+  temporaryModel: z.boolean().optional(),
+});
+export type ShowcaseData = z.infer<typeof showcaseSchema>;
+
+/** assets/models/projects/manifest.json (ведут 3D): только поля, нужные странице. */
+export const modelsManifestSchema = z.object({
+  version: z.number(),
+  projects: z.record(
+    z.string(),
+    z.object({
+      file: z.string(),
+      bytes: z.number().optional(),
+      temporary: z.boolean().optional(),
+      alt: i18nText.optional(),
+      hotspots: z
+        .array(z.object({ node: z.string(), label: i18nText.optional() }))
+        .optional(),
+      previews: z.array(z.string()).optional(),
+    }),
+  ),
+});
+export type ModelsManifest = z.infer<typeof modelsManifestSchema>;
+
 export const projectSchema = strictWithNotes({
   title: i18nText,
   summary: i18nTextMax(160),
@@ -103,6 +147,8 @@ export const projectSchema = strictWithNotes({
   order: z.number({ error: 'число' }).finite(),
   featured: z.boolean({ error: 'true или false' }),
   cover: repoPath.optional(),
+  /** Глава-витрина на главной (только featured). */
+  showcase: showcaseSchema.optional(),
 });
 export type ProjectData = z.infer<typeof projectSchema>;
 export type ProjectLink = z.infer<typeof projectLink>;
@@ -346,6 +392,26 @@ export const uiSchema = strictWithNotes({
     'ready',
   ]),
   motion: pairs(['label', 'hint', 'hintAction', 'hintClose']),
+  showcase: pairs([
+    'skip',
+    'view',
+    'explode',
+    'assemble',
+    'explodeAria',
+    'assembleAria',
+    'temporaryModel',
+    'repo',
+    'repos',
+    'repoSoon',
+    'chapterCount',
+    'hotspots',
+    'posterAssembled',
+    'posterExploded',
+    'indexHeading',
+    'chapters',
+  ]),
+  rail: pairs(['label', 'hero', 'ru70', 'index', 'skills', 'experience', 'contacts']),
+  preflight: pairs(['title', 'fonts', 'scene', 'model', 'background', 'ok', 'static', 'late']),
   footer: pairs(['copyright', 'credits', 'photoNote', 'envNote']),
   pages: strictWithNotes({
     notFound: pairs(['metaTitle', 'code', 'title', 'text']),

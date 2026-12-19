@@ -11,5 +11,43 @@
   "tags": ["esp32", "imu", "driver"],
   "links": [],
   "order": 80,
-  "featured": false
+  "featured": false,
+  "showcase": {
+    "model": "imu-driver-esp32",
+    "tagline": {
+      "ru": "Оси X, Y, Z для ESP32: пишу драйвер инерциального модуля",
+      "en": "X, Y, Z for ESP32: I'm writing an inertial measurement unit driver"
+    },
+    "hotspots": [
+      {
+        "id": "module",
+        "label": {
+          "ru": "плата ESP32",
+          "en": "ESP32 board"
+        }
+      },
+      {
+        "id": "imu",
+        "label": {
+          "ru": "датчик IMU",
+          "en": "IMU sensor"
+        }
+      },
+      {
+        "id": "bus",
+        "label": {
+          "ru": "провода связи",
+          "en": "connecting wires"
+        }
+      },
+      {
+        "id": "axes",
+        "label": {
+          "ru": "оси X, Y, Z",
+          "en": "X, Y, Z axes"
+        }
+      }
+    ],
+    "temporaryModel": true
+  }
 }

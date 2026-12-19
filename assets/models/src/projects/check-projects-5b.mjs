@@ -188,9 +188,10 @@ for (const slug of list) {
   }
 }
 if (writeManifest && !fail) {
-  const { readdirSync } = await import('node:fs');
-  const prev = readdirSync(resolve(dir, 'preview'));
-  for (const m of manifest) m.previews = prev.filter((f) => f.startsWith(`${m.slug}-`)).map((f) => `projects/preview/${f}`);
+  const { readdirSync, existsSync } = await import('node:fs');
+  // Кадры для режима без WebGL — постеры (posters.mjs): <slug>.webp и <slug>-exploded.webp.
+  const prev = existsSync(resolve(dir, 'poster')) ? readdirSync(resolve(dir, 'poster')) : [];
+  for (const m of manifest) m.previews = [`${m.slug}.webp`, `${m.slug}-exploded.webp`].filter((f) => prev.includes(f)).map((f) => `projects/poster/${f}`);
   writeFileSync(resolve(dir, 'manifest-5b.json'), JSON.stringify({ version: 1, by: '3D-5Б', models: manifest }, null, 2) + '\n');
   console.log(`manifest: ${resolve(dir, 'manifest-5b.json')}`);
 }

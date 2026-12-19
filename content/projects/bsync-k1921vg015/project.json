@@ -11,5 +11,48 @@
   "tags": ["russian-mcu", "firmware"],
   "links": [],
   "order": 50,
-  "featured": true
+  "featured": true,
+  "showcase": {
+    "model": "bsync-k1921vg015",
+    "shortTitle": {
+      "ru": "BSync",
+      "en": "BSync"
+    },
+    "tagline": {
+      "ru": "Модуль на российском микроконтроллере. Работаю над его прошивкой",
+      "en": "A module on a Russian microcontroller. I'm working on its firmware"
+    },
+    "hotspots": [
+      {
+        "id": "mcu",
+        "label": {
+          "ru": "российский микроконтроллер",
+          "en": "Russian microcontroller"
+        }
+      },
+      {
+        "id": "jtag",
+        "label": {
+          "ru": "разъём отладки",
+          "en": "debug connector"
+        }
+      },
+      {
+        "id": "bridge",
+        "label": {
+          "ru": "микросхема адаптера",
+          "en": "adapter chip"
+        }
+      },
+      {
+        "id": "adapter",
+        "label": {
+          "ru": "адаптер прошивки",
+          "en": "programming adapter"
+        },
+        "_check": "Адаптера нет в фактах сайта (ТЗ §2 и §3); он только на модели. Подпись нейтральная, без названия микросхемы."
+      }
+    ],
+    "temporaryModel": true
+  }
 }

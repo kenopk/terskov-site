@@ -1,0 +1,655 @@
+{
+ "colors": {
+  "frost(ink)": "#EAF2FA",
+  "haze(ink-muted)": "#C3D0E0",
+  "flow(accent)": "#8FD3FF",
+  "glass": "10 20 38"
+ },
+ "textOnSky": [
+  {
+   "view": "1440x900",
+   "screen": "hero",
+   "zone": "name",
+   "sky": "hero",
+   "worstPixel": "#4D6086",
+   "p99.8Pixel": "#344971",
+   "frost": 5.57,
+   "frost_p99.8": 7.95,
+   "haze": 4.03,
+   "haze_p99.8": 5.74,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "1440x900",
+   "screen": "hero",
+   "zone": "role",
+   "sky": "hero",
+   "worstPixel": "#344F7F",
+   "p99.8Pixel": "#2A487B",
+   "frost": 7.23,
+   "frost_p99.8": 8.04,
+   "haze": 5.22,
+   "haze_p99.8": 5.81,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "1440x900",
+   "screen": "hero",
+   "zone": "buttons",
+   "sky": "hero",
+   "worstPixel": "#32588F",
+   "p99.8Pixel": "#32578E",
+   "frost": 6.35,
+   "frost_p99.8": 6.43,
+   "haze": 4.58,
+   "haze_p99.8": 4.64,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "1440x900",
+   "screen": "ru70",
+   "zone": "number",
+   "sky": "ru70",
+   "worstPixel": "#475574",
+   "p99.8Pixel": "#304264",
+   "frost": 6.59,
+   "frost_p99.8": 8.89,
+   "haze": 4.76,
+   "haze_p99.8": 6.42,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "1440x900",
+   "screen": "ru70",
+   "zone": "phrase",
+   "sky": "ru70",
+   "worstPixel": "#496794",
+   "p99.8Pixel": "#476491",
+   "frost": 5.09,
+   "frost_p99.8": 5.31,
+   "haze": 3.68,
+   "haze_p99.8": 3.83,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 0.793
+  },
+  {
+   "view": "1440x900",
+   "screen": "project",
+   "zone": "counter",
+   "sky": "projects",
+   "worstPixel": "#0D1729",
+   "p99.8Pixel": "#0D1729",
+   "frost": 15.86,
+   "frost_p99.8": 15.86,
+   "haze": 11.45,
+   "haze_p99.8": 11.45,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "1440x900",
+   "screen": "experience",
+   "zone": "title",
+   "sky": "experience",
+   "worstPixel": "#9FA8BE",
+   "p99.8Pixel": "#1E2636",
+   "frost": 2.11,
+   "frost_p99.8": 13.41,
+   "haze": 1.52,
+   "haze_p99.8": 9.68,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "1440x900",
+   "screen": "contacts",
+   "zone": "title",
+   "sky": "contacts",
+   "worstPixel": "#57657D",
+   "p99.8Pixel": "#1C293E",
+   "frost": 5.21,
+   "frost_p99.8": 12.94,
+   "haze": 3.77,
+   "haze_p99.8": 9.34,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "1440x900",
+   "screen": "contacts",
+   "zone": "links",
+   "sky": "contacts",
+   "worstPixel": "#4C5D74",
+   "p99.8Pixel": "#475971",
+   "frost": 5.95,
+   "frost_p99.8": 6.33,
+   "haze": 4.29,
+   "haze_p99.8": 4.57,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "1920x1080",
+   "screen": "hero",
+   "zone": "name",
+   "sky": "hero",
+   "worstPixel": "#44577D",
+   "p99.8Pixel": "#344A73",
+   "frost": 6.4,
+   "frost_p99.8": 7.83,
+   "haze": 4.62,
+   "haze_p99.8": 5.65,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "1920x1080",
+   "screen": "hero",
+   "zone": "role",
+   "sky": "hero",
+   "worstPixel": "#2A497C",
+   "p99.8Pixel": "#29477A",
+   "frost": 7.93,
+   "frost_p99.8": 8.16,
+   "haze": 5.73,
+   "haze_p99.8": 5.89,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "1920x1080",
+   "screen": "hero",
+   "zone": "buttons",
+   "sky": "hero",
+   "worstPixel": "#2D5087",
+   "p99.8Pixel": "#2C4F86",
+   "frost": 7.12,
+   "frost_p99.8": 7.23,
+   "haze": 5.14,
+   "haze_p99.8": 5.22,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "1920x1080",
+   "screen": "project",
+   "zone": "counter",
+   "sky": "projects",
+   "worstPixel": "#0D1729",
+   "p99.8Pixel": "#0D1729",
+   "frost": 15.86,
+   "frost_p99.8": 15.86,
+   "haze": 11.45,
+   "haze_p99.8": 11.45,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "390x844",
+   "screen": "hero",
+   "zone": "name",
+   "sky": "hero",
+   "worstPixel": "#3A4A69",
+   "p99.8Pixel": "#394868",
+   "frost": 7.86,
+   "frost_p99.8": 8.08,
+   "haze": 5.68,
+   "haze_p99.8": 5.83,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "390x844",
+   "screen": "hero",
+   "zone": "role",
+   "sky": "hero",
+   "worstPixel": "#405171",
+   "p99.8Pixel": "#3F5071",
+   "frost": 7.06,
+   "frost_p99.8": 7.15,
+   "haze": 5.1,
+   "haze_p99.8": 5.17,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "390x844",
+   "screen": "project",
+   "zone": "counter",
+   "sky": "projects",
+   "worstPixel": "#273143",
+   "p99.8Pixel": "#141E30",
+   "frost": 11.56,
+   "frost_p99.8": 14.55,
+   "haze": 8.35,
+   "haze_p99.8": 10.51,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "390x844",
+   "screen": "contacts",
+   "zone": "title",
+   "sky": "contacts",
+   "worstPixel": "#3C495E",
+   "p99.8Pixel": "#192537",
+   "frost": 8.05,
+   "frost_p99.8": 13.62,
+   "haze": 5.82,
+   "haze_p99.8": 9.83,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  },
+  {
+   "view": "390x844",
+   "screen": "contacts",
+   "zone": "links",
+   "sky": "contacts",
+   "worstPixel": "#4F5C6D",
+   "p99.8Pixel": "#4A586F",
+   "frost": 6.02,
+   "frost_p99.8": 6.37,
+   "haze": 4.35,
+   "haze_p99.8": 4.6,
+   "scrimForFrost": 1.0,
+   "scrimForHaze": 1.0
+  }
+ ],
+ "glassByPhase": {
+  "day": {
+   "worstBg_p99.9": "#F6F3E6",
+   "frame": "hero-1440x900",
+   "minAlpha_frost": 0.6,
+   "minAlpha_haze": 0.69,
+   "minAlpha_flowText": 0.71
+  },
+  "night": {
+   "worstBg_p99.9": "#997668",
+   "frame": "experience-390x844",
+   "minAlpha_frost": 0.15,
+   "minAlpha_haze": 0.35,
+   "minAlpha_flowText": 0.37
+  },
+  "dawn": {
+   "worstBg_p99.9": "#FADFD6",
+   "frame": "contacts-390x844",
+   "minAlpha_frost": 0.57,
+   "minAlpha_haze": 0.67,
+   "minAlpha_flowText": 0.68
+  }
+ },
+ "glassAbsolute": {
+  "white #FFFFFF (солнце, блик, белая шелкография модели)": {
+   "minAlpha_frost": 0.62,
+   "minAlpha_haze": 0.71
+  },
+  "drone body lit #F2F6FF": {
+   "minAlpha_frost": 0.6,
+   "minAlpha_haze": 0.7
+  },
+  "dawn #FFC9A3": {
+   "minAlpha_frost": 0.53,
+   "minAlpha_haze": 0.64
+  },
+  "glow #9FD8FF": {
+   "minAlpha_frost": 0.53,
+   "minAlpha_haze": 0.64
+  }
+ },
+ "tokenAlphaCheck": {
+  "plate-day a=0.72": {
+   "day": {
+    "frost": 6.93,
+    "haze": 5.0
+   },
+   "night": {
+    "frost": 11.56,
+    "haze": 8.35
+   },
+   "dawn": {
+    "frost": 7.39,
+    "haze": 5.34
+   },
+   "white": {
+    "frost": 6.56,
+    "haze": 4.74
+   }
+  },
+  "plate-night a=0.5": {
+   "day": {
+    "frost": 3.36,
+    "haze": 2.42
+   },
+   "night": {
+    "frost": 8.09,
+    "haze": 5.84
+   },
+   "dawn": {
+    "frost": 3.71,
+    "haze": 2.68
+   },
+   "white": {
+    "frost": 3.09,
+    "haze": 2.23
+   }
+  },
+  "plate-dawn a=0.7": {
+   "day": {
+    "frost": 6.46,
+    "haze": 4.67
+   },
+   "night": {
+    "frost": 11.21,
+    "haze": 8.1
+   },
+   "dawn": {
+    "frost": 6.92,
+    "haze": 5.0
+   },
+   "white": {
+    "frost": 6.1,
+    "haze": 4.4
+   }
+  },
+  "plate-solid a=0.84": {
+   "day": {
+    "frost": 10.5,
+    "haze": 7.58
+   },
+   "night": {
+    "frost": 13.7,
+    "haze": 9.89
+   },
+   "dawn": {
+    "frost": 10.89,
+    "haze": 7.86
+   },
+   "white": {
+    "frost": 10.18,
+    "haze": 7.36
+   }
+  },
+  "header a=0.78": {
+   "day": {
+    "frost": 8.55,
+    "haze": 6.17
+   },
+   "night": {
+    "frost": 12.62,
+    "haze": 9.12
+   },
+   "dawn": {
+    "frost": 9.0,
+    "haze": 6.5
+   },
+   "white": {
+    "frost": 8.18,
+    "haze": 5.91
+   }
+  },
+  "header-solid a=0.9": {
+   "day": {
+    "frost": 12.71,
+    "haze": 9.18
+   },
+   "night": {
+    "frost": 14.74,
+    "haze": 10.65
+   },
+   "dawn": {
+    "frost": 12.98,
+    "haze": 9.37
+   },
+   "white": {
+    "frost": 12.49,
+    "haze": 9.02
+   }
+  },
+  "chip a=0.8": {
+   "day": {
+    "frost": 9.16,
+    "haze": 6.62
+   },
+   "night": {
+    "frost": 12.98,
+    "haze": 9.38
+   },
+   "dawn": {
+    "frost": 9.6,
+    "haze": 6.93
+   },
+   "white": {
+    "frost": 8.81,
+    "haze": 6.36
+   }
+  },
+  "rail a=0.64": {
+   "day": {
+    "frost": 5.26,
+    "haze": 3.8
+   },
+   "night": {
+    "frost": 10.2,
+    "haze": 7.36
+   },
+   "dawn": {
+    "frost": 5.7,
+    "haze": 4.12
+   },
+   "white": {
+    "frost": 4.92,
+    "haze": 3.55
+   }
+  },
+  "menu a=0.9": {
+   "day": {
+    "frost": 12.71,
+    "haze": 9.18
+   },
+   "night": {
+    "frost": 14.74,
+    "haze": 10.65
+   },
+   "dawn": {
+    "frost": 12.98,
+    "haze": 9.37
+   },
+   "white": {
+    "frost": 12.49,
+    "haze": 9.02
+   }
+  }
+ },
+ "pairs": {
+  "frost/paper": 16.28,
+  "haze/paper": 11.76,
+  "flow/paper": 11.33,
+  "paper on frost (кнопка)": 16.28,
+  "dawn/paper": 12.39
+ },
+ "summary": {
+  "method": "WCAG 2.x по пикселям CPU-кадров stratosphere (день/ночь/рассвет), 1440×900, 1920×1080, 390×844; стекло смешано в sRGB без учёта blur (запас); подробно docs/design/hybrid/contrast.json",
+  "frost/paper": 16.28,
+  "haze/paper": 11.76,
+  "flow/paper": 11.33,
+  "paper on frost (кнопка)": 16.28,
+  "dawn/paper": 12.39,
+  "name on sky, worst pixel incl. stars (min of 3 viewports)": 5.57,
+  "name on sky, p99.8 (stars masked) min": 7.83,
+  "text on sky (all zones) frost p99.8 min": 5.31,
+  "glass min alpha day/night/dawn for ink-muted 4.5": [
+   0.69,
+   0.35,
+   0.67
+  ],
+  "glass min alpha over pure white for ink-muted 4.5": 0.71,
+  "token alphas (frost/haze over worst bg of phase)": {
+   "plate-day a=0.72": {
+    "day": [
+     6.93,
+     5.0
+    ],
+    "night": [
+     11.56,
+     8.35
+    ],
+    "dawn": [
+     7.39,
+     5.34
+    ],
+    "white": [
+     6.56,
+     4.74
+    ]
+   },
+   "plate-night a=0.5": {
+    "day": [
+     3.36,
+     2.42
+    ],
+    "night": [
+     8.09,
+     5.84
+    ],
+    "dawn": [
+     3.71,
+     2.68
+    ],
+    "white": [
+     3.09,
+     2.23
+    ]
+   },
+   "plate-dawn a=0.7": {
+    "day": [
+     6.46,
+     4.67
+    ],
+    "night": [
+     11.21,
+     8.1
+    ],
+    "dawn": [
+     6.92,
+     5.0
+    ],
+    "white": [
+     6.1,
+     4.4
+    ]
+   },
+   "plate-solid a=0.84": {
+    "day": [
+     10.5,
+     7.58
+    ],
+    "night": [
+     13.7,
+     9.89
+    ],
+    "dawn": [
+     10.89,
+     7.86
+    ],
+    "white": [
+     10.18,
+     7.36
+    ]
+   },
+   "header a=0.78": {
+    "day": [
+     8.55,
+     6.17
+    ],
+    "night": [
+     12.62,
+     9.12
+    ],
+    "dawn": [
+     9.0,
+     6.5
+    ],
+    "white": [
+     8.18,
+     5.91
+    ]
+   },
+   "header-solid a=0.9": {
+    "day": [
+     12.71,
+     9.18
+    ],
+    "night": [
+     14.74,
+     10.65
+    ],
+    "dawn": [
+     12.98,
+     9.37
+    ],
+    "white": [
+     12.49,
+     9.02
+    ]
+   },
+   "chip a=0.8": {
+    "day": [
+     9.16,
+     6.62
+    ],
+    "night": [
+     12.98,
+     9.38
+    ],
+    "dawn": [
+     9.6,
+     6.93
+    ],
+    "white": [
+     8.81,
+     6.36
+    ]
+   },
+   "rail a=0.64": {
+    "day": [
+     5.26,
+     3.8
+    ],
+    "night": [
+     10.2,
+     7.36
+    ],
+    "dawn": [
+     5.7,
+     4.12
+    ],
+    "white": [
+     4.92,
+     3.55
+    ]
+   },
+   "menu a=0.9": {
+    "day": [
+     12.71,
+     9.18
+    ],
+    "night": [
+     14.74,
+     10.65
+    ],
+    "dawn": [
+     12.98,
+     9.37
+    ],
+    "white": [
+     12.49,
+     9.02
+    ]
+   }
+  }
+ }
+}

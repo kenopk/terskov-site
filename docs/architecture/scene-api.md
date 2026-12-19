@@ -96,3 +96,15 @@ export const initScene: InitScene = async (container, config, sections, context)
 
 - Не меняет DOM вне `container` и не пишет текст: весь текст — в HTML из `content/`.
 - Не трогает прокрутку страницы (Lenis подключает каркас).
+
+## Витрина проектов (v5)
+
+Все члены необязательны; без них главы показывают постеры.
+
+- `context.showcase: ShowcaseProject[]` — главы по порядку: `id` (slug = `data-chapter`), `model` (URL GLB с base), `manifestKey`, `hotspots` (id без `hotspot_`), `poster {assembled, exploded}`, `temporary`; `context.showcaseManifest` — `assets/models/projects/manifest.json` как есть.
+- `showProject(id | null, progress)` — каркас (`src/ui/showcase.ts`) зовёт из прокрутки не чаще кадра и только при изменении; `null` — вне глав и в мягком режиме.
+- `setExploded(id, true | false | null)` — кнопка «Разобрать / Собрать».
+- `onHotspots(cb)` или событие `scene:hotspots` на `#scene-root`: `HotspotsFrame {project, ready, explode, points[{id, x, y, opacity}], rect?}` в координатах окна. `ready = true` для главы → каркас прячет её постеры (`.chapter.is-live`) и ставит подписи у точек.
+- `scene:project-ready {id}`; `renderPoster(id, state) → Promise<url | null>` — кадр модели для мягкого режима (каркас подменяет им превью).
+- DOM для сцены: зона модели — `[data-chapter="<id>"] [data-scene-showcase]`, кадр главы — `[data-chapter-frame]` (sticky 100svh).
+

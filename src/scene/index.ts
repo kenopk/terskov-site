@@ -1,7 +1,9 @@
 /**
- * WebGL-сцена главной: только дрон на прозрачном холсте. Фото-слои (небо,
- * холм), текст и подписи выносок — DOM страницы. Контракт: src/scene-api.ts,
- * расширения: ./types.ts. Подключение и замена модели: docs/scene/README.md.
+ * WebGL-сцена главной: дрон и витрина проектов на одном прозрачном холсте
+ * (два прохода: дрон, затем студия витрины), фон — свой холст
+ * (./environment). Текст, подписи и якоря — DOM страницы. Контракт:
+ * src/scene-api.ts, расширения: ./types.ts. Подробно: docs/scene/README.md.
+ * Производительность (UHD 610 ≥ 45 к/с): ./perf.ts, HUD — ?debug=fps.
  */
 import {
   ACESFilmicToneMapping,
@@ -24,9 +26,9 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import motionTokens from '../../motion-tokens.json';
 import type { Lang } from '../content/schema';
-import type { InitScene, SceneSection } from '../scene-api';
+import type { HotspotsFrame, InitScene, SceneSection } from '../scene-api';
 import { readSceneConfig, resolveSections, type SceneConfig } from './config.ts';
-import { fitHero, projectRect as projectRectOf, type PoseRig, type View } from './fit.ts';
+import { fillHeroZone, fitHero, projectRect as projectRectOf, type PoseRig, type View } from './fit.ts';
 import { Flight, flightOptions } from './flight.ts';
 import {
   apparentSize,
@@ -46,7 +48,6 @@ import {
   keyPoses,
   keyToSection,
   ndcToView,
-  nextPixelRatio,
   screenRadius,
   sectionIndexAt,
   sizeForHeroFraction,
@@ -57,11 +58,18 @@ import {
   type ScreenRect,
 } from './math.ts';
 import { loadDroneModel, type DroneModel } from './model.ts';
-import { createSkyEnvMap, initEnvironment, type EnvironmentHandle } from './environment/index.ts';
+import { SkyEnvBaker, initEnvironment, type EnvironmentHandle } from './environment/index.ts';
+import { Governor, detectGpu, machineQuality } from './perf.ts';
+import { createDebugHud } from './debug-hud.ts';
+import { Showcase, measureShowcaseZone } from './showcase.ts';
 import {
+  ALTITUDE_EVENT,
   CALLOUTS_EVENT,
+  HOTSPOTS_EVENT,
   INTRO_DONE_EVENT,
   LOST_EVENT,
+  PROJECT_READY_EVENT,
+  type AltitudeDetail,
   type AvoidRect,
   type CalloutPoint,
   type CalloutsFrame,
@@ -70,7 +78,14 @@ import {
 } from './types.ts';
 
 export type { SceneHandleExt, CalloutsFrame, CalloutPoint, DroneRect, AvoidRect } from './types.ts';
-export { CALLOUTS_EVENT, INTRO_DONE_EVENT, LOST_EVENT } from './types.ts';
+export {
+  ALTITUDE_EVENT,
+  CALLOUTS_EVENT,
+  HOTSPOTS_EVENT,
+  INTRO_DONE_EVENT,
+  LOST_EVENT,
+  PROJECT_READY_EVENT,
+} from './types.ts';
 export { ENV_LOST_EVENT, ENV_READY_EVENT } from './environment/index.ts';
 
 const DEG = Math.PI / 180;
@@ -81,18 +96,6 @@ const TONE: Record<SceneConfig['lighting']['toneMapping'], ToneMapping> = {
   Neutral: NeutralToneMapping,
   None: NoToneMapping,
 };
-
-interface NavigatorExtras {
-  deviceMemory?: number;
-}
-
-function maxPixelRatio(): number {
-  const nav = navigator as Navigator & NavigatorExtras;
-  const weak =
-    (nav.hardwareConcurrency !== undefined && nav.hardwareConcurrency <= 4) ||
-    (nav.deviceMemory !== undefined && nav.deviceMemory <= 4);
-  return Math.min(window.devicePixelRatio || 1, weak ? 1.5 : 2);
-}
 
 /**
  * Куда положить холст фона: элемент [data-scene-env-root] страницы или свой
@@ -133,6 +136,9 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   const cfg = readSceneConfig(rawConfig, motionTokens);
   const motion = cfg.motion;
   let lang: Lang = context.lang;
+  /** Профиль качества машины (UHD 610 → low): ?quality=low|mid|high для проверки. */
+  const Q = machineQuality();
+  const hud = createDebugHud();
 
   /* ---------- секции страницы ↔ конфиг ---------- */
   // Без секций страницы (не должно случаться) сцена покажет дрон в позах конфига.
@@ -195,11 +201,13 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   const hemiMul = resolved.map((r) => r.light.hemi);
   const expoMul = resolved.map((r) => r.light.exposure);
   const calloutMask = resolved.map((r) => (r.showCallouts ? 1 : 0));
+  /** Вес героя: заполнение зоны дрона действует только в герое и плавно сходит на нет. */
+  const heroMask = resolved.map((_, i) => (i === 0 ? 1 : 0));
   const indexById = new Map(resolved.map((r, i) => [r.id as string, i]));
 
   /* ---------- рендерер ---------- */
   const renderer = new WebGLRenderer({
-    antialias: true,
+    antialias: Q.antialias,
     alpha: true,
     premultipliedAlpha: true,
     powerPreference: 'high-performance',
@@ -209,11 +217,24 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = TONE[cfg.lighting.toneMapping];
   renderer.toneMappingExposure = cfg.lighting.exposure;
-  renderer.shadowMap.enabled = cfg.lighting.shadow.enabled;
+  // Тени — только на сильных машинах и только по запросу (при перерисовке дрона).
+  const shadows = cfg.lighting.shadow.enabled && Q.shadows;
+  renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = PCFShadowMap;
-  renderer.shadowMap.autoUpdate = true;
-  let pixelRatio = maxPixelRatio();
-  const pixelRatioMax = pixelRatio;
+  renderer.shadowMap.autoUpdate = false;
+  // Разрешение холста: абсолютный pixelRatio в пределах профиля и DPR экрана;
+  // регулятор опускает до Q.droneDpr.min (ниже 1 — апскейл браузером).
+  const dpr = window.devicePixelRatio || 1;
+  const prGov = new Governor(Math.min(dpr, Q.droneDpr.start), {
+    budgetMs: 1000 / 45,
+    downAfter: 45,
+    upAfter: 360,
+    downStep: 0.85,
+    upStep: 1.1,
+    min: Math.min(dpr, Q.droneDpr.min),
+    max: Math.min(dpr, Q.droneDpr.max),
+  });
+  let pixelRatio = prGov.value;
   renderer.setPixelRatio(pixelRatio);
 
   const canvas = renderer.domElement;
@@ -263,6 +284,7 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
       sections: sections.map((s) => ({ id: s.id, element: s.element })),
       signal,
       ease: motion.transfer.ease,
+      quality: Q,
     });
   } catch (err) {
     console.warn('[scene] фон WebGL не запущен — остаётся фото / CSS-градиент', err);
@@ -283,13 +305,19 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     pmrem.dispose();
     return tex;
   }
-  let envTex = env ? createSkyEnvMap(renderer, env.def, env.atmosphereAt(0)) : roomEnv();
+  const baker = env ? new SkyEnvBaker(renderer) : null;
+  const bake = (u: number) =>
+    env && baker
+      ? baker.bake(env.def, env.atmosphereAt(u), { size: Q.pmremSize, clouds: Q })
+      : roomEnv();
+  let envTex = bake(0);
   let envMapU = 0;
   let envMapPreset = env?.preset ?? null;
   let envMapAt = 0;
   scene.environment = envTex;
   scene.environmentIntensity = L.envIntensity;
   const disposeEnv = () => {
+    baker?.dispose();
     env?.destroy();
     if (envRoot?.own) envRoot.el.remove();
   };
@@ -328,9 +356,10 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   container.appendChild(canvas);
 
   /* ---------- состояние ---------- */
-  const reducedMq = matchMedia('(prefers-reduced-motion: reduce)');
   const finePointer = matchMedia('(pointer: fine)').matches;
-  let motionPaused = false;
+  // Режим движения задаёт страница (setMotionPaused сразу после старта; системная
+  // настройка уже учтена каркасом). До вызова — системная prefers-reduced-motion.
+  let motionPaused = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let destroyed = false;
   let docVisible = document.visibilityState === 'visible';
   let apiVisible = true;
@@ -351,11 +380,14 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   let introRequested = container.dataset.intro !== 'manual';
   let introStarted = false;
   let introDone = false;
-  let frameTimes: number[] = [];
   let lastCallouts: CalloutsFrame | null = null;
   let holds: Hold[] = [motion.transfer.hold];
-  /** Вписывание героя в кадр и мимо имени: множитель ≤ 1 к heroHeightFraction. */
+  /** Вписывание (заполнение зоны) героя: множитель к heroHeightFraction. */
   let heroFit = 1;
+  let lastScrollAt = 0;
+  let showcaseDirty = false;
+  let lastHotspots: HotspotsFrame | null = null;
+  const hotspotListeners = new Set<(f: HotspotsFrame) => void>();
   let apiAvoid: AvoidRect[] = [];
   let apiZone: AvoidRect | null = null;
   let lastHover = 1;
@@ -365,7 +397,7 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   const minFit = cfg.camera.heroMinFraction / Math.max(1e-6, cfg.camera.heroHeightFraction);
   const calloutListeners = new Set<(f: CalloutsFrame) => void>();
 
-  const isReduced = () => motionPaused || reducedMq.matches;
+  const isReduced = () => motionPaused;
 
   const scrollY = (): number => (progress === null ? window.scrollY : progress * maxScroll);
   const targetV = (): number =>
@@ -390,6 +422,7 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     holds = ranges.map(() => base);
     if (departs && ranges[0]) holds[0] = departHold(height, ranges[0], F.departAfter, base);
     refit();
+    showcase?.resize(width, height, measureShowcaseZone(showcase.current));
     needsRender = true;
   }
 
@@ -482,6 +515,33 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
    */
   function refit(): void {
     const zone = heroZone();
+    if (zone && cfg.camera.heroFill) {
+      // Заполнить зону: силуэт целиком в зоне, по центру, крупно (обе ключевые позы героя).
+      const keys = currentKeys();
+      const base = isMobile() ? baseHero.mobile : baseHero.desktop;
+      base.forEach((b, i) => Object.assign(keys[i] as Pose, { x: b.x, y: b.y }));
+      const p0 = keys[0] as Pose;
+      const fill = fillHeroZone({
+        rig: poseRig,
+        camera,
+        view: view(),
+        pose: p0,
+        baseScale: p0.scale * sizeMul * aspectFit(width / height),
+        zone,
+        margin: cfg.camera.safeMargin * Math.min(width, height),
+        motionPad: cfg.camera.motionPad * Math.min(width, height),
+        maxK: cfg.camera.heroMaxFraction / Math.max(1e-6, cfg.camera.heroHeightFraction),
+        avoid: avoidRects(),
+        pad: cfg.camera.avoidPadding,
+      });
+      if (fill.rect) {
+        base.forEach((b, i) => Object.assign(keys[i] as Pose, { x: b.x + fill.dx, y: b.y + fill.dy }));
+        heroFit = fill.k;
+        if (import.meta.env.DEV && !fill.ok)
+          console.warn('[scene] герой задевает зону «не заходить» даже уменьшенным — поправьте data-scene-zone');
+        return;
+      }
+    }
     placeHeroInZone(zone);
     const p = currentKeys()[0] as Pose;
     const fit = fitHero({
@@ -502,6 +562,25 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
         `[scene] центр дрона в герое внутри зоны «не заходить» (${fit.blocked.length} шт.) — масштабом не решается, поправьте позу героя в drone.config.json`,
       );
   }
+  /* ---------- витрина проектов (v5) ---------- */
+  const showcase: Showcase | null =
+    context.showcase && context.showcase.length > 0
+      ? new Showcase({
+          projects: context.showcase,
+          manifest: context.showcaseManifest,
+          quality: Q,
+          requestFrame: () => {
+            showcaseDirty = true;
+            requestFrame();
+          },
+          onReady: (id) =>
+            container.dispatchEvent(new CustomEvent(PROJECT_READY_EVENT, { detail: { id }, bubbles: true })),
+        })
+      : null;
+  showcase?.attach(renderer);
+  showcase?.setLang(lang);
+  showcase?.setReduced(motionPaused);
+
   measure();
 
   const flight = new Flight(currentKeys(), motion, cfg.intro, targetV(), flightOptions(hoverW, F));
@@ -614,6 +693,7 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   /* ---------- кадр ---------- */
   let lastIntroTime = -1;
   let lastOnScreen = true;
+  let showcaseWasVisible = false;
   const running = () => !destroyed && docVisible && apiVisible && !contextLost;
 
   function requestFrame(): void {
@@ -719,7 +799,8 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     const fit = aspectFit(aspect);
     const pos = ndcToView(p.x, p.y, p.depth, cfg.camera.fovDeg, aspect);
     posNode.position.set(pos.x, pos.y, pos.z);
-    const s = Math.max(1e-4, p.scale * sizeMul * heroFit * fit * lateScale);
+    const heroW = flight.sample(heroMask);
+    const s = Math.max(1e-4, p.scale * sizeMul * lerp(1, heroFit, heroW) * fit * lateScale);
     posNode.scale.setScalar(s);
     bankNode.rotation.z = -out.bankRoll * DEG;
     wingBankNode.rotation.z = out.bank * DEG;
@@ -750,13 +831,13 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     rim.position.copy(posNode.position).addScaledVector(rimDir, 6);
     rim.target.position.copy(posNode.position);
     const ext = cfg.normalizeRadius * s * 1.3;
-    const sc = sun.shadow.camera;
-    if (sc.right !== ext) {
-      sc.left = -ext;
-      sc.right = ext;
-      sc.top = ext;
-      sc.bottom = -ext;
-      sc.updateProjectionMatrix();
+    const shCam = sun.shadow.camera;
+    if (shCam.right !== ext) {
+      shCam.left = -ext;
+      shCam.right = ext;
+      shCam.top = ext;
+      shCam.bottom = -ext;
+      shCam.updateProjectionMatrix();
     }
 
     // Винты: только в обычном режиме. Подъёмные крутятся при висении и
@@ -799,8 +880,15 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     const onScreen = !isOffscreen(p.x, p.y, r.rx, r.ry);
     if (env) feedEnvDrone(p.x, p.y, r.ry, onScreen && opacity > 0.05, dt);
 
-    const op = String(Math.round(opacity * 1000) / 1000);
+    // Витрина: фаза главы, поза модели, якоря. Холст общий — пока модель в
+    // кадре, прозрачность холста 1, а дрон при проявлениях просто скрыт/показан.
+    const sc = showcase ? showcase.update(dt) : null;
+    const scVisible = !!sc?.visible;
+    posNode.visible = scVisible ? opacity > 0.5 : true;
+    const op = String(scVisible ? 1 : Math.round(opacity * 1000) / 1000);
     if (canvas.style.opacity !== op) canvas.style.opacity = op;
+    // Фон под стоящей моделью не меняется на глаз — заморозить (экономия GPU).
+    env?.setFrozen(!!sc?.covers && !reduced);
 
     // Переходные процессы требуют кадров всегда (даже за краем кадра),
     // непрерывные (висение, винты) — только пока дрон на экране.
@@ -813,16 +901,62 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
       spooling ||
       parking;
     const continuous = onScreen && (spin || (out.idle && !reduced));
-    if (onScreen && (transient || continuous || needsRender)) {
+    const droneDraw = onScreen && (transient || continuous || needsRender);
+    const showcaseDraw = scVisible && (showcaseDirty || !!sc?.animating || needsRender);
+    // Модель ушла из кадра — один чистый кадр, чтобы на холсте не остался её след.
+    const showcaseGone = !scVisible && showcaseWasVisible;
+    if (droneDraw || showcaseDraw || showcaseGone) {
+      if (shadows && droneDraw) renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
+      if (scVisible && showcase) {
+        renderer.autoClear = false;
+        renderer.clearDepth();
+        showcase.render(renderer);
+        renderer.autoClear = true;
+      }
       needsRender = false;
-      adaptResolution(dt, transient || continuous);
+      showcaseDirty = false;
+      adaptResolution(dt, transient || continuous || scVisible);
     }
+    showcaseWasVisible = scVisible;
     lastOnScreen = onScreen;
     emitCallouts(computeCallouts(onScreen));
+    if (showcase) emitHotspots(showcase.hotspots());
 
-    if (transient || continuous) requestFrame();
+    if (transient || continuous || !!sc?.animating) requestFrame();
     else last = 0; // покой: следующий кадр запросят прокрутка, указатель, resize
+  }
+
+  /** Кадр якорей витрины: событие scene:hotspots и подписчики — только при изменении. */
+  function emitHotspots(f: HotspotsFrame): void {
+    const prev = lastHotspots;
+    let changed =
+      !prev ||
+      prev.project !== f.project ||
+      prev.ready !== f.ready ||
+      Math.abs(prev.explode - f.explode) > 0.004 ||
+      prev.points.length !== f.points.length;
+    if (!changed && prev) {
+      for (let i = 0; i < f.points.length; i++) {
+        const a = f.points[i];
+        const b = prev.points[i];
+        if (
+          !a ||
+          !b ||
+          a.id !== b.id ||
+          Math.abs(a.x - b.x) > 0.5 ||
+          Math.abs(a.y - b.y) > 0.5 ||
+          Math.abs(a.opacity - b.opacity) > 0.01
+        ) {
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (!changed) return;
+    lastHotspots = f;
+    container.dispatchEvent(new CustomEvent(HOTSPOTS_EVENT, { detail: f, bubbles: true }));
+    for (const cb of hotspotListeners) cb(f);
   }
 
   /**
@@ -842,9 +976,12 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     rimDir.set(l.rimDir[0], l.rimDir[1], l.rimDir[2]);
     rim.color.setRGB(l.rimColor[0], l.rimColor[1], l.rimColor[2]);
     rim.intensity = l.rimIntensity;
-    const stale = envMapPreset !== env.preset || Math.abs(u - envMapU) > 0.33;
-    if (stale && now - envMapAt > 400) {
-      const next = createSkyEnvMap(renderer, env.def, env.atmosphereAt(u));
+    // Пересборка отражений — только в покое (не во время прокрутки) и не чаще 0,4 с;
+    // на слабых машинах — при сдвиге на полсекции. Материал и PMREM живут всё время (SkyEnvBaker).
+    const step = Q.tier === 'low' ? 0.5 : 0.33;
+    const stale = envMapPreset !== env.preset || Math.abs(u - envMapU) > step;
+    if (stale && now - envMapAt > 400 && now - lastScrollAt > 250) {
+      const next = bake(u);
       envTex.dispose();
       envTex = next;
       scene.environment = envTex;
@@ -874,20 +1011,18 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     env.setDrone({ x, y, radius: (ry * height) / 2, speed: envDroneSpeed });
   }
 
+  /** Регулятор разрешения холста: медиана кадров при анимации → pixelRatio в пределах профиля. */
   function adaptResolution(dt: number, animating: boolean): void {
     if (!animating) {
-      frameTimes = [];
+      prGov.reset();
       return;
     }
-    frameTimes.push(dt * 1000);
-    if (frameTimes.length < 90) return;
-    const avg = frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length;
-    frameTimes = [];
-    const next = nextPixelRatio(avg, pixelRatio, 1, pixelRatioMax);
-    if (next !== pixelRatio) {
+    const next = prGov.push(dt * 1000);
+    if (next !== null && next !== pixelRatio) {
       pixelRatio = next;
       renderer.setPixelRatio(pixelRatio);
       renderer.setSize(width, height, false);
+      needsRender = true;
     }
   }
 
@@ -913,7 +1048,10 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   ro.observe(container);
   ro.observe(document.body);
 
-  const onScroll = () => requestFrame();
+  const onScroll = () => {
+    lastScrollAt = performance.now();
+    requestFrame();
+  };
   window.addEventListener('scroll', onScroll, opts);
 
   if (finePointer) {
@@ -938,17 +1076,6 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
         raf = 0;
         last = 0;
       } else requestFrame();
-    },
-    { signal: ac.signal },
-  );
-
-  reducedMq.addEventListener(
-    'change',
-    () => {
-      flight.reduced = isReduced();
-      if (isReduced()) flight.finishIntro();
-      needsRender = true;
-      requestFrame();
     },
     { signal: ac.signal },
   );
@@ -1004,6 +1131,7 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     setLanguage(next) {
       if (next === lang) return;
       lang = next;
+      showcase?.setLang(next);
       lastCallouts = null; // перевыпустить кадр выносок с новыми подписями
       emitCallouts(computeCallouts(lastOnScreen));
       requestFrame();
@@ -1021,6 +1149,8 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     setMotionPaused(paused) {
       motionPaused = paused;
       env?.setReduced(paused);
+      showcase?.setReduced(paused);
+      showcaseDirty = true;
       flight.reduced = isReduced();
       if (isReduced()) flight.finishIntro();
       needsRender = true;
@@ -1055,6 +1185,49 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
       needsRender = true;
       requestFrame();
     },
+    get quality() {
+      return Q.tier;
+    },
+    getAltitude() {
+      return altitude();
+    },
+    showProject(id, p) {
+      if (!showcase) return;
+      const prev = showcase.current;
+      showcase.show(id, p);
+      if (showcase.current !== prev) showcase.resize(width, height, measureShowcaseZone(showcase.current));
+      showcaseDirty = true;
+      requestFrame();
+    },
+    setExploded(id, exploded) {
+      showcase?.setExploded(id, exploded);
+    },
+    onHotspots(cb) {
+      hotspotListeners.add(cb);
+      if (lastHotspots) cb(lastHotspots);
+      return () => hotspotListeners.delete(cb);
+    },
+    prefetchProject(id) {
+      showcase?.prefetch(id);
+    },
+    async renderPoster(id, state) {
+      const p = context.showcase?.find((x) => x.id === id);
+      if (!p) return null;
+      try {
+        // Постеры — отдельный чанк: нужен только в мягком режиме и без модели.
+        const { renderProjectPoster } = await import('./poster.ts');
+        return await renderProjectPoster({
+          url: p.model,
+          manifest: context.showcaseManifest,
+          manifestKey: p.manifestKey,
+          state,
+          as: 'blob',
+        });
+      } catch (err) {
+        console.warn(`[scene] постер «${id}» не нарисован`, err);
+        return null;
+      }
+    },
     destroy() {
       if (destroyed) return;
       destroyed = true;
@@ -1063,6 +1236,10 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
       ac.abort();
       ro.disconnect();
       calloutListeners.clear();
+      hotspotListeners.clear();
+      offAlt?.();
+      showcase?.dispose();
+      hud?.destroy();
       model.dispose();
       envTex.dispose();
       disposeEnv();
@@ -1072,6 +1249,61 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
       canvas.remove();
     },
   };
+
+  // Высота «полёта» и фаза неба для HUD страницы (рейка): по изменению атмосферы фона.
+  let lastAlt: AltitudeDetail | null = null;
+  /** Последняя «ночная» секция (солнце ≤ −35°): после неё сумерки — рассвет, до неё — закат. */
+  const nightEnd = (() => {
+    if (!env) return -1;
+    let last = -1;
+    for (let i = 0; i < pageSections.length; i++) if (env.atmosphereAt(i).sunElevation <= -35) last = i;
+    return last;
+  })();
+  function altitude(): AltitudeDetail | null {
+    if (!env) return null;
+    const a = env.atmosphereAt();
+    const phase: AltitudeDetail['phase'] =
+      a.sunElevation > -4
+        ? 'day'
+        : a.sunElevation <= -35
+          ? 'night'
+          : nightEnd >= 0 && env.u > nightEnd
+            ? 'dawn'
+            : 'dusk';
+    return { altitudeKm: Math.round(a.altitudeKm * 10) / 10, sunElevation: a.sunElevation, phase };
+  }
+  const emitAltitude = () => {
+    const d = altitude();
+    if (!d) return;
+    if (lastAlt && Math.abs(lastAlt.altitudeKm - d.altitudeKm) < 0.05 && lastAlt.phase === d.phase) return;
+    lastAlt = d;
+    container.dispatchEvent(new CustomEvent(ALTITUDE_EVENT, { detail: d, bubbles: true }));
+  };
+  const offAlt = env?.onChange(emitAltitude);
+  emitAltitude();
+
+  // Первая глава витрины — заранее, когда сцена уже стоит (не мешает влёту).
+  const firstProject = context.showcase?.[0]?.id;
+  if (showcase && firstProject) {
+    const t = window.setTimeout(() => showcase.prefetch(firstProject), Q.tier === 'low' ? 2500 : 1200);
+    signal.addEventListener('abort', () => window.clearTimeout(t), { once: true });
+  }
+
+  // Отладка: ?debug=fps — HUD частоты и ручек качества (в продакшен-интерфейс не входит).
+  if (hud) {
+    const gpu = detectGpu();
+    hud.add('сцена', () => ({
+      класс: `${Q.tier}${new URLSearchParams(location.search).has('quality') ? ' (?quality)' : ''}`,
+      gpu: gpu.renderer.replace(/^ANGLE \(|\)$/g, '').slice(0, 34) || '—',
+      dpr: `${pixelRatio.toFixed(2)} (${Q.droneDpr.min}…${Q.droneDpr.max})`,
+      'вызовов': renderer.info.render.calls,
+      'треуг.': renderer.info.render.triangles,
+      'тени': shadows ? 'да' : 'нет',
+      'движение': motionPaused ? 'soft' : 'full',
+    }));
+    if (env) hud.add('фон', () => ({ ...env.stats() }));
+    if (showcase) hud.add('витрина', () => showcase.debug());
+  }
 
   // Активная секция на старте — ближайшая к линии чтения.
   activeId = resolved[sectionIndexAt(scrollY() + height / 2, ranges)]?.id ?? null;

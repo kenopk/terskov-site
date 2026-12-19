@@ -23,10 +23,14 @@ float vnoise(vec2 p) {
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 const mat2 OCT = mat2(0.8, 0.6, -0.6, 0.8);
+// Октавы облаков: 5 по умолчанию, слабые машины — 3 (src/scene/perf.ts).
+#ifndef CLOUD_OCT
+#define CLOUD_OCT 5
+#endif
 float fbm5(vec2 p) {
   float s = 0.0;
   float a = 0.5;
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < CLOUD_OCT; i++) {
     s += a * vnoise(p);
     p = OCT * p * 2.03 + vec2(1.7, 9.2);
     a *= 0.5;
@@ -82,6 +86,8 @@ uniform vec3 uRaysColor;
 uniform vec3 uTint;
 uniform float uTime;
 uniform float uTravel;
+uniform vec4 uTextRect;
+uniform vec2 uTextMask;
 
 float airmass(float x) {
   x = clamp(x, 0.0, 1.0);
@@ -126,8 +132,13 @@ vec3 physicalRadiance(vec3 dir, bool plain) {
       float d = fbm5(q);
       float th = 1.0 - uCloud.x;
       float alpha = smoothstep(th - 0.08, th + 0.12, d);
+#ifdef CLOUD_FLAT
+      // Без второго прохода шума: тень по плотности (слабые машины).
+      float shade = clamp(1.05 - (d - th) * 1.6, 0.45, 1.1);
+#else
       float d2 = fbm5(q + uSunDir.xz * 0.08);
       float shade = clamp(0.62 + (d - d2) * 5.0, 0.3, 1.2);
+#endif
       float ca = 0.9 * uCloud.y * shade;
       albedo = mix(albedo, vec3(ca, ca, ca * 1.02), alpha);
       tPath = t + (tc - t) * alpha;
@@ -182,6 +193,10 @@ float gridLine(float coord, float fw, float widthPx) {
 /** Полный цвет неба с наложениями: кромка, лучи, звёзды, сетка. */
 vec3 shadeSky(vec3 dir) {
   vec3 col = skyBase(dir, false);
+  // Под текстом (имя, data-env-text) — без звёзд, лучи слабее (контраст имени, дизайнер Б).
+  vec2 fc = gl_FragCoord.xy;
+  vec2 inR = smoothstep(uTextRect.xy - 6.0, uTextRect.xy, fc) * (1.0 - smoothstep(uTextRect.zw, uTextRect.zw + 6.0, fc));
+  float inText = inR.x * inR.y;
   float x = (dir.y - uMuH) / (1.0 - uMuH);
 #ifdef FEAT_LIMB
   float ax = abs(dir.y - uMuH);
@@ -195,13 +210,13 @@ vec3 shadeSky(vec3 dir) {
     float ang = atan(dot(dir, b2), dot(dir, b1));
     float n = vnoise(vec2(cos(ang) * 7.0 + uTime * 0.03, sin(ang) * 7.0 - uTime * 0.02));
     float beams = n * n * n * pow(cs, 6.0) * smoothstep(-0.02, 0.04, x);
-    col = screenB(col, uRaysColor * beams * uRays);
+    col = screenB(col, uRaysColor * beams * uRays * mix(1.0, uTextMask.y, inText));
   }
 #endif
 #ifdef FEAT_STARS
   if (uStars > 0.0 && x > 0.0) {
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    float st = starField(dir) * uStars * (1.0 - smoothstep(0.04, 0.3, lum));
+    float st = starField(dir) * uStars * (1.0 - smoothstep(0.04, 0.3, lum)) * mix(1.0, uTextMask.x, inText);
     col += vec3(st, st, st * 1.05);
   }
 #endif

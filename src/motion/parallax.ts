@@ -56,21 +56,12 @@ export function initParallax(): void {
     );
   }
   if (name && hero) {
-    // Имя движется со скоростью неба: в потоке оно ушло бы на всю прокрутку,
-    // поэтому сдвиг = прокрутка + сдвиг неба (небо: parallaxSky за всю страницу).
+    // Имя в потоке героя (не на фото): при прокрутке героя оно уходит чуть быстрее
+    // прокрутки и гаснет к fadeTo (motion-tokens → text.heroNameExit).
     const exit = T.text.heroNameExit;
-    const skyPerPx = () => {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      return max > 0 ? vh(T.distance.parallaxSky) / max : 0;
-    };
     const tl = gsap
       .timeline({ paused: true })
-      .fromTo(
-        name,
-        { y: 0 },
-        { y: () => hero.offsetHeight * (1 + skyPerPx()), ease: 'none', duration: 1 },
-        0,
-      )
+      .fromTo(name, { y: 0 }, { y: () => -0.12 * window.innerHeight, ease: 'none', duration: 1 }, 0)
       .fromTo(
         name,
         { opacity: 1 },
@@ -94,7 +85,8 @@ export function initParallax(): void {
 export function killParallax(): void {
   triggers.forEach((t) => t.kill());
   triggers = [];
-  gsap.set('.stage__layer--sky, .stage__layer--hill, .hero__name', {
-    clearProps: 'transform,opacity',
-  });
+  // Только существующие цели: на внутренних страницах и при фоне-окружении фото-слоёв
+  // и имени нет — GSAP иначе пишет «target not found» (QA П3-1, parallax.ts:97).
+  const targets = document.querySelectorAll('.stage__layer--sky, .stage__layer--hill, .hero__name');
+  if (targets.length) gsap.set(targets, { clearProps: 'transform,opacity' });
 }

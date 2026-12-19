@@ -49,7 +49,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 // KHR_mesh_quantization — общий модуль группы 3D-5А (lib/export.mjs)
-import { quantizeGLB } from './lib/export.mjs';
+import { quantizeGLB, exportLite, liteBudget } from './lib/export.mjs';
+import { finishMaterials } from './lib/finish.mjs';
 
 export const DEG = Math.PI / 180;
 export const UNIT = 0.01; // мм → единицы модели
@@ -451,6 +452,7 @@ export async function exportShowcase({ slug, out, meta, build, passport }) {
     const g = o.geometry;
     tris += (g.index ? g.index.count : g.getAttribute('position').count) / 3;
   });
+  finishMaterials(scene);
   const raw = Buffer.from(await new GLTFExporter().parseAsync(scene, { binary: true, onlyVisible: true, animations: clips }));
   const { glb, quantized } = quantizeGLB(raw);
   mkdirSync(dirname(out), { recursive: true });
@@ -459,5 +461,6 @@ export async function exportShowcase({ slug, out, meta, build, passport }) {
     process.stdout.write(
       `${slug}.glb: ${tris} треуг., ${(glb.length / 1024).toFixed(1)} КиБ (без квантования ${(raw.length / 1024).toFixed(1)}), квантовано мешей ${quantized}, клипы: ${clips.map((c) => c.name).join(', ')}\n`,
     );
-  return { tris, bytes: glb.length };
+  const lite = await exportLite(scene, clips, out.replace(/\.glb$/, '-lite.glb'), { target: liteBudget(tris), quiet: process.argv.includes('--quiet') });
+  return { tris, bytes: glb.length, lite };
 }

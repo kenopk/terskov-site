@@ -1,0 +1,336 @@
+/* global console, URL */
+/**
+ * Тесты витрины и производительности (node, без браузера):
+ * профиль машины, регулятор качества, ограничитель частоты, фазы главы,
+ * раскрытие и подписи, LRU моделей, вписывание в зону, подготовка настоящих
+ * GLB проектов (взрыв по manifest, нормализация, якоря, прозрачные).
+ * Вызывается из run.mjs: await runShowcaseTests(test, near).
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Governor, QUALITY, classifyGpu, frameDue, median, percentile, qualityFor } from '../perf.ts';
+import * as S from '../showcase-math.ts';
+import { PRESETS, hexToLinear } from '../environment/presets.ts';
+import { applyExplode, createStudio, makeScanUniforms, prepareModel } from '../studio.ts';
+
+const root = new URL('../../../', import.meta.url);
+const manifest = JSON.parse(readFileSync(new URL('assets/models/projects/manifest.json', root), 'utf8'));
+const keys = Object.keys(manifest.projects);
+
+async function parseGlb(file) {
+  const buf = readFileSync(new URL(`assets/models/projects/${file}`, root));
+  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  return new GLTFLoader().parseAsync(ab, '');
+}
+
+export async function runShowcaseTests(test, near) {
+  /* ---------- производительность ---------- */
+  test('класс машины: UHD 610 владельца → low; дискретные → high; Iris Xe → mid', () => {
+    const uhd = 'ANGLE (Intel, Intel(R) UHD Graphics 610 (0x00003EA1) Direct3D11 vs_5_0 ps_5_0, D3D11)';
+    assert.equal(classifyGpu(uhd, 4, 8), 'low');
+    assert.equal(classifyGpu('ANGLE (Intel, Intel(R) HD Graphics 620 Direct3D11)', 4, 8), 'low');
+    assert.equal(classifyGpu('ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)', 8, 16), 'mid');
+    assert.equal(classifyGpu('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11)', 12, 16), 'high');
+    assert.equal(classifyGpu('Apple M2', 8, 8), 'high');
+    assert.equal(classifyGpu('Google SwiftShader', 8, 8), 'low');
+    assert.equal(classifyGpu('Adreno (TM) 540', 8, 4, true), 'low');
+    assert.equal(classifyGpu('', 2, 2), 'low');
+    assert.equal(qualityFor('low', 'high').tier, 'high', '?quality= главнее');
+    // Профиль low: всё дешёвое и нижние границы ниже 1.
+    const q = QUALITY.low;
+    assert.ok(q.droneDpr.min <= 0.5 && q.bgScale.min <= 0.25 && q.bgFps <= 30 && !q.shadows && !q.antialias);
+  });
+
+  test('регулятор качества: 13–20 к/с → вниз до пола; всплески не роняют; лёгкие кадры — медленно вверх', () => {
+    const g = new Governor(1, { budgetMs: 22, downAfter: 45, upAfter: 360, downStep: 0.85, upStep: 1.1, min: 0.5, max: 1 });
+    let steps = 0;
+    for (let i = 0; i < 2000; i++) if (g.push(60) !== null) steps++;
+    near(g.value, 0.5, 1e-9, 'до пола 0,5');
+    assert.ok(steps >= 4, 'ступенями');
+    // Одиночные всплески на фоне быстрых кадров (медиана) — без падения.
+    const g2 = new Governor(1, { budgetMs: 22, downAfter: 45, upAfter: 360, downStep: 0.85, upStep: 1.1, min: 0.5, max: 1 });
+    for (let i = 0; i < 1000; i++) g2.push(i % 15 === 0 ? 300 : 12);
+    near(g2.value, 1, 1e-9, 'всплески игнорируются');
+    // Пауза (> 250 мс) — не кадр.
+    assert.equal(g2.push(900), null);
+    // Вверх: только после upAfter лёгких кадров.
+    const g3 = new Governor(0.5, { budgetMs: 22, downAfter: 45, upAfter: 360, downStep: 0.85, upStep: 1.1, min: 0.5, max: 1 });
+    for (let i = 0; i < 359; i++) assert.equal(g3.push(8), null);
+    assert.ok(g3.push(8) > 0.5);
+    near(median([5, 1, 3]), 3, 1e-9);
+    near(percentile([1, 2, 3, 4, 100], 95), 100, 1e-9);
+  });
+
+  test('ограничитель частоты фона: ≤ 30 к/с, первый кадр сразу, fps 0 — никогда', () => {
+    assert.ok(frameDue(0, -1, 30));
+    assert.ok(!frameDue(20, 0, 30));
+    assert.ok(frameDue(32, 0, 30));
+    assert.ok(!frameDue(1e6, 0, 0));
+    // За секунду при rAF 75 Гц — не больше 30 отрисовок.
+    let last = -1;
+    let n = 0;
+    for (let t = 0; t < 1000; t += 1000 / 75)
+      if (frameDue(t, last, 30)) {
+        last = t;
+        n++;
+      }
+    assert.ok(n <= 30 && n >= 24, `отрисовок ${n}`);
+  });
+
+  test('атмосфера stratosphere = design-tokens.json → scene.atmosphere (печать расхождений)', () => {
+    const tokens = JSON.parse(readFileSync(new URL('design-tokens.json', root), 'utf8'));
+    const atm = tokens.scene?.atmosphere;
+    assert.ok(atm, 'в токенах есть scene.atmosphere');
+    const def = PRESETS.stratosphere;
+    const diffs = [];
+    const cmp = (where, want, got) => {
+      for (const [k, v] of Object.entries(want ?? {})) {
+        const g = got?.[k];
+        const w = typeof v === 'string' && v.startsWith('#') ? hexToLinear(v) : v;
+        const same = Array.isArray(w)
+          ? Array.isArray(g) && w.every((x, i) => Math.abs(x - g[i]) < 1e-3)
+          : typeof w === 'number' && Math.abs(w - g) < 1e-6;
+        if (!same) diffs.push(`${where}.${k}: токены ${JSON.stringify(v)}, сцена ${JSON.stringify(g)}`);
+      }
+    };
+    cmp('base', atm.base, def.base);
+    for (const [id, v] of Object.entries(atm.sections ?? {})) cmp(`sections.${id}`, v, { ...def.base, ...def.sections[id] });
+    for (const [id, v] of Object.entries(atm.portrait ?? {})) cmp(`portrait.${id}`, v, def.portrait?.[id]);
+    console.log(diffs.length ? `    расхождения (обновить presets.ts):\n      ${diffs.join('\n      ')}` : '    совпадает с токенами');
+  });
+
+  /* ---------- манифест ---------- */
+  test('manifest: все 11 записей читаются, ≤ 4 якоря, взрыв не пуст, ракурс задан', () => {
+    assert.ok(keys.length >= 11);
+    for (const k of keys) {
+      const spec = S.readProjectSpec(manifest, k);
+      assert.ok(spec, k);
+      assert.ok(spec.explode.length > 0, `${k}: взрыв`);
+      assert.ok(spec.hotspots.length > 0 && spec.hotspots.length <= 4, `${k}: якоря`);
+      for (const h of spec.hotspots) assert.ok(!h.id.startsWith('hotspot_') && h.id.length > 0);
+      assert.ok(Number.isFinite(spec.camera.azimuthDeg + spec.camera.elevationDeg + spec.camera.fovDeg));
+    }
+    assert.equal(S.readProjectSpec(manifest, 'нет-такого'), null);
+    assert.equal(S.readProjectSpec(null, 'x'), null);
+    // Порядок якорей со страницы главнее; неизвестные отбрасываются.
+    const spec = S.readProjectSpec(manifest, keys[0]);
+    const ids = spec.hotspots.map((h) => h.id).reverse();
+    assert.deepEqual(S.orderHotspots(spec.hotspots, [...ids, 'нет']).map((h) => h.id), ids);
+  });
+
+  /* ---------- фазы ---------- */
+  test('фазы главы: прилёт из-за кадра → поворот → взрыв (покой 0,55) → сборка в «паспорт» → уход', () => {
+    const p0 = S.showcasePhase(0);
+    assert.equal(p0.visible, false);
+    const a = S.showcasePhase(0.003);
+    assert.ok(a.visible && a.x > 0.9 && a.scale < 0.75, 'прилетает справа, мелкая');
+    const t = S.showcasePhase(0.3);
+    assert.ok(t.yawDeg > 100 && t.explode === 0, 'поворот без взрыва');
+    const rest = S.showcasePhase(S.PHASES.rest);
+    near(rest.explode, 1, 1e-6, 'точка покоя — раскрыта');
+    assert.ok(rest.settled && Math.abs(rest.x) < 1e-6 && Math.abs(rest.scale - 1) < 1e-6);
+    const asm = S.showcasePhase(0.85);
+    near(asm.explode, 0, 1e-6, 'собрана');
+    near(((asm.yawDeg % 360) + 360) % 360, 0, 1e-6, 'паспортный ракурс');
+    near(asm.pitchDeg, 0, 1e-6);
+    const lv = S.showcasePhase(0.99);
+    assert.ok(lv.x < -1 && lv.leave > 0.75, "уходит влево");
+    // Непрерывность: соседние значения без скачков.
+    let prev = S.showcasePhase(0.002);
+    for (let p = 0.004; p < 0.998; p += 0.002) {
+      const c = S.showcasePhase(p);
+      assert.ok(Math.abs(c.yawDeg - prev.yawDeg) < 6, `поворот p=${p.toFixed(3)}`);
+      assert.ok(Math.abs(c.explode - prev.explode) < 0.06, `взрыв p=${p.toFixed(3)}`);
+      assert.ok(Math.abs(c.x - prev.x) < 0.12, `сдвиг p=${p.toFixed(3)}`);
+      prev = c;
+    }
+  });
+
+  test('мягкий режим: без движения, «паспорт», взрыв только кнопкой; ручной взрыв главнее прокрутки', () => {
+    const r = S.showcasePhase(0.3, true);
+    assert.ok(r.visible && r.x === 0 && r.yawDeg === 0 && r.explode === 0);
+    near(S.showcasePhase(0.3, true, 1).explode, 1, 1e-9);
+    near(S.showcasePhase(0.2, false, 1).explode, 1, 1e-9);
+    near(S.showcasePhase(0.55, false, 0).explode, 0, 1e-9);
+  });
+
+  test('лидар-скан: снизу вверх 1,4 с по cubic-bezier(.3,0,.1,1), гаснет за 0,9 с; запуск на 0,15 и 0,40', () => {
+    near(S.cubicBezier(0.3, 0, 0.1, 1, 0), 0, 1e-6);
+    near(S.cubicBezier(0.3, 0, 0.1, 1, 1), 1, 1e-6);
+    near(S.cubicBezier(0, 0, 1, 1, 0.37), 0.37, 1e-4, 'линейная кривая');
+    const a = S.scanSweep(0.7, 1.4);
+    assert.ok(a.pos > 0.5 && a.amount === 1 && !a.done);
+    const b = S.scanSweep(1.4 + 0.45, 1.4);
+    near(b.pos, 1, 1e-6);
+    near(b.amount, 0.5, 1e-6);
+    assert.ok(S.scanSweep(1.4 + 0.95, 1.4).done);
+    const t = new S.ScanTrigger();
+    assert.equal(t.update('a', 0.05), null);
+    assert.equal(t.update('a', 0.14), null);
+    assert.equal(t.update('a', 0.16), 'enter');
+    assert.equal(t.update('a', 0.3), null);
+    assert.equal(t.update('a', 0.41), 'explode');
+    assert.equal(t.update('a', 0.6), null);
+    assert.equal(t.update('a', 0.05), null, 'назад к началу — сброс');
+    assert.equal(t.update('a', 0.2), 'enter', 'снова вход');
+    assert.equal(t.update('b', 0.25), 'enter', 'новая глава посередине — проход входа');
+    assert.equal(t.update('c', 0.6), null, 'глава уже раскрыта — без прохода');
+  });
+
+  test('раскрытие по очереди и подписи по одной', () => {
+    for (const n of [1, 4, 12]) {
+      for (let i = 0; i < n; i++) {
+        near(S.explodeStagger(0, i, n), 0, 1e-9);
+        near(S.explodeStagger(1, i, n), 1, 1e-9);
+        let prev = 0;
+        for (let e = 0; e <= 1; e += 0.01) {
+          const v = S.explodeStagger(e, i, n);
+          assert.ok(v >= prev - 1e-12);
+          prev = v;
+        }
+      }
+    }
+    assert.ok(S.explodeStagger(0.3, 0, 8) > S.explodeStagger(0.3, 7, 8), 'первая раньше последней');
+    for (let i = 0; i < 4; i++) {
+      near(S.hotspotOpacity(1, i, 4), 1, 1e-9);
+      near(S.hotspotOpacity(0.5, i, 4), 0, 1e-9);
+    }
+    assert.ok(S.hotspotOpacity(0.7, 0, 4) > S.hotspotOpacity(0.7, 3, 4));
+    assert.deepEqual(S.staggerOrder([[0, 0.05, 0], [0, 0.2, 0], [0.1, 0, 0]]), [1, 0, 2]);
+  });
+
+  test('кэш моделей: не больше 3, текущая и соседи защищены', () => {
+    const l = new S.Lru(3);
+    assert.deepEqual(l.touch('a'), []);
+    assert.deepEqual(l.touch('b'), []);
+    assert.deepEqual(l.touch('c'), []);
+    assert.deepEqual(l.touch('d', ['d', 'c']), ['a']);
+    assert.deepEqual(l.touch('e', ['e', 'b']), ['c']);
+    assert.deepEqual(l.keys().length, 3);
+    const order = ['p1', 'p2', 'p3'];
+    assert.deepEqual(S.neighbours(order, 'p1'), [null, 'p2']);
+    assert.deepEqual(S.neighbours(order, 'p2'), ['p1', 'p3']);
+    assert.deepEqual(S.neighbours(order, 'x'), [null, null]);
+  });
+
+  test('вписывание модели в зону: сфера = доля меньшей стороны, центр — в центре зоны', () => {
+    const view = { width: 1920, height: 897 };
+    const zone = S.defaultShowcaseZone(view.width, view.height);
+    const fov = 30;
+    const pl = S.placeInZone(zone, view, fov, 1, 0.92);
+    const cam = new PerspectiveCamera(fov, view.width / view.height, 0.05, 200);
+    cam.updateMatrixWorld();
+    const c = new Vector3(pl.x, pl.y, -pl.distance).project(cam);
+    near(((c.x + 1) / 2) * view.width, (zone.x0 + zone.x1) / 2, 0.5);
+    near(((1 - c.y) / 2) * view.height, (zone.y0 + zone.y1) / 2, 0.5);
+    const rPx = (1 / (pl.distance * Math.tan((fov * Math.PI) / 360))) * (view.height / 2);
+    near(rPx, (Math.min(zone.x1 - zone.x0, zone.y1 - zone.y0) / 2) * 0.92, 0.5);
+    const phone = S.defaultShowcaseZone(390, 844);
+    assert.ok(phone.x1 - phone.x0 > 300 && phone.y1 < 844 * 0.6, 'телефон: сверху, текст снизу');
+  });
+
+  /* ---------- настоящие GLB ---------- */
+  const loaded = [];
+  for (const k of keys) {
+    try {
+      const spec = S.readProjectSpec(manifest, k);
+      const gltf = await parseGlb(spec.file);
+      loaded.push({ k, spec, gltf });
+    } catch (err) {
+      loaded.push({ k, error: err });
+    }
+  }
+
+  test('GLB проектов: части взрыва и якоря найдены, нормализация ≤ 1 (собран и разобран), прозрачные после непрозрачных', () => {
+    const scan = makeScanUniforms();
+    for (const L of loaded) {
+      assert.ok(!L.error, `${L.k}: ${L.error && L.error.message}`);
+      const m = prepareModel(L.gltf.scene, L.spec, scan);
+      assert.equal(m.parts.length, L.spec.explode.length, `${L.k}: все узлы взрыва найдены`);
+      assert.equal(m.hotspots.length, L.spec.hotspots.length, `${L.k}: все якоря найдены`);
+      const radius = () => {
+        m.root.updateMatrixWorld(true);
+        const pts = [];
+        m.root.traverse((o) => {
+          if (!o.isMesh) return;
+          const pos = o.geometry.getAttribute('position');
+          const v = new Vector3();
+          for (let i = 0; i < pos.count; i += 7) pts.push(v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).length());
+        });
+        return Math.max(...pts);
+      };
+      applyExplode(m, 0);
+      const rA = radius();
+      applyExplode(m, 1);
+      const rE = radius();
+      assert.ok(rA <= 1.0001 && rE <= 1.0001, `${L.k}: радиус ${rA.toFixed(3)} / ${rE.toFixed(3)}`);
+      assert.ok(rA <= m.radiusAssembled + 1e-3, `${L.k}: радиус собранной`);
+      for (const h of m.hide) assert.equal(h.visible, false, `${L.k}: ${h.name} скрыт при взрыве`);
+      // Детали вернулись на место.
+      applyExplode(m, 0);
+      for (const p of m.parts) near(p.node.position.distanceTo(p.base), 0, 1e-9);
+      m.root.traverse((o) => {
+        if (!o.isMesh) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        if (mats.some((x) => x.transparent)) {
+          assert.ok(o.renderOrder >= 2, `${L.k}: ${o.name} прозрачный — после непрозрачных`);
+          for (const x of mats) if (x.transparent) assert.equal(x.depthWrite, false);
+        }
+        for (const x of mats) if (x.emissive) assert.ok(x.userData.scanPatched, `${L.k}: скан на ${x.name}`);
+      });
+      m.dispose();
+    }
+  });
+
+  test('студия: в точке покоя раскрытая модель и якоря внутри зоны, якоря на экране', () => {
+    const W = 1920;
+    const H = 897;
+    const L = loaded.find((x) => x.k === 'flight-controller-pixhawk') ?? loaded[0];
+    const gltf = L.gltf;
+    const studio = createStudio(30);
+    studio.camera.aspect = W / H;
+    studio.camera.updateProjectionMatrix();
+    const m = prepareModel(gltf.scene.clone(true), L.spec, studio.scan);
+    studio.setModel(m);
+    const zone = S.defaultShowcaseZone(W, H);
+    const place = S.placeInZone(zone, { width: W, height: H }, 30, 1, 1.0);
+    for (const p of [0.55, 0.85]) {
+      const ph = S.showcasePhase(p);
+      applyExplode(m, ph.explode);
+      studio.pose(m, ph, place, { width: zone.x1 - zone.x0, height: zone.y1 - zone.y0, viewHeight: H });
+      studio.scene.updateMatrixWorld(true);
+      studio.camera.updateMatrixWorld();
+      let x0 = Infinity;
+      let x1 = -Infinity;
+      let y0 = Infinity;
+      let y1 = -Infinity;
+      m.root.traverse((o) => {
+        if (!o.isMesh || !o.visible) return;
+        const pos = o.geometry.getAttribute('position');
+        const v = new Vector3();
+        for (let i = 0; i < pos.count; i += 5) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).project(studio.camera);
+          const sx = ((v.x + 1) / 2) * W;
+          const sy = ((1 - v.y) / 2) * H;
+          x0 = Math.min(x0, sx);
+          x1 = Math.max(x1, sx);
+          y0 = Math.min(y0, sy);
+          y1 = Math.max(y1, sy);
+        }
+      });
+      console.log(`    ${L.k} p=${p}: модель x ${x0.toFixed(0)}–${x1.toFixed(0)}, y ${y0.toFixed(0)}–${y1.toFixed(0)}; зона x ${zone.x0.toFixed(0)}–${zone.x1.toFixed(0)}, y ${zone.y0.toFixed(0)}–${zone.y1.toFixed(0)}`);
+      assert.ok(x0 >= zone.x0 - 2 && x1 <= zone.x1 + 2 && y0 >= zone.y0 - 2 && y1 <= zone.y1 + 2, `p=${p}: в зоне`);
+      if (p === 0.55)
+        for (const h of m.hotspots) {
+          const v = new Vector3().setFromMatrixPosition(h.object.matrixWorld).project(studio.camera);
+          assert.ok(Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1, `якорь ${h.id} на экране`);
+        }
+    }
+    // Скан: ось — «верх» модели, ширина положительна.
+    assert.ok(studio.scan.uScanAxis.value.length() > 0.99 && studio.scan.uScanWidth.value > 0);
+    m.dispose();
+    studio.dispose();
+  });
+}

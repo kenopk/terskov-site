@@ -39,8 +39,8 @@ export function headCommon(ctx: Ctx): SafeHtml {
   return html`
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#EEF1F3" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0A1426" />
     <script>
       ${raw(HEAD_SCRIPT)};
     </script>
@@ -167,7 +167,69 @@ const NAV: { id: string; key: 'projects' | 'skills' | 'experience' | 'contacts' 
   { id: 'contacts', key: 'contacts' },
 ];
 
-function header(ctx: Ctx, page: PageId): SafeHtml {
+/** Пункт меню «Главы» (телефон): тот же список, что у рейки главной. */
+export interface MenuChapter {
+  href: string;
+  label: SafeHtml;
+}
+
+/**
+ * Меню на узком экране (QA П2-4): кнопка в шапке открывает popover — работает
+ * без JS (атрибут popovertarget); src/ui/menu.ts закрывает его после выбора
+ * пункта и даёт запасной путь браузерам без Popover API.
+ */
+function menu(ctx: Ctx, page: PageId, chapters: MenuChapter[]): SafeHtml {
+  const { ui } = ctx.content;
+  const onHome = page === 'home';
+  const sectionHref = (id: string): SafeHtml =>
+    onHome ? html` href="#${id}"` : ta(ctx, { href: pageHrefs(ctx, 'home', `#${id}`) });
+  return html`<div class="menu" id="site-menu" popover data-menu data-env-plate>
+    <div class="menu__head">
+      <p class="menu__title">${tx(ctx, ui.nav.menuOpen)}</p>
+      <button
+        class="menu__close"
+        type="button"
+        popovertarget="site-menu"
+        popovertargetaction="hide"
+        data-menu-close
+        ${ta(ctx, { 'aria-label': ui.nav.menuClose })}
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+    </div>
+    <nav class="menu__nav" ${ta(ctx, { 'aria-label': ui.nav.label })}>
+      <ul class="menu__list" role="list">
+        ${NAV.map(
+          (n) =>
+            html`<li>
+              <a class="menu__link" ${sectionHref(n.id)}>${tx(ctx, ui.nav[n.key])}</a>
+            </li>`,
+        )}
+      </ul>
+    </nav>
+    ${
+      chapters.length
+        ? html`<nav class="menu__chapters" ${ta(ctx, { 'aria-label': ui.showcase.chapters })}>
+            <p class="menu__subtitle" aria-hidden="true">${tx(ctx, ui.showcase.chapters)}</p>
+            <ol class="menu__chapter-list" role="list">
+              ${chapters.map(
+                (c, i) =>
+                  html`<li>
+                    <a class="menu__chapter" href="${c.href}"
+                      ><span class="menu__num" aria-hidden="true"
+                        >${String(i + 1).padStart(2, '0')}</span
+                      >${c.label}</a
+                    >
+                  </li>`,
+              )}
+            </ol>
+          </nav>`
+        : null
+    }
+  </div>`;
+}
+
+function header(ctx: Ctx, page: PageId, chapters: MenuChapter[] = []): SafeHtml {
   const { site, ui } = ctx.content;
   const onHome = page === 'home';
   const sectionHref = (id: string): SafeHtml =>
@@ -215,8 +277,19 @@ function header(ctx: Ctx, page: PageId): SafeHtml {
         <span class="motion-toggle__icon" aria-hidden="true"></span
         ><span class="motion-toggle__label">${tx(ctx, ui.motion.label)}</span>
       </button>
+      <button
+        class="menu-button"
+        type="button"
+        popovertarget="site-menu"
+        aria-controls="site-menu"
+        aria-expanded="false"
+        data-menu-open
+      >
+        <span class="menu-button__icon" aria-hidden="true"></span
+        ><span class="menu-button__label">${tx(ctx, ui.nav.menuOpen)}</span>
+      </button>
     </div>
-    ${motionHint(ctx)}
+    ${motionHint(ctx)} ${menu(ctx, page, chapters)}
   </header>`;
 }
 
@@ -254,11 +327,37 @@ export function resumeLink(ctx: Ctx, cls: string, label?: I18nText): SafeHtml | 
   >`;
 }
 
-/** Плашка лога UART (ТЗ §7). Видна только при html.js; строки пишет src/motion/preloader.ts. */
+/**
+ * Прелоадер «Предполётная проверка» (motion system-v2.md S1, F3): стекло на весь
+ * экран, чек-лист по реальным событиям загрузки, линейка из 96 штрихов и счётчик.
+ * Виден только при html.js и первом визите в сессии; ведёт src/motion/preloader.ts.
+ * Подписи строк чек-листа — на языке страницы (смена языка до конца загрузки не нужна).
+ */
 function preloader(ctx: Ctx): SafeHtml {
+  const { ui } = ctx.content;
+  const F = ui.preflight;
+  const row = (id: string, label: I18nText) =>
+    html`<li class="preflight__row" data-check="${id}">
+      <span class="preflight__key">${label[ctx.lang]}</span><span class="preflight__lead"></span
+      ><span class="preflight__val" data-check-val>···</span>
+    </li>`;
   return html`<div class="preloader" id="preloader" role="status" aria-live="polite">
-    <span class="visually-hidden">${tx(ctx, ctx.content.ui.preloader.status)}</span>
-    <div class="preloader__plate"><pre class="preloader__log" aria-hidden="true"></pre></div>
+    <span class="visually-hidden">${tx(ctx, ui.preloader.status)}</span>
+    <div class="preflight" aria-hidden="true">
+      <div class="preflight__glass"></div>
+      <p class="preflight__title">${F.title[ctx.lang]}</p>
+      <ul class="preflight__list" role="list">
+        ${row('fonts', F.fonts)} ${row('scene', F.scene)} ${row('model', F.model)}
+        ${row('background', F.background)}
+      </ul>
+      <div class="preflight__bottom">
+        <p class="preflight__counter"><span data-preflight-count>000</span></p>
+        <div class="preflight__ruler" data-preflight-ruler>
+          <span class="preflight__ticks"></span><span class="preflight__ticks preflight__ticks--lit"></span>
+        </div>
+        <span class="preflight__horizon" data-preflight-horizon></span>
+      </div>
+    </div>
   </div>`;
 }
 
@@ -323,6 +422,11 @@ function pageData(ctx: Ctx, page: PageId, extra: Partial<PageData>): PageData {
     build: ctx.build,
     projects: ctx.content.projects.length,
     preloader: Object.fromEntries(Object.entries(ui.preloader).map(([k, v]) => [k, v[ctx.lang]])),
+    preflight: Object.fromEntries(
+      Object.entries(ui.preflight)
+        .filter(([k]) => !k.startsWith('_'))
+        .map(([k, v]) => [k, v[ctx.lang]]),
+    ),
     ...extra,
   };
 }
@@ -350,6 +454,8 @@ export interface LayoutOptions {
   scene?: boolean;
   extraData?: Partial<PageData>;
   bodyClass?: string;
+  /** Пункты «Главы» в меню телефона (главная). */
+  menuChapters?: MenuChapter[];
 }
 
 export function layout(
@@ -364,7 +470,7 @@ export function layout(
   const og = site.meta.ogImage ? new URL(ctx.mediaUrl(site.meta.ogImage), ctx.siteUrl).href : null;
 
   // Порядок регистрации переводимых строк одинаков для ru и en: шапка → тело → подвал.
-  const headerHtml = header(ctx, meta.page);
+  const headerHtml = header(ctx, meta.page, opts.menuChapters ?? []);
   const pre = opts.scene ? preloader(ctx) : null;
   const bodyHtml = body();
   const footerHtml = footer(ctx);

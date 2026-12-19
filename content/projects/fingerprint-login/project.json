@@ -17,5 +17,47 @@
     }
   ],
   "order": 20,
-  "featured": true
+  "featured": true,
+  "showcase": {
+    "model": "fingerprint-login",
+    "shortTitle": {
+      "ru": "Отпечаток пальца",
+      "en": "Fingerprint"
+    },
+    "tagline": {
+      "ru": "Вход по пальцу: пишу на C обмен с датчиком отпечатка по UART",
+      "en": "Log in with a finger: a UART link to a fingerprint sensor, in C"
+    },
+    "hotspots": [
+      {
+        "id": "sensor",
+        "label": {
+          "ru": "датчик отпечатка",
+          "en": "fingerprint sensor"
+        }
+      },
+      {
+        "id": "port",
+        "label": {
+          "ru": "разъём UART",
+          "en": "UART connector"
+        }
+      },
+      {
+        "id": "module",
+        "label": {
+          "ru": "модуль микроконтроллера",
+          "en": "microcontroller module"
+        }
+      },
+      {
+        "id": "board",
+        "label": {
+          "ru": "плата с выводами",
+          "en": "board with pin headers"
+        }
+      }
+    ],
+    "temporaryModel": true
+  }
 }

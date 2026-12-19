@@ -15,9 +15,10 @@ import { Flight, introPose, introLength, introHover, flightOptions } from '../fl
 import { buildStub } from '../stub.ts';
 import { signedVolume } from '../stub-vtol.ts';
 import { rigModel, findPropellers, hullPoints } from '../rig.ts';
-import { fitHero, placePose, projectRect } from '../fit.ts';
+import { fillHeroZone, fitHero, placePose, projectRect } from '../fit.ts';
 import { readAirframe, readMode, HERO_FRACTION_KT2 } from '../config.ts';
 import { runEnvTests } from './env.mjs';
+import { runShowcaseTests } from './showcase.mjs';
 
 const root = new URL('../../../', import.meta.url);
 const droneConfig = JSON.parse(readFileSync(new URL('content/drone.config.json', root), 'utf8'));
@@ -900,7 +901,81 @@ test('зона дрона из концепта (x 0,42–0,955, y 0,09–0,43 �
   }
 });
 
+test('герой ЗАПОЛНЯЕТ зону дрона: целиком в кадре и в зоне, крупно (десктоп ≈ ½ ширины, телефон)', () => {
+  const cases = [
+    [1920, 897, { x0: 0.42, x1: 0.955, y0: 0.09, y1: 0.43 }],
+    [1440, 900, { x0: 0.42, x1: 0.955, y0: 0.09, y1: 0.43 }],
+    [1280, 800, { x0: 0.42, x1: 0.955, y0: 0.09, y1: 0.43 }],
+    [1440, 900, { x0: 0.4, x1: 0.97, y0: 0.08, y1: 0.62 }],
+    [390, 844, { x0: 0.05, x1: 0.95, y0: 0.09, y1: 0.37 }],
+    [820, 1180, { x0: 0.05, x1: 0.95, y0: 0.09, y1: 0.4 }],
+  ];
+  for (const [W, H, zf] of cases) {
+    const st = buildStub(cfg.stub, cfg.airframe);
+    const r = rigModel(st.root, cfg, 'stub', st.blurDiscs);
+    const rig = { posNode: new Group(), bankNode: new Group(), attNode: new Group(), wingBankNode: new Group(), model: r.root, hull: r.hull };
+    rig.attNode.rotation.order = 'ZXY';
+    rig.posNode.add(rig.bankNode);
+    rig.bankNode.add(rig.attNode);
+    rig.attNode.add(rig.wingBankNode);
+    rig.wingBankNode.add(r.root);
+    const camera = new PerspectiveCamera(cfg.camera.fovDeg, W / H, 0.1, 100);
+    camera.updateMatrixWorld();
+    const view = { width: W, height: H, fovDeg: cfg.camera.fovDeg };
+    const p = capped[0];
+    const sizeMul = M.sizeForHeroFraction(cfg.camera.heroHeightFraction, p.depth, p.scale, cfg.normalizeRadius, cfg.camera.fovDeg);
+    const zone = { x0: zf.x0 * W, x1: zf.x1 * W, y0: zf.y0 * H, y1: zf.y1 * H };
+    const margin = cfg.camera.safeMargin * Math.min(W, H);
+    const pad = cfg.camera.motionPad * Math.min(W, H);
+    const f = fillHeroZone({
+      rig, camera, view, pose: p,
+      baseScale: p.scale * sizeMul * M.aspectFit(W / H),
+      zone, margin, motionPad: pad,
+      maxK: cfg.camera.heroMaxFraction / cfg.camera.heroHeightFraction,
+      avoid: [], pad: 0,
+    });
+    const q = f.rect;
+    assert.ok(q, 'есть силуэт');
+    const wFrac = (q.x1 - q.x0) / W;
+    console.log(`    ${W}×${H}: силуэт ${fmt(q)} = ${wFrac.toFixed(2)} ширины, ${((q.y1 - q.y0) / H).toFixed(2)} высоты; k ${f.k.toFixed(2)}`);
+    // В окне с полем и в зоне (допуск 2 px — перспектива), с запасом на движение.
+    assert.ok(q.x0 >= margin - 2 && q.x1 <= W - margin + 2 && q.y0 >= margin - 2 && q.y1 <= H - margin + 2, 'целиком в кадре');
+    assert.ok(q.x0 >= zone.x0 + pad - 2 && q.x1 <= zone.x1 - pad + 2, 'по ширине в зоне');
+    assert.ok(q.y0 >= zone.y0 + pad - 2 && q.y1 <= zone.y1 - pad + 2, 'по высоте в зоне');
+    // Заполняет зону по одной из сторон (не мелкий).
+    const fillW = (q.x1 - q.x0) / (zone.x1 - zone.x0 - 2 * pad);
+    const fillH = (q.y1 - q.y0) / (Math.min(H - margin, zone.y1) - Math.max(margin, zone.y0) - 2 * pad);
+    assert.ok(Math.max(fillW, fillH) > 0.97, `заполняет зону (${fillW.toFixed(2)} / ${fillH.toFixed(2)})`);
+    if (W >= 1280 && zf.y1 - zf.y0 > 0.3) assert.ok(wFrac >= 0.42, 'на десктопе ≈ половина ширины');
+  }
+});
+
+test('герой обходит имя: зона задевает data-scene-avoid → уменьшение, имя свободно', () => {
+  const W = 1440;
+  const H = 900;
+  const st = buildStub(cfg.stub, cfg.airframe);
+  const r = rigModel(st.root, cfg, 'stub', st.blurDiscs);
+  const rig = { posNode: new Group(), bankNode: new Group(), attNode: new Group(), wingBankNode: new Group(), model: r.root, hull: r.hull };
+  rig.attNode.rotation.order = 'ZXY';
+  rig.posNode.add(rig.bankNode);
+  rig.bankNode.add(rig.attNode);
+  rig.attNode.add(rig.wingBankNode);
+  rig.wingBankNode.add(r.root);
+  const camera = new PerspectiveCamera(cfg.camera.fovDeg, W / H, 0.1, 100);
+  const p = capped[0];
+  const sizeMul = M.sizeForHeroFraction(cfg.camera.heroHeightFraction, p.depth, p.scale, cfg.normalizeRadius, cfg.camera.fovDeg);
+  const name = { x0: 60, y0: 380, x1: 700, y1: 470 };
+  const f = fillHeroZone({
+    rig, camera, view: { width: W, height: H, fovDeg: cfg.camera.fovDeg }, pose: p,
+    baseScale: p.scale * sizeMul, zone: { x0: 500, x1: 1400, y0: 60, y1: 500 },
+    margin: 36, motionPad: 0, maxK: 3, avoid: [name], pad: 16,
+  });
+  assert.ok(f.ok, `имя не задето: ${fmt(f.rect)} k ${f.k.toFixed(2)}`);
+  assert.ok(f.rect.y1 <= name.y0 - 16 + 1 || f.rect.x0 >= name.x1 + 16 - 1 || f.rect.y0 >= name.y1 + 16 - 1);
+});
+
 runEnvTests(test, near, droneConfig);
+await runShowcaseTests(test, near);
 
 console.log(`\nИтого: ${passed} пройдено, ${failed.length} не пройдено`);
 if (failed.length) {

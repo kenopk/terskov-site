@@ -63,15 +63,18 @@ const smooth = (t) => {
 const MAT = {
   composite: new MeshPhysicalMaterial({
     name: 'composite_white',
-    color: new Color('#EEF1F3'),
-    roughness: 0.35,
+    // Белый лак: альбедо ≈ 0,8 (линейн.) — самый светлый объект кадра и на тёмной сцене;
+    // лак 0,8 / 0,1 — узкий блик от полосы горизонта и ключевого света.
+    color: new Color('#ECEFF2'),
+    roughness: 0.34,
     metalness: 0,
-    clearcoat: 0.5,
-    clearcoatRoughness: 0.25,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.1,
   }),
   carbon: new MeshPhysicalMaterial({
     name: 'carbon_graphite',
-    color: new Color('#202327'),
+    // Карбон чуть светлее «чёрной дыры» — контровой свет обводит балки на тёмном фоне.
+    color: new Color('#272B31'),
     roughness: 0.38,
     metalness: 0.1,
     clearcoat: 1,
@@ -97,11 +100,14 @@ const MAT = {
     roughness: 0.34,
     metalness: 0.75,
   }),
-  glass: new MeshStandardMaterial({
+  glass: new MeshPhysicalMaterial({
     name: 'glass_tinted',
     color: new Color('#1C2833'),
     roughness: 0.04,
     metalness: 0.1,
+    ior: 1.5,
+    clearcoat: 1,
+    clearcoatRoughness: 0.03,
     transparent: true,
     opacity: 0.42,
     depthWrite: false,
@@ -128,7 +134,7 @@ const MAT = {
     name: 'nav_red',
     color: new Color('#FF3B30'),
     emissive: new Color('#FF2414'),
-    emissiveIntensity: 3,
+    emissiveIntensity: 4,
     roughness: 0.2,
     metalness: 0,
   }),
@@ -136,7 +142,7 @@ const MAT = {
     name: 'nav_green',
     color: new Color('#34D07A'),
     emissive: new Color('#12FF6A'),
-    emissiveIntensity: 3,
+    emissiveIntensity: 4,
     roughness: 0.2,
     metalness: 0,
   }),
@@ -144,7 +150,7 @@ const MAT = {
     name: 'nav_white',
     color: new Color('#FFFFFF'),
     emissive: new Color('#FFFFFF'),
-    emissiveIntensity: 2.5,
+    emissiveIntensity: 3.5,
     roughness: 0.2,
     metalness: 0,
   }),

@@ -84,11 +84,24 @@ function describe(gltf) {
   return { explode, hide, fx, hotspots, clips, posePassport: pose ? 'pose_passport' : null, camera };
 }
 
+/** Облегчённый вариант группы Б: файл <slug>-lite.glb рядом с полным. */
+function liteInfo(slug) {
+  const f = resolve(outDir, `${slug}-lite.glb`);
+  if (!existsSync(f)) return null;
+  const buf = readFileSync(f);
+  const jl = buf.readUInt32LE(12);
+  const json = JSON.parse(buf.subarray(20, 20 + jl).toString('utf8'));
+  let tris = 0;
+  for (const m of json.meshes) for (const p of m.primitives) tris += json.accessors[p.indices].count / 3;
+  return { file: `${slug}-lite.glb`, bytes: buf.length, triangles: tris };
+}
+
 const only = (() => {
   const i = process.argv.indexOf('--only');
   return i > 0 ? process.argv[i + 1].split(',') : Object.keys(TABLE);
 })();
-const preview = !process.argv.includes('--no-preview');
+// Старые «CAD»-превью (светлый фон) — только по флагу --preview; витрине нужны постеры (posters.mjs).
+const preview = process.argv.includes('--preview');
 
 const manifest = existsSync(manifestPath)
   ? JSON.parse(readFileSync(manifestPath, 'utf8'))
@@ -102,6 +115,9 @@ manifest.conventions = {
   camera: 'azimuthDeg — от +Z к +X, elevationDeg — над горизонтом, distance — в радиусах описанной сферы собранной модели, target — центр габарита',
   materials: 'общие имена PBR: pcb_mask_*, pcb_trace_*, fr4_edge, pad_enig, solder_tin, silk_white, ic_epoxy, metal_*, plastic_*, glass_* (прозрачные), led_*/screen_glow* (эмиссия), fx_* (эффекты)',
   compression: 'KHR_mesh_quantization (позиции int16, нормали int8) — GLTFLoader из three читает без декодеров',
+  lite: 'lite {file, bytes, triangles} — облегчённая копия для телефона (≤ 14 тыс. и ≈ 60 % полной): те же узлы, extras, клипы и материалы; геометрия кластеризована (lib/finish.mjs)',
+  poster: 'poster {assembled, exploded, width, height, bytes} — статичные кадры для режима без WebGL (тёмный фон гибрида, студийный свет, lib/poster.mjs), webp ≤ 60 КБ; пути от папки projects/',
+  lighting: 'витрины рассчитаны на тёмную сцену: key #F2F6FF сверху-слева-спереди, rim #9FD8FF снизу-сзади, полусфера #6F8FC0/#05070D, PMREM с яркой полосой горизонта (направление Б); маска — лак clearcoat 1 / 0,05, нужен источник отражений',
 };
 manifest.caption = CAPTION;
 manifest.projects ??= {};
@@ -132,7 +148,9 @@ for (const slug of only) {
     hotspots,
     clips,
     signatureClip: clips.find((c) => c.name !== 'explode')?.name ?? null,
-    previews: preview ? [`preview/${slug}.webp`, `preview/${slug}-exploded.webp`] : manifest.projects[slug]?.previews ?? [],
+    lite: stats.lite ? { file: stats.lite.file, bytes: stats.lite.bytes, triangles: stats.lite.tris } : manifest.projects[slug]?.lite ?? null,
+    poster: manifest.projects[slug]?.poster ?? null,
+    previews: manifest.projects[slug]?.poster ? [manifest.projects[slug].poster.assembled, manifest.projects[slug].poster.exploded] : [],
     generator: `assets/models/src/projects/${slug}.mjs`,
   };
   if (preview) {
@@ -172,7 +190,9 @@ if (existsSync(bPath)) {
       hotspots: m.hotspots?.map((h) => ({ node: h.node, label: h.label })) ?? d.hotspots,
       clips: m.clips ?? d.clips,
       signatureClip: (m.clips ?? d.clips).find((c) => c.name !== 'explode')?.name ?? null,
-      previews: (m.previews ?? []).map((p) => p.replace(/^projects\//, '')),
+      lite: liteInfo(m.slug) ?? manifest.projects[m.slug]?.lite ?? null,
+      poster: manifest.projects[m.slug]?.poster ?? null,
+      previews: manifest.projects[m.slug]?.poster ? [manifest.projects[m.slug].poster.assembled, manifest.projects[m.slug].poster.exploded] : [],
       generator: m.source,
     };
   }

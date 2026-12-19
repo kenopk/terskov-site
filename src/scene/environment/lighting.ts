@@ -42,7 +42,8 @@ const norm = (a: RGB): RGB => {
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 const decode3 = (c: RGB): RGB => [decodeSrgb(c[0]), decodeSrgb(c[1]), decodeSrgb(c[2])];
-const MOON_COLOR: RGB = [0.62, 0.72, 1];
+/** Луна #C9D8FF (дизайнер Б, studio.drone): ночью ключ дрона — холодный. */
+const MOON_COLOR: RGB = [0.584, 0.686, 1];
 
 export function droneLighting(def: PresetDef, a: Atmosphere): DroneLighting {
   const U = skyUniforms(def, a);
@@ -53,7 +54,9 @@ export function droneLighting(def: PresetDef, a: Atmosphere): DroneLighting {
         const k = smoothstep(-2, 6, a.sunElevation);
         return [k, k * 0.98, k * 0.94] as RGB;
       })();
-  const ws = Math.min(1, Math.max(T[0], T[1], T[2]) * 1.1);
+  // Вес солнца гаснет плавно с его высотой: из стратосферы солнце видно и под
+  // горизонтом (−20…−30°), и без этого ключ резко перескакивал на луну.
+  const ws = Math.min(1, Math.max(T[0], T[1], T[2]) * 1.1) * smoothstep(-38, 4, a.sunElevation);
   const wm = clamp(a.moon, 0, 2) * 0.6;
   const total = ws + wm;
   const sunCol = normMax(T);
@@ -80,12 +83,14 @@ export function droneLighting(def: PresetDef, a: Atmosphere): DroneLighting {
   return {
     keyDir: norm(keyCam),
     keyColor,
-    keyIntensity: clamp(total, 0.12, 1.3),
+    // Ночью ключ — луна не слабее ~1,6 (× sunIntensity 3): дрон не тёмный силуэт (review-1).
+    keyIntensity: clamp(total, 0.12 + 0.75 * Math.min(1, Math.max(0, a.moon)), 1.3),
     hemiSky: normMax(up),
     hemiGround: normMax(down),
     hemiIntensity: clamp(luminance(horizon) * 1.6 + luminance(up) * 0.6, 0.12, 1.2),
     rimDir: norm([0.3, 0.55, -1]),
     rimColor: a.rimColor,
-    rimIntensity: clamp(a.rim, 0, 3) * 1.6,
+    // Контровой ≥ 2,2 при rim 0,6 (кромка на ночном небе, design-tokens.json → studio.drone).
+    rimIntensity: clamp(a.rim, 0, 3) * 4,
   };
 }

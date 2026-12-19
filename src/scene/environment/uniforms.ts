@@ -1,5 +1,5 @@
 /** Uniform-ы шейдеров фона: создание и запись из модели неба (без DOM). */
-import { Matrix3, Vector3, Vector4, type IUniform } from 'three';
+import { Matrix3, Vector2, Vector3, Vector4, type IUniform } from 'three';
 import type { PresetDef } from './presets.ts';
 import type { SkyUniforms } from './sky-model.ts';
 
@@ -46,6 +46,9 @@ export function makeSkyUniforms(): U {
     uTravel: f(),
     uViewToWorld: { value: new Matrix3() },
     uEnvGain: { value: 1 },
+    // Маска текста (имя): прямоугольник в px буфера (x0, y0 снизу, x1, y1) и множители звёзд / лучей.
+    uTextRect: { value: new Vector4(-1e4, -1e4, -1e4, -1e4) },
+    uTextMask: { value: new Vector2(1, 1) },
   };
 }
 
@@ -91,9 +94,19 @@ export function writeSky(u: U, s: SkyUniforms): void {
 }
 
 /** #define возможностей пресета для шейдеров. */
-export function featureDefines(def: PresetDef): Record<string, string> {
+/** Облака на слабых машинах: октавы шума и второй (теневой) проход (src/scene/perf.ts). */
+export interface CloudQuality {
+  cloudOctaves: number;
+  cloudShade: boolean;
+}
+
+export function featureDefines(def: PresetDef, q?: CloudQuality | null): Record<string, string> {
   const d: Record<string, string> = {};
   const f = def.features;
+  if (q && f.clouds) {
+    d.CLOUD_OCT = String(Math.max(2, Math.min(5, Math.round(q.cloudOctaves))));
+    if (!q.cloudShade) d.CLOUD_FLAT = '';
+  }
   if (f.physicalSky) d.FEAT_PHYSICAL = '';
   if (f.clouds) d.FEAT_CLOUDS = '';
   if (f.stars) d.FEAT_STARS = '';

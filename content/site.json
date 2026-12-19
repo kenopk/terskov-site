@@ -104,9 +104,9 @@
     "textSide": {
       "hero": "left",
       "ru70": "left",
-      "projects": "right",
+      "projects": "left",
       "skills": "left",
-      "experience": "right",
+      "experience": "left",
       "contacts": "left"
     },
     "featuredLimit": 7

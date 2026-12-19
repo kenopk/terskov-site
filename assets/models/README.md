@@ -26,7 +26,11 @@ node --experimental-strip-types assets/models/src/check-glb.mjs [--render /tmp/v
 
 Материалы PBR без текстур: `composite_white` (roughness 0.35, clearcoat 0.5), `carbon_graphite` и `prop_carbon` (лак), `motor_metal`, `motor_bell`, `glass_tinted` (прозрачность 0.42), `gimbal_body`, `lens_glass`, `sensor_grey`, три огня. Итог: 55 376 треугольников, 46 мешей, 61 узел, 1,03 МБ (gzip ≈ 0,56 МБ), без сжатия meshopt.
 
-Ограничения: дисков размытия винтов в GLB нет (их строит сцена — заявка на доске); статичный кадр `renders/drone-hero.webp` для запасного режима не сделан (нужен рендер сценой three.js в браузере).
+Обновление 2026-12-19 (вечер, под тёмную сцену гибрида): белый лак `#ECEFF2` (альбедо ≈ 0,8 линейн., clearcoat 0,8 / 0,1 — узкий блик от полосы горизонта), карбон `#272B31` (контровой обводит балки), `glass_tinted` — MeshPhysical (ior 1,5, лак), огни: красный и зелёный emissive 4, белый 3,5 (для bloom). Проверено программным рендером на тёмном фоне с ключом #F2F6FF и контровым #9FD8FF (`renders/drone-night.webp`): корпус — самый светлый объект кадра, не силуэт. Если в сцене дрон всё равно тёмный (замечание арт-директора про пресет flow) — дело в свете/экспозиции пресета, не в альбедо.
+
+Статичные кадры (режим без WebGL): `node assets/models/src/render-drone.mjs` → `renders/drone-hero.webp` (поза героя, прозрачный фон, свет «дня в стратосфере», 1200×800, ≈ 22 КБ) и `renders/drone-night.webp` (тёмная сцена, ≈ 20 КБ). Путь — `drone.config.json → fallback.still`, `fallback.stillNight`.
+
+Ограничения: дисков размытия винтов в GLB нет (их строит сцена — заявка на доске).
 
 Ниже — прежние разделы (выбор скачиваемой модели): действуют, если владелец выберет Doosan VTOL / Drone airplane.
 
@@ -40,7 +44,8 @@ node --experimental-strip-types assets/models/src/check-glb.mjs [--render /tmp/v
 ```
 assets/models/
   drone.glb                 итоговая модель ≤ 3 МБ (пока нет)
-  renders/drone-hero.webp   статичный кадр для запасного режима (пока нет)
+  renders/drone-hero.webp   статичный кадр для запасного режима (прозрачный фон)
+  renders/drone-night.webp  тот же кадр на тёмной сцене гибрида
   source/                   исходные архивы Sketchfab — в сборку не идут (в .gitignore или вне репозитория)
   download-request.md
   README.md

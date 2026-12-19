@@ -159,6 +159,8 @@ export interface PresetDef {
   base: Atmosphere;
   /** Секции: частичные атмосферы по id секции страницы. */
   sections: Record<string, Partial<Atmosphere>>;
+  /** Поправки секций для высоких окон (высота > ширины), поверх sections. */
+  portrait?: Record<string, Partial<Atmosphere>>;
 }
 
 /* ---------- цвет ---------- */
@@ -243,8 +245,7 @@ const NEUTRAL: Atmosphere = {
 /**
  * (а) Стратосфера: наблюдатель на ~20 км. Тёмно-синий зенит, яркая
  * кромка атмосферы, кривизна горизонта, облачная палуба внизу. По секциям —
- * «день на борту»: утро в герое → полдень в навыках → золотой час в опыте →
- * сумерки со звёздами в контактах.
+ * день → ночь → рассвет (гибрид, см. sections).
  */
 const STRATOSPHERE: PresetDef = {
   id: 'stratosphere',
@@ -259,7 +260,7 @@ const STRATOSPHERE: PresetDef = {
     terrain: false,
     particles: false,
   },
-  resolution: 0.5,
+  resolution: 0.6,
   fps: 30,
   fovDeg: 50,
   planetKm: 420,
@@ -271,49 +272,108 @@ const STRATOSPHERE: PresetDef = {
     sunElevation: 16,
     sunAzimuth: -38,
     sunIntensity: 24,
-    altitudeKm: 19,
+    altitudeKm: 24,
     rayleigh: 1,
     mie: 1,
-    haze: 0.06,
-    exposure: 1.15,
-    albedo: hx('#4E5D6E'),
+    haze: 0.04,
+    exposure: 1.0,
+    albedo: hx('#3A4A60'),
+    zenith: hx('#0A1426'),
+    horizon: hx('#1B2C4A'),
+    ground: hx('#070F1E'),
+    gradientMix: 0,
     cloudCover: 0.42,
     cloudBrightness: 1,
     cloudAltitudeKm: 3,
     stars: 0.35,
-    limbGlow: 0.35,
+    limbGlow: 0.45,
     limbColor: hx('#CFE6FF'),
-    rays: 0.18,
+    rays: 0.12,
     raysColor: hx('#FFF3E2'),
     pitch: -9,
     yaw: 0,
     travelSpeed: 0.004,
-    rim: 0.4,
-    rimColor: hx('#BFE3FF'),
+    rim: 0.6,
+    rimColor: hx('#9FD8FF'),
+    horizonY: 0.8,
   },
+  /*
+   * Гибрид (решение руководителя после живого разбора): «подъём в стратосферу»
+   * — день в герое → закат на ru70 → ночь у витрин проектов и навыков →
+   * предрассветные сумерки в опыте → рассвет у контактов. Чем выше по
+   * прокрутке, тем больше altitudeKm (темнее зенит). Значения — дизайнер Б,
+   * design-tokens.json → scene.atmosphere (источник истины; тест сцены
+   * сверяет и предупреждает о расхождении). Свет дрона ночью — луна (moon).
+   */
   sections: {
-    hero: {},
-    ru70: { sunElevation: 20, sunAzimuth: -28, yaw: 6, pitch: -8 },
-    projects: { sunElevation: 28, sunAzimuth: -14, yaw: 14, pitch: -7, cloudCover: 0.5 },
-    skills: { sunElevation: 40, sunAzimuth: 4, yaw: 22, pitch: -6, exposure: 1.05 },
+    hero: { sunElevation: 16, sunAzimuth: 30, horizonY: 0.9 },
+    ru70: { sunElevation: 11, sunAzimuth: 26, altitudeKm: 27, horizonY: 0.83, yaw: 6, gradientMix: 0.15 },
+    projects: {
+      sunElevation: -45,
+      sunAzimuth: 0,
+      sunIntensity: 10,
+      altitudeKm: 32,
+      stars: 0.8,
+      exposure: 1.5,
+      limbGlow: 0.35,
+      horizonY: 0.92,
+      yaw: 14,
+      cloudCover: 0.3,
+      rays: 0,
+      gradientMix: 0.75,
+      moon: 0.55,
+    },
+    skills: {
+      sunElevation: -45,
+      sunAzimuth: 0,
+      sunIntensity: 10,
+      altitudeKm: 32,
+      stars: 0.9,
+      exposure: 1.5,
+      limbGlow: 0.35,
+      horizonY: 0.88,
+      yaw: 22,
+      rays: 0,
+      gradientMix: 0.75,
+      moon: 0.55,
+    },
     experience: {
-      sunElevation: 9,
-      sunAzimuth: 26,
+      sunElevation: -30,
+      sunAzimuth: 20,
+      altitudeKm: 28,
+      stars: 0.7,
+      exposure: 1.5,
+      horizonY: 0.84,
       yaw: 30,
-      pitch: -6,
-      haze: 0.1,
-      cloudCover: 0.55,
+      limbColor: hx('#FFD9B8'),
+      rays: 0,
+      gradientMix: 0.6,
+      moon: 0.45,
     },
     contacts: {
-      sunElevation: -22,
-      sunAzimuth: 34,
-      yaw: 38,
-      pitch: -5,
-      stars: 1,
-      exposure: 1.9,
-      limbGlow: 0.6,
-      moon: 0.5,
+      sunElevation: -20.5,
+      sunAzimuth: 54,
+      altitudeKm: 24,
+      stars: 0.4,
+      exposure: 1.2,
+      limbGlow: 0.8,
+      limbColor: hx('#FFC9A3'),
+      raysColor: hx('#FFD2B0'),
+      rays: 0.1,
+      horizonY: 0.8,
+      yaw: 36,
+      cloudCover: 0.3,
+      gradientMix: 0.25,
+      moon: 0.35,
     },
+  },
+  portrait: {
+    hero: { horizonY: 0.94 },
+    ru70: { horizonY: 0.9 },
+    projects: { horizonY: 0.95 },
+    skills: { horizonY: 0.95 },
+    experience: { horizonY: 0.92 },
+    contacts: { horizonY: 0.84 },
   },
 };
 
@@ -668,6 +728,11 @@ export function readEnvironmentConfig(rawEnv: unknown, forcePreset?: string): En
   if (isObj(o.sections))
     for (const [k, v] of Object.entries(o.sections))
       sections[k] = { ...(sections[k] ?? {}), ...readAtmosphere(v) };
+  const portrait: Record<string, Partial<Atmosphere>> = {};
+  for (const [k, v] of Object.entries(src.portrait ?? {})) portrait[k] = { ...v };
+  if (isObj(o.portrait))
+    for (const [k, v] of Object.entries(o.portrait))
+      portrait[k] = { ...(portrait[k] ?? {}), ...readAtmosphere(v) };
   const pd = isObj(o.pointerDeg) ? o.pointerDeg : {};
   const def: PresetDef = {
     ...src,
@@ -684,13 +749,25 @@ export function readEnvironmentConfig(rawEnv: unknown, forcePreset?: string): En
     scrollTravel: clampNum(o.scrollTravel, src.scrollTravel, 0, 100),
     base: { ...src.base, ...readAtmosphere(o.base) },
     sections,
+    portrait,
   };
   return { preset: id, def };
 }
 
-/** Атмосферы по порядку секций страницы (нет секции в пресете → база). */
-export function sectionAtmospheres(def: PresetDef, ids: readonly string[]): Atmosphere[] {
-  const list = ids.map((id) => ({ ...def.base, ...(def.sections[id] ?? aliasOf(def, id)) }));
+/**
+ * Атмосферы по порядку секций страницы (нет секции в пресете → база).
+ * portrait — высокое окно: поверх секций ложатся поправки def.portrait.
+ */
+export function sectionAtmospheres(
+  def: PresetDef,
+  ids: readonly string[],
+  portrait = false,
+): Atmosphere[] {
+  const list = ids.map((id) => ({
+    ...def.base,
+    ...(def.sections[id] ?? aliasOf(def, id)),
+    ...(portrait ? (def.portrait?.[id] ?? {}) : {}),
+  }));
   const out = list.length ? list : [{ ...def.base }];
   // horizonY задан → наклон камеры из него (дальше все читают только pitch).
   for (const a of out)

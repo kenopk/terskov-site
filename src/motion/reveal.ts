@@ -8,6 +8,10 @@
  */
 import { gsap, ScrollTrigger, SplitText } from './gsap';
 import { motion, T } from './env';
+import { signature } from '../../motion-tokens.json';
+
+const NS = signature.nameSpeed;
+const SC = signature.scanReveal;
 
 const splits = new Set<SplitText>();
 const intros = new Set<gsap.core.Animation>();
@@ -41,6 +45,112 @@ function headingTl(el: HTMLElement): gsap.core.Timeline {
     { yPercent: px(T.distance.headingRise) },
     { yPercent: 0, duration: T.text.heading.duration * k(), ease: 'lift', stagger: each },
   ).eventCallback('onComplete', () => {
+    split.revert();
+    splits.delete(split);
+  });
+  return tl;
+}
+
+/**
+ * Имя «на скорости» (motion S2, F4): буквы влетают справа со сжатием и наклоном,
+ * поверх слова проходит световая трасса справа налево (в сторону влёта дрона).
+ * В конце имя видно целиком и без наклона, split.revert() возвращает обычный текст.
+ */
+function nameSpeedTl(el: HTMLElement): gsap.core.Timeline {
+  const tl = gsap.timeline({ paused: true });
+  const split = SplitText.create(el, { type: 'words,chars', aria: 'auto' });
+  splits.add(split);
+  const chars = split.chars;
+  const each = Math.min(NS.stagger, NS.staggerMaxTotal / Math.max(1, chars.length));
+  tl.fromTo(
+    chars,
+    {
+      x: NS.from.x,
+      skewX: NS.from.skewX,
+      scaleX: NS.from.scaleX,
+      opacity: NS.from.opacity,
+      transformOrigin: '0% 100%',
+    },
+    {
+      x: 0,
+      skewX: 0,
+      scaleX: 1,
+      opacity: 1,
+      duration: NS.duration * k(),
+      ease: NS.ease,
+      stagger: { each, from: 'end' },
+    },
+    0,
+  );
+  // Световая трасса: слой поверх имени (создаётся здесь, удаляется по окончании).
+  const box = el.parentElement;
+  if (box) {
+    const streak = document.createElement('span');
+    streak.className = 'name-streak';
+    streak.setAttribute('aria-hidden', 'true');
+    box.append(streak);
+    tl.fromTo(
+      streak,
+      { xPercent: 120, opacity: 0 },
+      {
+        keyframes: { opacity: [0, NS.streak.peakOpacity, 0] },
+        xPercent: -20,
+        duration: NS.streak.duration,
+        ease: NS.streak.ease,
+        onComplete: () => streak.remove(),
+      },
+      0.05,
+    );
+  }
+  tl.eventCallback('onComplete', () => {
+    split.revert();
+    splits.delete(split);
+  });
+  return tl;
+}
+
+/**
+ * Скан-проявление заголовка (motion S6, F5): по каждой строке слева направо идёт
+ * светлая линия 1 px с ореолом, текст открывается за ней мягкой маской (край 12 %)
+ * и поднимается на 0,35em. Строки — по очереди. После — split.revert().
+ */
+function scanHeadingTl(el: HTMLElement): gsap.core.Timeline {
+  const tl = gsap.timeline({ paused: true });
+  const split = SplitText.create(el, { type: 'lines', mask: 'lines', aria: 'auto' });
+  splits.add(split);
+  const edge = parseFloat(SC.softEdge) || 12;
+  (split.lines as HTMLElement[]).forEach((line, i) => {
+    const holder = line.parentElement ?? line;
+    const beam = document.createElement('span');
+    beam.className = 'scan-beam';
+    beam.setAttribute('aria-hidden', 'true');
+    holder.style.position = 'relative';
+    holder.append(beam);
+    const state = { s: -edge };
+    const paint = () => {
+      const m = `linear-gradient(90deg, #000 ${state.s}%, transparent ${state.s + edge}%)`;
+      line.style.setProperty('mask-image', m);
+      line.style.setProperty('-webkit-mask-image', m);
+    };
+    paint();
+    const at = i * SC.heading.stagger;
+    const dur = SC.heading.duration * k();
+    tl.to(state, { s: 100, duration: dur, ease: SC.line.ease, onUpdate: paint }, at)
+      .fromTo(line, { y: SC.heading.riseFrom }, { y: 0, duration: dur, ease: SC.rise.ease }, at)
+      .fromTo(
+        beam,
+        { left: '0%', opacity: 1 },
+        { left: '100%', duration: dur, ease: SC.line.ease },
+        at,
+      )
+      .to(beam, { opacity: 0, duration: SC.line.fadeOut, ease: 'none' }, at + dur - 0.05);
+  });
+  tl.eventCallback('onComplete', () => {
+    (split.lines as HTMLElement[]).forEach((l) => {
+      l.style.removeProperty('mask-image');
+      l.style.removeProperty('-webkit-mask-image');
+    });
+    el.querySelectorAll('.scan-beam').forEach((b) => b.remove());
     split.revert();
     splits.delete(split);
   });
@@ -135,7 +245,7 @@ export function initScrollReveals(root: ParentNode = document): void {
     if (h.closest('.section--hero')) return;
     const isKeyFact = h.closest('.section--ru70') !== null;
     if (isKeyFact) return keyFact(h);
-    const tl = headingTl(h);
+    const tl = motion.reduced ? headingTl(h) : scanHeadingTl(h);
     onEnter(h, start, () => track(tl.play()));
   });
 
@@ -168,6 +278,27 @@ export function initScrollReveals(root: ParentNode = document): void {
 /** Ключевой факт: слова набирают тон по прокрутке (только opacity). */
 function keyFact(el: HTMLElement): void {
   if (motion.reduced) return;
+  // С одометром «70 %» слова не режем (колонки цифр внутри) — тон набирает строка целиком.
+  if (el.querySelector('[data-odometer]')) {
+    const tween = gsap.fromTo(
+      el,
+      { opacity: T.opacity.keyFactWordFrom },
+      { opacity: 1, ease: 'none', paused: true },
+    );
+    created.push(
+      ScrollTrigger.create({
+        trigger: el,
+        start: T.text.keyFact.start,
+        end: T.text.keyFact.end,
+        scrub: T.text.keyFact.scrub,
+        animation: tween,
+        onLeave: () => {
+          tween.progress(1);
+        },
+      }),
+    );
+    return;
+  }
   const split = SplitText.create(el, { type: 'words', aria: 'auto' });
   splits.add(split);
   const tween = gsap.fromTo(
@@ -223,8 +354,8 @@ export function heroIntro(fromPreloader: boolean): gsap.core.Timeline {
     tl.fromTo(els, { opacity: 0 }, { opacity: 1, duration: T.duration.reducedFade, ease: 'none' });
     return tl;
   }
-  if (fromPreloader) {
-    const imgs = document.querySelectorAll<HTMLElement>('.stage__layer img');
+  const imgs = document.querySelectorAll<HTMLElement>('.stage__layer img');
+  if (fromPreloader && imgs.length) {
     tl.fromTo(
       imgs,
       { scale: T.preloader.bgReveal.fromScale },
@@ -237,7 +368,7 @@ export function heroIntro(fromPreloader: boolean): gsap.core.Timeline {
       0,
     );
   }
-  if (name) tl.add(headingTl(name).play(), fromPreloader ? 0.35 : 0);
+  if (name) tl.add(nameSpeedTl(name).play(), fromPreloader ? 0.1 : 0);
   if (plate) {
     tl.fromTo(
       plate,

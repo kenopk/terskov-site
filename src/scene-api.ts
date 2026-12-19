@@ -18,6 +18,13 @@
  * setEnvironment, события scene:env-ready / scene:env-lost (всплывают от
  * слоя фона [data-scene-env-root]); CSS-кадр пресета — html[data-scene-env]
  * и переменные --env-* (ставит пререндер, src/prerender/env.ts).
+ *
+ * v5 (витрина проектов, docs/ux/showcase.md §1.6): необязательные
+ * context.showcase (список глав с моделями), showProject(id, progress),
+ * setExploded, onHotspots / событие scene:hotspots (экранные координаты
+ * якорей hotspot_<id> каждый кадр, только видимых), scene:project-ready и
+ * renderPoster (кадр модели для мягкого режима). Каркас работает и без них:
+ * без сцены и в мягком режиме главы показывают постеры (assets/…/preview/*.webp).
  */
 import type { Lang, SectionId } from './content/schema';
 
@@ -35,12 +42,56 @@ export interface SceneSection {
 /** Содержимое content/drone.config.json; схему задаёт 3D-дизайнер/разработчик сцены. */
 export type DroneConfig = unknown;
 
+/** v5: одна глава-витрина (проект на главной) — то, что сцене нужно знать о модели. */
+export interface ShowcaseProject {
+  /** slug проекта = id главы (атрибут data-chapter, якорь #project-<id>). */
+  id: string;
+  /** Адрес GLB, готовый для fetch (с base сайта). */
+  model: string;
+  /** Ключ в assets/models/projects/manifest.json (explode, camera, clips…). */
+  manifestKey: string;
+  /** id якорей без префикса: 'mcu' ↔ узел hotspot_mcu; ≤ 4, в порядке показа. */
+  hotspots: string[];
+  /** Постеры (webp) — что показывать, пока модель не загрузилась. */
+  poster: { assembled: string; exploded: string | null };
+  /** Модель временная (метка «условная модель» на странице). */
+  temporary: boolean;
+}
+
 export interface SceneContext {
   lang: Lang;
   /** Ссылка на корень сайта ('/repo/' или относительная '../' в предпросмотре). */
   basePath: string;
   /** Сигнал отмены: срабатывает, если сцену нужно остановить до готовности. */
   signal: AbortSignal;
+  /** v5: главы-витрины по порядку на странице; нет поля — витрины нет (внутренние страницы). */
+  showcase?: ShowcaseProject[];
+  /** v5: манифест моделей проектов (assets/models/projects/manifest.json) — как есть. */
+  showcaseManifest?: unknown;
+}
+
+/** v5: один якорь модели в координатах окна (CSS px). */
+export interface HotspotPoint {
+  /** id без префикса hotspot_ (= data-hotspot в DOM). */
+  id: string;
+  x: number;
+  y: number;
+  /** 0…1: видимость подписи (раскрытие узла по фазе главы, загороженность, край кадра). */
+  opacity: number;
+}
+
+/** v5: кадр якорей текущей главы; сцена шлёт при изменении, не чаще кадра. */
+export interface HotspotsFrame {
+  /** id главы, чья модель на экране; null — модели нет (между главами, вне витрины). */
+  project: string | null;
+  /** Модель загружена и рисуется (иначе страница держит постер). */
+  ready: boolean;
+  /** 0…1 — фаза взрыва (0 — собрана). */
+  explode: number;
+  /** Только видимые якоря. */
+  points: HotspotPoint[];
+  /** v5: экранный прямоугольник модели (для безопасной зоны текста); null — нет. */
+  rect?: DroneRect | null;
 }
 
 /** Одна выноска в координатах окна (CSS px от левого верхнего угла). */
@@ -106,6 +157,10 @@ export const SCENE_EVENTS = {
   envReady: 'scene:env-ready',
   /** v4: фон WebGL потерян → остаётся CSS-кадр пресета (--env-bg). */
   envLost: 'scene:env-lost',
+  /** v5: detail: HotspotsFrame */
+  hotspots: 'scene:hotspots',
+  /** v5: модель главы загружена и показана; detail: { id: string }. */
+  projectReady: 'scene:project-ready',
 } as const;
 
 export interface SceneHandle {
@@ -145,6 +200,26 @@ export interface SceneHandle {
   readonly environment?: string | null;
   /** v4: сменить пресет фона на лету ('stratosphere' | 'relief' | 'blueprint' | 'flow' | 'echelon'). */
   setEnvironment?(preset: string): void;
+  /**
+   * v5: текущая глава-витрина и прогресс прокрутки внутри неё (0…1, фазы —
+   * showcase.md §1.2: 0–0,15 прилёт, 0,15–0,4 поворот, 0,4–0,7 взрыв, 0,7–0,85
+   * сборка, 0,85–1 отлёт). id = null — вне глав (модель убрать). Каркас зовёт
+   * не чаще кадра, только при изменении. Загрузку/выгрузку моделей (≤ 3 в
+   * памяти, следующая — с 50 % предыдущей главы) делает сцена.
+   */
+  showProject?(id: string | null, progress: number): void;
+  /**
+   * v5: ручной взрыв (кнопка «Разобрать» на телефоне и в мягком режиме):
+   * true — раскрыть, false — собрать, null — снова по прокрутке.
+   */
+  setExploded?(id: string, exploded: boolean | null): void;
+  /** v5: подписка на якоря; сразу вызывается с текущим кадром. Возвращает отписку. */
+  onHotspots?(cb: (frame: HotspotsFrame) => void): () => void;
+  /**
+   * v5: кадр модели главы (студийный свет, тот же ракурс) — постер для мягкого
+   * режима. Возвращает адрес картинки (blob: или data:) или null, если не смогла.
+   */
+  renderPoster?(id: string, state: 'assembled' | 'exploded'): Promise<string | null>;
   /** Освободить WebGL-контекст, слушатели, rAF. */
   destroy(): void;
 }

@@ -7,6 +7,7 @@
 import type {
   CalloutPoint as ApiCalloutPoint,
   CalloutsFrame as ApiCalloutsFrame,
+  HotspotsFrame,
   SceneHandle,
 } from '../scene-api';
 
@@ -59,6 +60,24 @@ export const CALLOUTS_EVENT = 'scene:callouts';
 export const LOST_EVENT = 'scene:lost';
 /** Влёт закончен (или пропущен). detail: { skipped: boolean }. */
 export const INTRO_DONE_EVENT = 'scene:intro-done';
+/** v5: якоря модели главы; detail: HotspotsFrame (scene-api.ts). */
+export const HOTSPOTS_EVENT = 'scene:hotspots';
+/** v5: модель главы загружена и стоит в кадре; detail: { id }. */
+export const PROJECT_READY_EVENT = 'scene:project-ready';
+/**
+ * Сверх v5: высота «полёта» и фаза неба по прокрутке (для HUD «высота 24,0 км» у рейки);
+ * detail: AltitudeDetail. Шлётся при изменении (шаг ≥ 0,05 км или смена фазы).
+ */
+export const ALTITUDE_EVENT = 'scene:altitude';
+
+export interface AltitudeDetail {
+  /** Высота наблюдателя неба, км (stratosphere: 24 → 32 → 24). */
+  altitudeKm: number;
+  /** Высота солнца, °. */
+  sunElevation: number;
+  /** Фаза неба по солнцу: day (> −4°), night (≤ −35°), dawn (между, после ночи) / dusk (до ночи). */
+  phase: 'day' | 'dusk' | 'night' | 'dawn';
+}
 
 export interface SceneHandleExt extends SceneHandle {
   /**
@@ -92,6 +111,17 @@ export interface SceneHandleExt extends SceneHandle {
    * страница (окружение выключено или не стартовало).
    */
   readonly environment: string | null;
-  /** Сменить пресет фона на лету ('stratosphere' | 'relief' | 'blueprint'). */
+  /** Сменить пресет фона на лету ('stratosphere' | 'relief' | 'blueprint' | 'flow' | 'echelon'). */
   setEnvironment(preset: string): void;
+  /** v5: глава-витрина и прогресс внутри неё (контракт — scene-api.ts). */
+  showProject(id: string | null, progress: number): void;
+  setExploded(id: string, exploded: boolean | null): void;
+  onHotspots(cb: (frame: HotspotsFrame) => void): () => void;
+  renderPoster(id: string, state: 'assembled' | 'exploded'): Promise<string | null>;
+  /** Сверх v5: загрузить модель главы заранее (например, первой — при подходе к главам). */
+  prefetchProject(id: string): void;
+  /** Сверх v5: профиль качества машины ('low' | 'mid' | 'high') — для отладки и QA. */
+  readonly quality: string;
+  /** Сверх v5: текущая высота и фаза неба (null — фон WebGL не запущен). */
+  getAltitude(): AltitudeDetail | null;
 }

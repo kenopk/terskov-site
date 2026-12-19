@@ -3,7 +3,7 @@
   "projects": {
     "bsync-k1921vg015": {
       "file": "bsync-k1921vg015.glb",
-      "bytes": 352444,
+      "bytes": 352728,
       "triangles": 11866,
       "size": [
         0.897,
@@ -185,15 +185,30 @@
         }
       ],
       "signatureClip": "flash",
+      "lite": {
+        "file": "bsync-k1921vg015-lite.glb",
+        "bytes": 205768,
+        "triangles": 6977
+      },
+      "poster": {
+        "assembled": "poster/bsync-k1921vg015.webp",
+        "exploded": "poster/bsync-k1921vg015-exploded.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": [
+          34174,
+          25096
+        ]
+      },
       "previews": [
-        "preview/bsync-k1921vg015.webp",
-        "preview/bsync-k1921vg015-exploded.webp"
+        "poster/bsync-k1921vg015.webp",
+        "poster/bsync-k1921vg015-exploded.webp"
       ],
       "generator": "assets/models/src/projects/bsync-k1921vg015.mjs"
     },
     "card-access": {
       "file": "card-access.glb",
-      "bytes": 247352,
+      "bytes": 247660,
       "triangles": 7648,
       "size": [
         1.134,
@@ -358,15 +373,30 @@
         }
       ],
       "signatureClip": "tap",
+      "lite": {
+        "file": "card-access-lite.glb",
+        "bytes": 143440,
+        "triangles": 4573
+      },
+      "poster": {
+        "assembled": "poster/card-access.webp",
+        "exploded": "poster/card-access-exploded.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": [
+          19652,
+          26028
+        ]
+      },
       "previews": [
-        "preview/card-access.webp",
-        "preview/card-access-exploded.webp"
+        "poster/card-access.webp",
+        "poster/card-access-exploded.webp"
       ],
       "generator": "assets/models/src/projects/card-access.mjs"
     },
     "ecsimulator": {
       "file": "ecsimulator.glb",
-      "bytes": 218836,
+      "bytes": 219040,
       "triangles": 8042,
       "size": [
         1.6,
@@ -508,15 +538,30 @@
         }
       ],
       "signatureClip": "assemble",
+      "lite": {
+        "file": "ecsimulator-lite.glb",
+        "bytes": 127164,
+        "triangles": 4824
+      },
+      "poster": {
+        "assembled": "poster/ecsimulator.webp",
+        "exploded": "poster/ecsimulator-exploded.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": [
+          21642,
+          21468
+        ]
+      },
       "previews": [
-        "preview/ecsimulator.webp",
-        "preview/ecsimulator-exploded.webp"
+        "poster/ecsimulator.webp",
+        "poster/ecsimulator-exploded.webp"
       ],
       "generator": "assets/models/src/projects/ecsimulator.mjs"
     },
     "esp32-examples": {
       "file": "esp32-examples.glb",
-      "bytes": 244308,
+      "bytes": 244600,
       "triangles": 7288,
       "size": [
         0.909,
@@ -684,15 +729,30 @@
         }
       ],
       "signatureClip": "sd_insert",
+      "lite": {
+        "file": "esp32-examples-lite.glb",
+        "bytes": 158752,
+        "triangles": 4373
+      },
+      "poster": {
+        "assembled": "poster/esp32-examples.webp",
+        "exploded": "poster/esp32-examples-exploded.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": [
+          36108,
+          36130
+        ]
+      },
       "previews": [
-        "preview/esp32-examples.webp",
-        "preview/esp32-examples-exploded.webp"
+        "poster/esp32-examples.webp",
+        "poster/esp32-examples-exploded.webp"
       ],
       "generator": "assets/models/src/projects/esp32-examples.mjs"
     },
     "fingerprint-login": {
       "file": "fingerprint-login.glb",
-      "bytes": 313028,
+      "bytes": 313312,
       "triangles": 12114,
       "size": [
         0.939,
@@ -879,15 +939,30 @@
         }
       ],
       "signatureClip": "scan",
+      "lite": {
+        "file": "fingerprint-login-lite.glb",
+        "bytes": 191664,
+        "triangles": 7249
+      },
+      "poster": {
+        "assembled": "poster/fingerprint-login.webp",
+        "exploded": "poster/fingerprint-login-exploded.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": [
+          34460,
+          34544
+        ]
+      },
       "previews": [
-        "preview/fingerprint-login.webp",
-        "preview/fingerprint-login-exploded.webp"
+        "poster/fingerprint-login.webp",
+        "poster/fingerprint-login-exploded.webp"
       ],
       "generator": "assets/models/src/projects/fingerprint-login.mjs"
     },
     "flight-controller-pixhawk": {
       "file": "flight-controller-pixhawk.glb",
-      "bytes": 510624,
+      "bytes": 511032,
       "triangles": 15170,
       "size": [
         0.623,
@@ -1141,15 +1216,30 @@
         }
       ],
       "signatureClip": "tilt",
+      "lite": {
+        "file": "flight-controller-pixhawk-lite.glb",
+        "bytes": 304528,
+        "triangles": 9092
+      },
+      "poster": {
+        "assembled": "poster/flight-controller-pixhawk.webp",
+        "exploded": "poster/flight-controller-pixhawk-exploded.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": [
+          35824,
+          29018
+        ]
+      },
       "previews": [
-        "preview/flight-controller-pixhawk.webp",
-        "preview/flight-controller-pixhawk-exploded.webp"
+        "poster/flight-controller-pixhawk.webp",
+        "poster/flight-controller-pixhawk-exploded.webp"
       ],
       "generator": "assets/models/src/projects/flight-controller-pixhawk.mjs"
     },
     "imu-driver-esp32": {
       "file": "imu-driver-esp32.glb",
-      "bytes": 363100,
+      "bytes": 363292,
       "triangles": 17112,
       "size": [
         0.815,
@@ -1285,15 +1375,30 @@
         }
       ],
       "signatureClip": "tilt",
+      "lite": {
+        "file": "imu-driver-esp32-lite.glb",
+        "bytes": 208256,
+        "triangles": 9982
+      },
+      "poster": {
+        "assembled": "poster/imu-driver-esp32.webp",
+        "exploded": "poster/imu-driver-esp32-exploded.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": [
+          27094,
+          28632
+        ]
+      },
       "previews": [
-        "preview/imu-driver-esp32-clip-explode.webp",
-        "preview/imu-driver-esp32-hero.webp"
+        "poster/imu-driver-esp32.webp",
+        "poster/imu-driver-esp32-exploded.webp"
       ],
       "generator": "assets/models/src/projects/imu-driver-esp32.mjs"
     },
     "pcb-business-card": {
       "file": "pcb-business-card.glb",
-      "bytes": 180392,
+      "bytes": 180580,
       "triangles": 8444,
       "size": [
         1.02,
@@ -1413,15 +1518,30 @@
         }
       ],
       "signatureClip": "flip",
+      "lite": {
+        "file": "pcb-business-card-lite.glb",
+        "bytes": 104256,
+        "triangles": 5055
+      },
+      "poster": {
+        "assembled": "poster/pcb-business-card.webp",
+        "exploded": "poster/pcb-business-card-exploded.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": [
+          17666,
+          16708
+        ]
+      },
       "previews": [
-        "preview/pcb-business-card-hero.webp",
-        "preview/pcb-business-card-under.webp"
+        "poster/pcb-business-card.webp",
+        "poster/pcb-business-card-exploded.webp"
       ],
       "generator": "assets/models/src/projects/pcb-business-card.mjs"
     },
     "rfid-watch-strap": {
       "file": "rfid-watch-strap.glb",
-      "bytes": 284812,
+      "bytes": 284904,
       "triangles": 18812,
       "size": [
         0.433,
@@ -1562,15 +1682,30 @@
         }
       ],
       "signatureClip": "reveal",
+      "lite": {
+        "file": "rfid-watch-strap-lite.glb",
+        "bytes": 164016,
+        "triangles": 11130
+      },
+      "poster": {
+        "assembled": "poster/rfid-watch-strap.webp",
+        "exploded": "poster/rfid-watch-strap-exploded.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": [
+          20106,
+          26172
+        ]
+      },
       "previews": [
-        "preview/rfid-watch-strap-clip-reveal.webp",
-        "preview/rfid-watch-strap-hero.webp"
+        "poster/rfid-watch-strap.webp",
+        "poster/rfid-watch-strap-exploded.webp"
       ],
       "generator": "assets/models/src/projects/rfid-watch-strap.mjs"
     },
     "soldering-guide-ipc-a-610d": {
       "file": "soldering-guide-ipc-a-610d.glb",
-      "bytes": 280912,
+      "bytes": 281108,
       "triangles": 15900,
       "size": [
         0.7727,
@@ -1698,15 +1833,30 @@
         }
       ],
       "signatureClip": "iron_touch",
+      "lite": {
+        "file": "soldering-guide-ipc-a-610d-lite.glb",
+        "bytes": 167776,
+        "triangles": 9502
+      },
+      "poster": {
+        "assembled": "poster/soldering-guide-ipc-a-610d.webp",
+        "exploded": "poster/soldering-guide-ipc-a-610d-exploded.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": [
+          18692,
+          17314
+        ]
+      },
       "previews": [
-        "preview/soldering-guide-ipc-a-610d-clip-explode.webp",
-        "preview/soldering-guide-ipc-a-610d-hero.webp"
+        "poster/soldering-guide-ipc-a-610d.webp",
+        "poster/soldering-guide-ipc-a-610d-exploded.webp"
       ],
       "generator": "assets/models/src/projects/soldering-guide-ipc-a-610d.mjs"
     },
     "ter-1": {
       "file": "ter-1.glb",
-      "bytes": 302960,
+      "bytes": 303244,
       "triangles": 9800,
       "size": [
         0.787,
@@ -1880,9 +2030,24 @@
         }
       ],
       "signatureClip": "chip_focus",
+      "lite": {
+        "file": "ter-1-lite.glb",
+        "bytes": 173920,
+        "triangles": 5116
+      },
+      "poster": {
+        "assembled": "poster/ter-1.webp",
+        "exploded": "poster/ter-1-exploded.webp",
+        "width": 1200,
+        "height": 800,
+        "bytes": [
+          37512,
+          43842
+        ]
+      },
       "previews": [
-        "preview/ter-1.webp",
-        "preview/ter-1-exploded.webp"
+        "poster/ter-1.webp",
+        "poster/ter-1-exploded.webp"
       ],
       "generator": "assets/models/src/projects/ter-1.mjs"
     }
@@ -1894,7 +2059,10 @@
     "fx": "узлы fx_* (extras.fx) — эффекты (свечение, кольца, импульсы), их можно гасить в режиме soft",
     "camera": "azimuthDeg — от +Z к +X, elevationDeg — над горизонтом, distance — в радиусах описанной сферы собранной модели, target — центр габарита",
     "materials": "общие имена PBR: pcb_mask_*, pcb_trace_*, fr4_edge, pad_enig, solder_tin, silk_white, ic_epoxy, metal_*, plastic_*, glass_* (прозрачные), led_*/screen_glow* (эмиссия), fx_* (эффекты)",
-    "compression": "KHR_mesh_quantization (позиции int16, нормали int8) — GLTFLoader из three читает без декодеров"
+    "compression": "KHR_mesh_quantization (позиции int16, нормали int8) — GLTFLoader из three читает без декодеров",
+    "lite": "lite {file, bytes, triangles} — облегчённая копия для телефона (≤ 14 тыс. и ≈ 60 % полной): те же узлы, extras, клипы и материалы; геометрия кластеризована (lib/finish.mjs)",
+    "poster": "poster {assembled, exploded, width, height, bytes} — статичные кадры для режима без WebGL (тёмный фон гибрида, студийный свет, lib/poster.mjs), webp ≤ 60 КБ; пути от папки projects/",
+    "lighting": "витрины рассчитаны на тёмную сцену: key #F2F6FF сверху-слева-спереди, rim #9FD8FF снизу-сзади, полусфера #6F8FC0/#05070D, PMREM с яркой полосой горизонта (направление Б); маска — лак clearcoat 1 / 0,05, нужен источник отражений"
   },
   "caption": {
     "ru": "модель временная",

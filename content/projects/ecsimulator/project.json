@@ -17,5 +17,48 @@
     }
   ],
   "order": 70,
-  "featured": true
+  "featured": true,
+  "showcase": {
+    "model": "ecsimulator",
+    "shortTitle": {
+      "ru": "Симулятор схем",
+      "en": "Circuit simulator"
+    },
+    "tagline": {
+      "ru": "Электронные схемы на экране: симулятор на C++ и Qt",
+      "en": "Electronic circuits on screen: a simulator in C++ with Qt"
+    },
+    "hotspots": [
+      {
+        "id": "monitor",
+        "label": {
+          "ru": "окно симулятора",
+          "en": "simulator window"
+        }
+      },
+      {
+        "id": "schematic",
+        "label": {
+          "ru": "схема на экране",
+          "en": "on-screen circuit"
+        }
+      },
+      {
+        "id": "scope",
+        "label": {
+          "ru": "график сигнала",
+          "en": "signal plot"
+        },
+        "_check": "Есть ли в ECSimulator графики сигналов, [УТОЧНИТЬ]; до ответа подпись лучше скрыть."
+      },
+      {
+        "id": "components",
+        "label": {
+          "ru": "детали схемы",
+          "en": "circuit parts"
+        }
+      }
+    ],
+    "temporaryModel": true
+  }
 }

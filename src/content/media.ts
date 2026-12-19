@@ -71,7 +71,14 @@ export function referencedFiles(c: Content): MediaRef[] {
     out.push({ file: 'content/site.json', field: 'resume.ru', path: site.resume.ru });
     out.push({ file: 'content/site.json', field: 'resume.en', path: site.resume.en });
   }
-  for (const p of c.projects)
+  for (const p of c.projects) {
     if (p.cover) out.push({ file: p.file, field: 'cover', path: p.cover });
+    const ch = p.chapter;
+    if (!ch) continue;
+    out.push({ file: p.file, field: 'showcase.model', path: ch.model });
+    out.push({ file: p.file, field: 'showcase.poster.assembled', path: ch.poster.assembled });
+    if (ch.poster.exploded)
+      out.push({ file: p.file, field: 'showcase.poster.exploded', path: ch.poster.exploded });
+  }
   return out;
 }

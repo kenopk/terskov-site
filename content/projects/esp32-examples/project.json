@@ -32,5 +32,47 @@
     }
   ],
   "order": 60,
-  "featured": true
+  "featured": true,
+  "showcase": {
+    "model": "esp32-examples",
+    "shortTitle": {
+      "ru": "Примеры ESP32",
+      "en": "ESP32 examples"
+    },
+    "tagline": {
+      "ru": "Четыре учебных примера на ESP-IDF: кнопка, датчик, дисплей, SD-карта",
+      "en": "Four ESP-IDF learning examples: button, sensor, display, SD card"
+    },
+    "hotspots": [
+      {
+        "id": "button",
+        "label": {
+          "ru": "тактовая кнопка",
+          "en": "push button"
+        }
+      },
+      {
+        "id": "sensor",
+        "label": {
+          "ru": "датчик температуры",
+          "en": "temperature sensor"
+        }
+      },
+      {
+        "id": "display",
+        "label": {
+          "ru": "модуль дисплея",
+          "en": "display module"
+        }
+      },
+      {
+        "id": "sd",
+        "label": {
+          "ru": "слот SD-карты",
+          "en": "SD card slot"
+        }
+      }
+    ],
+    "temporaryModel": true
+  }
 }

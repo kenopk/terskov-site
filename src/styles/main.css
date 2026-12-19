@@ -12,12 +12,18 @@
  * Фон-окружение — html[data-scene-env] и --env-* (src/prerender/env.ts).
  */
 
-/* ---------- шрифт: Commissioner (оси wght 100–900, slnt −12…0) ---------- */
+/* ---------- шрифты: Geologica (wght 100–900, slnt −12…0, SHRP), Geist Mono (только числа) ---------- */
 @font-face {
-  font-family: 'Commissioner';
-  src: url('../../assets/fonts/commissioner/Commissioner-VF.woff2') format('woff2');
+  font-family: 'Geologica';
+  src: url('../../assets/fonts/geologica/Geologica-VF.woff2') format('woff2');
   font-weight: 100 900;
   font-style: oblique 0deg 12deg;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('../../assets/fonts/geist-mono/GeistMono-VF.woff2') format('woff2');
+  font-weight: 300 600;
   font-display: swap;
 }
 
@@ -151,7 +157,6 @@ html.lenis body {
 .statement {
   font-size: var(--type-h2-size);
   font-weight: var(--type-h2-weight);
-  font-style: oblique 12deg; /* «скорость» — только имя и h2 (К1) */
   line-height: var(--type-h2-lh);
   letter-spacing: var(--type-h2-tracking);
   margin-inline-start: var(--optical-h2-start-p-n-r);
@@ -173,7 +178,7 @@ html.lenis body {
   max-width: var(--type-lead-measure);
   text-wrap: pretty;
 }
-/* Данные — тот же Commissioner с табличными цифрами (моноширинного шрифта нет, К1). */
+/* Данные — Geologica с табличными цифрами; моно (Geist Mono) — только счётчики (токены v0.5). */
 .data,
 .prow__status,
 .prow__soon,
@@ -182,8 +187,7 @@ html.lenis body {
 .text-link__count,
 .timeline__period,
 .site-footer__label,
-.plain__code,
-.preloader__log {
+.plain__code {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
@@ -278,27 +282,11 @@ html.lenis body {
    переменные — в :root или по фону: html[data-scene-env='flow'] { --glass-rgb: … }.
    --glass-alpha*-solid — заливка там, где backdrop-filter не поддерживается
    (контраст текста проверен на 0,72 без размытия, design-tokens.json → contrast). */
-:root {
-  --glass-rgb: 238 241 243;
-  --glass-alpha: 0.72;
-  --glass-alpha-solid: 0.72;
-  --glass-alpha-header: 0.9;
-  --glass-alpha-header-solid: 0.9;
-  --glass-blur: 20px;
-  --glass-saturate: 1.25;
-  --glass-brightness: 1;
-  --glass-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
-    brightness(var(--glass-brightness));
-  --glass-edge: transparent;
-  --glass-edge-width: 1px;
-  --glass-highlight: 0 0 #0000;
-  --glass-shadow: 0 0 #0000;
-  --glass-radius: var(--radius-plate);
-}
+/* Значения --glass-* — из design-tokens.json v0.5 (glass.*, scripts/tokens.mjs); фазы неба
+   html[data-sky='day|night|dawn'] меняют --glass-alpha. */
 /* Все стеклянные поверхности. Своя альфа — через --_ga / --_ga-solid на элементе. */
 .plate,
 .site-header__plate,
-.sheet__paper,
 .motion-hint,
 .callouts.is-anchored .callout,
 .callouts.is-anchored .callouts__note,
@@ -311,13 +299,12 @@ html.lenis body {
     var(--glass-highlight),
     var(--glass-shadow);
 }
+/* Размытие — только шапка, одна плашка, меню/подсказка (бюджет ≤ 3 над холстом, токены
+   glass.note); чипы, подписи узлов и рейка — без blur. */
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .plate,
   .site-header__plate,
-  .sheet__paper,
   .motion-hint,
-  .callouts.is-anchored .callout,
-  .callouts.is-anchored .callouts__note,
   [data-glass] {
     background: rgb(var(--glass-rgb) / var(--_ga));
     -webkit-backdrop-filter: var(--glass-filter);
@@ -499,7 +486,7 @@ html.lenis body {
     white-space: nowrap;
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .site-nav {
     display: none;
   }
@@ -581,173 +568,6 @@ html[data-scene-env] [data-env-text] {
   margin-top: 0;
 }
 
-/* ---------- герой (К3, К5) ---------- */
-.section--hero {
-  height: 100vh;
-  min-height: 560px;
-}
-/* Имя — на небе НАД холмом (z name 2 > hill 1), видно целиком. Коробка по
-   размеру строки: её низ = низ строки (база + 0,0545em при lh 0,92, метрики
-   Commissioner). На коробке data-scene-avoid — сцена держит дрон в стороне;
-   сама коробка не двигается, уход имени при прокрутке — у заголовка внутри. */
-.hero__name-box {
-  position: absolute;
-  z-index: var(--z-name);
-  left: var(--M);
-  top: calc(var(--name-baseline) + 0.0545 * var(--type-name-size));
-  transform: translateY(-100%);
-  max-width: calc(100vw - 2 * var(--M));
-  pointer-events: none;
-}
-.hero__name {
-  font-size: var(--type-name-size);
-  font-weight: var(--type-name-weight);
-  font-style: oblique 12deg;
-  line-height: var(--type-name-lh);
-  letter-spacing: var(--type-name-tracking);
-  margin-inline-start: var(--optical-name-start-a);
-  white-space: nowrap;
-}
-/* Окно дрона (К3, К6): x 0,42–0,955, y 0,09–0,43 окна; низ — не ниже верха имени − 24px.
-   Сцена вписывает дрон в этот прямоугольник (data-scene-zone). */
-.hero__drone-zone {
-  position: absolute;
-  left: 42vw;
-  width: 53.5vw;
-  top: 9vh;
-  height: calc(
-    min(43vh, var(--name-baseline) - (0.92 - 0.0545) * var(--type-name-size) - 24px) - 9vh
-  );
-  pointer-events: none;
-}
-.hero__plate {
-  position: absolute;
-  z-index: var(--z-content);
-  left: calc(var(--off) + var(--M));
-  top: calc(var(--name-baseline) + 0.22 * var(--type-name-size) + var(--size-hero-plate-gap));
-  width: calc(7 * var(--col) + 6 * var(--G));
-  min-width: min(520px, calc(100vw - 2 * var(--M)));
-  padding: 28px;
-}
-.hero__role {
-  font-size: var(--type-role-size);
-  font-weight: var(--type-role-weight);
-  line-height: var(--type-role-lh);
-  letter-spacing: var(--type-role-tracking);
-}
-.hero__lead {
-  font-size: var(--type-lead-size);
-  font-weight: var(--type-lead-weight);
-  line-height: var(--type-lead-lh);
-  letter-spacing: var(--type-lead-tracking);
-  max-width: var(--type-lead-measure);
-  margin-top: var(--space-3);
-}
-.hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
-}
-@media (min-width: 1024px) and (max-height: 820px) {
-  .hero__plate {
-    top: calc(
-      var(--name-baseline) + 0.22 * var(--type-name-size) + var(--size-hero-plate-gap-compact)
-    );
-    padding: 22px;
-  }
-  .hero__role,
-  .hero__lead {
-    font-size: 1.1875rem;
-  }
-  .hero__plate .btn {
-    min-height: 44px;
-  }
-}
-.js:not(.intro-ready) .hero__name,
-.js:not(.intro-ready) .hero__plate {
-  opacity: 0;
-  animation: failsafe-show 0.01s 4.5s forwards; /* страховка, если JS не отработал */
-}
-@keyframes failsafe-show {
-  to {
-    opacity: 1;
-  }
-}
-
-/* ---------- характеристики дрона ---------- */
-/* Без JS и без WebGL: плашка glass со списком <dl> в окне дрона (телефон — в потоке
-   под плашкой героя). Две колонки, чтобы список уместился в окне. */
-.callouts:not(.is-anchored) {
-  --_ga: var(--glass-alpha);
-  --_ga-solid: var(--glass-alpha-solid);
-  background: rgb(var(--glass-rgb) / var(--_ga-solid));
-}
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .callouts:not(.is-anchored) {
-    background: rgb(var(--glass-rgb) / var(--_ga));
-    -webkit-backdrop-filter: var(--glass-filter);
-    backdrop-filter: var(--glass-filter);
-  }
-}
-.callouts {
-  position: absolute;
-  z-index: var(--z-content);
-  left: 42vw;
-  top: 9vh;
-  width: min(36rem, 53.5vw);
-  padding: var(--space-4) var(--space-5);
-  /* стекло — общий блок выше; data-glass на элементе не нужен */
-  border-radius: var(--radius-plate);
-}
-.callouts__title {
-  font-size: var(--type-small-size);
-  font-weight: var(--type-ui-weight);
-  line-height: var(--type-small-lh);
-  margin-bottom: var(--space-2);
-}
-.callouts__list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: var(--space-5);
-  border-top: 1px solid var(--color-ink);
-}
-.callout {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  gap: 2px;
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-rule);
-}
-.callout__name {
-  font-size: var(--type-small-size);
-  font-weight: var(--type-small-weight);
-  line-height: var(--type-small-lh);
-  color: var(--color-ink-muted);
-}
-.callout__value {
-  font-size: var(--type-data-strong-size);
-  font-weight: var(--type-data-strong-weight);
-  line-height: var(--type-data-strong-lh);
-  letter-spacing: var(--type-data-strong-tracking);
-}
-.callouts__note,
-.callouts__fallback {
-  margin-top: var(--space-2);
-  font-size: var(--type-small-size);
-  line-height: var(--type-small-lh);
-  color: var(--color-ink-muted);
-}
-.callouts__fallback {
-  display: none;
-}
-/* Сцена запущена: статичная плашка не показывается, пока не придут чипы (список
-   остаётся в DOM для чтения с экрана; сцена упала — data-scene="static", плашка видна). */
-[data-scene='webgl'] .callouts:not(.is-anchored) {
-  opacity: 0;
-}
-
 /* Со сценой: полупрозрачные чипы рядом с дроном, без линий и точек (К3).
    Позицию ставит src/ui/callouts.ts через transform; появление — прозрачность
    и сдвиг 6px (свойство translate), по очереди: --i при появлении, --ri при уходе. */
@@ -824,15 +644,6 @@ html[data-scene-env] [data-env-text] {
 .sheet__body {
   position: relative;
   padding: var(--space-9) calc(var(--off) + var(--M)) var(--space-9) var(--space-plate-pad);
-}
-.sheet--right {
-  margin-left: var(--axis-l);
-}
-.sheet--left {
-  margin-right: calc(100vw - var(--axis-r));
-}
-.sheet--left .sheet__body {
-  padding: var(--space-9) var(--space-plate-pad) var(--space-9) calc(var(--off) + var(--M));
 }
 .sheet .section-title,
 .sheet .statement {
@@ -1400,138 +1211,16 @@ a.contact-row__value:focus-visible::after {
   margin: var(--space-4) 0 var(--space-5);
 }
 
-/* ---------- прелоадер: лог UART ---------- */
-.preloader {
-  display: none;
-}
-.js:not(.no-preloader) .preloader {
-  display: block;
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-preloader);
-  animation: preloader-failsafe 0.3s 4s forwards;
-}
-.preloader__plate {
-  position: absolute;
-  inset: 0;
-  background: var(--color-paper);
-}
-.preloader__log {
-  position: absolute;
-  left: var(--M);
-  right: var(--M);
-  bottom: var(--space-8);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: max(13px, var(--type-data-size));
-  line-height: var(--type-data-lh);
-  letter-spacing: var(--type-data-tracking);
-  color: var(--color-ink);
-  white-space: pre-wrap;
-}
-.preloader__line {
-  display: block;
-}
-.preloader__line:first-child,
-.preloader__line:nth-child(2) {
-  color: var(--color-ink-muted);
-}
-.preloader__cursor {
-  color: var(--color-accent);
-}
-@keyframes preloader-failsafe {
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-
 /* ---------- планшет и телефон ---------- */
-/* Планшет 768–1023: листы 6 из 8 колонок (75 % ширины), стороны чередуются,
-   окно для дрона — 25 % (К4 п. 6). */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .sheet--right {
-    margin-left: 25vw;
-  }
-  .sheet--left {
-    margin-right: 25vw;
-  }
-}
 @media (max-width: 1023px) {
-  .sheet--left .sheet__body,
   .sheet__body {
     padding: var(--space-9) var(--M);
-  }
-  /* Имя в две строки, базовая линия поднята на 0,24em: выносные «р» остаются на небе.
-     lh 1,0: низ последней строки = база − 0,1455em от --name-baseline. */
-  .hero__name {
-    white-space: normal;
-    max-width: min-content;
-    line-height: 1;
-  }
-  .hero__name-box {
-    top: calc(var(--name-baseline) - 0.1455 * var(--type-name-size));
-  }
-  .hero__drone-zone {
-    height: calc(min(37vh, var(--name-baseline) - 2.1455 * var(--type-name-size) - 24px) - 9vh);
-  }
-  .hero__plate {
-    top: calc(var(--name-baseline) - 0.02 * var(--type-name-size) + 16px);
-    width: auto;
-    right: var(--M);
   }
 }
 @media (max-width: 767px) {
   :root {
     --stage-top: 0px;
     --stage-h: 100svh;
-    --type-name-size: clamp(3rem, 14vw, 4rem);
-  }
-  /* фото только на первом экране, ниже — сплошная бумага (концепт §4, К4 п. 7) */
-  .stage__layer {
-    position: absolute;
-  }
-  .stage__layer img {
-    object-position: 30% 50%; /* запасной кадр 16:9 (телефон в ландшафте) */
-  }
-  .section--hero {
-    height: auto;
-    min-height: 100svh;
-    padding-bottom: var(--space-5);
-  }
-  .hero__name {
-    font-weight: 220;
-  }
-  .hero__drone-zone {
-    left: 5vw;
-    width: 90vw;
-    top: 9svh;
-    height: calc(min(37svh, var(--name-baseline) - 2.1455 * var(--type-name-size) - 16px) - 9svh);
-  }
-  .hero__plate {
-    position: relative;
-    left: auto;
-    right: auto;
-    top: auto;
-    width: auto;
-    min-width: 0;
-    margin: calc(var(--name-baseline) - 0.02 * var(--type-name-size) + 16px) var(--M) 0;
-    padding: var(--space-5);
-  }
-  .hero__actions {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .callouts {
-    position: relative;
-    left: auto;
-    top: auto;
-    width: auto;
-    margin: var(--space-3) var(--M) 0;
-  }
-  .callouts__list {
-    grid-template-columns: 1fr;
   }
   .site-footer__grid {
     grid-template-columns: 1fr;

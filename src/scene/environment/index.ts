@@ -39,6 +39,7 @@ import { featureDefines, makeSkyUniforms, writeSky, type U } from './uniforms.ts
 import { MOON_DIR } from './terrain-model.ts';
 import { droneLighting, type DroneLighting } from './lighting.ts';
 import { applyEnvFallback } from './fallback.ts';
+import { Governor, frameDue, QUALITY, type Quality } from '../perf.ts';
 import {
   DOME_FRAG,
   DOME_VERT,
@@ -54,7 +55,7 @@ import {
 export * from './presets.ts';
 export { droneLighting, type DroneLighting } from './lighting.ts';
 export { applyEnvFallback, fallbackCss } from './fallback.ts';
-export { createSkyEnvMap } from './envmap.ts';
+export { createSkyEnvMap, SkyEnvBaker } from './envmap.ts';
 export { featureDefines, makeSkyUniforms, writeSky } from './uniforms.ts';
 
 export const ENV_LOST_EVENT = 'scene:env-lost';
@@ -77,6 +78,8 @@ export interface EnvironmentOptions {
   hidePhotoLayers?: boolean;
   /** Кривая перехода атмосферы между секциями (motion: glide). По умолчанию линейно. */
   ease?: (t: number) => number;
+  /** Профиль качества машины (src/scene/perf.ts); по умолчанию mid. */
+  quality?: Quality;
 }
 
 /** Дрон на экране для пресета flow: центр и радиус силуэта, CSS px; скорость, ширин экрана/с. */
@@ -107,9 +110,28 @@ export interface EnvironmentHandle {
   setVisible(visible: boolean): void;
   /** Подписка на смену атмосферы (сцена дрона перестраивает отражения). */
   onChange(cb: () => void): () => void;
-  /** Средняя стоимость кадра на CPU (JS), мс — для отладки. */
-  stats(): { cpuMs: number; scale: number; fps: number };
+  /**
+   * Заморозить фон: кадры не рисуются (холст держит последний), пока витрина
+   * закрывает фон или он не меняется. Resize всё равно перерисует один кадр.
+   */
+  setFrozen(frozen: boolean): void;
+  /** Отладка (HUD ?debug=fps): CPU кадра, мс; масштаб прохода; к/с отрисовки; заморозка. */
+  stats(): EnvStats;
   destroy(): void;
+}
+
+export interface EnvStats {
+  cpuMs: number;
+  /** Доля разрешения прохода (× DPR). */
+  scale: number;
+  /** Средняя частота кадров страницы по интервалам rAF фона. */
+  fps: number;
+  /** Сколько кадров фона нарисовано за последнюю секунду. */
+  renders: number;
+  /** Предел частоты фона, к/с (в движении / в покое). */
+  cap: string;
+  frozen: boolean;
+  preset: string;
 }
 
 function terrainGeometry(): BufferGeometry {
@@ -165,6 +187,8 @@ function particleGeometry(count: number): BufferGeometry {
 }
 
 const DEG = Math.PI / 180;
+/** Под текстом: множители звёзд и лучей (design-tokens.json → scene.textMask). */
+const TEXT_MASK = { stars: 0, rays: 0.25 };
 const damp = (a: number, b: number, tau: number, dt: number) =>
   tau <= 0 ? b : b + (a - b) * Math.exp(-dt / tau);
 
@@ -185,7 +209,10 @@ export function initEnvironment(
   applyEnvFallback(html, opts.rawEnv, firstId, opts.forcePreset);
   if (!cfg.def) return null;
   let def: PresetDef = cfg.def;
-  let list = sectionAtmospheres(def, sections.map((s) => s.id));
+  /** Высокое окно (высота > ширины): поправки portrait пресета (горизонт ниже). */
+  let portrait = window.innerHeight > window.innerWidth;
+  const ids = sections.map((s) => s.id);
+  let list = sectionAtmospheres(def, ids, portrait);
 
   const renderer = new WebGLRenderer({
     antialias: false,
@@ -209,10 +236,26 @@ export function initEnvironment(
   } satisfies Partial<CSSStyleDeclaration>);
   mount.appendChild(canvas);
 
+  const Q = opts.quality ?? QUALITY.mid;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  let scale = def.resolution;
+  // Масштаб прохода: не выше разрешения пресета; регулятор опускает до Q.bgScale.min.
+  const makeGov = () =>
+    new Governor(Math.min(def.resolution, Q.bgScale.start), {
+      budgetMs: 1000 / 45,
+      downAfter: 20,
+      upAfter: 300,
+      downStep: 0.8,
+      upStep: 1.12,
+      min: Math.min(def.resolution, Q.bgScale.min),
+      max: Math.min(def.resolution, Q.bgScale.max),
+    });
+  let gov = makeGov();
+  let scale = gov.value;
   const applyScale = () => renderer.setPixelRatio(dpr * scale);
   applyScale();
+  /** Предел частоты фона: в движении и в покое (не чаще 30 к/с). */
+  const capMoving = () => Math.min(def.fps, Q.bgFps, 30);
+  const capIdle = () => Math.min(def.fps, Q.bgIdleFps);
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(def.fovDeg, 16 / 9, 0.05, 400);
@@ -285,7 +328,7 @@ export function initEnvironment(
       (o.material as ShaderMaterial).dispose();
     }
     dome = flowMesh = echelonMesh = terrain = particles = null;
-    const defines = featureDefines(def);
+    const defines = featureDefines(def, Q);
     camera.fov = def.fovDeg;
     camera.updateProjectionMatrix();
     if (def.features.flow) {
@@ -368,7 +411,8 @@ export function initEnvironment(
   const reducedMq = matchMedia('(prefers-reduced-motion: reduce)');
   const finePointer = matchMedia('(pointer: fine)').matches;
   let reduced = reducedMq.matches;
-  let reducedApi = false;
+  /** Режим страницы (setReduced): главнее системной настройки — посетитель мог выбрать «полные». */
+  let reducedApi: boolean | null = null;
   let docVisible = document.visibilityState === 'visible';
   let apiVisible = true;
   let destroyed = false;
@@ -389,12 +433,13 @@ export function initEnvironment(
   let height = 1;
   let cpuAvg = 0;
   let frameAvg = 1000 / 60;
-  let slowFrames = 0;
+  let frozen = false;
+  let renderStamps: number[] = [];
   const listeners = new Set<() => void>();
   let lastNotifyU = -1;
   const hidden: HTMLElement[] = [];
 
-  const isReduced = () => reduced || reducedApi;
+  const isReduced = () => reducedApi ?? reduced;
 
   function measure(): void {
     width = Math.max(1, mount.clientWidth || window.innerWidth);
@@ -402,6 +447,10 @@ export function initEnvironment(
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    if (height > width !== portrait) {
+      portrait = height > width;
+      list = sectionAtmospheres(def, ids, portrait);
+    }
     const sy = window.scrollY;
     centers = sections.map((s) => {
       const r = s.element.getBoundingClientRect();
@@ -460,10 +509,13 @@ export function initEnvironment(
       Math.abs(ptr.x - ptrT.x) > 1e-3 ||
       Math.abs(ptr.y - ptrT.y) > 1e-3;
 
-    // Частота: в покое — def.fps, при движении — каждый кадр; без движения — по изменению.
-    const due = red
-      ? needsRender || moving
-      : moving || needsRender || now - lastRender >= 1000 / def.fps - 2;
+    // Частота: при движении не чаще capMoving (≤ 30 к/с), в покое — capIdle; без движения
+    // (reduced) — только по изменению; заморожен — только после resize (needsRender).
+    const due = frozen
+      ? needsRender
+      : red
+        ? needsRender || (moving && frameDue(now, lastRender, capMoving()))
+        : needsRender || frameDue(now, lastRender, moving ? capMoving() : capIdle());
     if (due) {
       const a = atmosphereAt(list, uSmooth, opts.ease);
       const sky = skyUniforms(def, a);
@@ -494,6 +546,7 @@ export function initEnvironment(
         (particleU.uSize as IUniform).value = 34 * dpr * scale;
       }
       if (flowMesh) writeFlow(a, yaw);
+      if (dome) writeTextMask();
       if (echelonMesh) {
         const buf = renderer.getDrawingBufferSize(new Vector2());
         (echelonU.uRes?.value as Vector2).copy(buf);
@@ -506,6 +559,8 @@ export function initEnvironment(
       renderer.render(scene, camera);
       lastRender = now;
       needsRender = false;
+      renderStamps.push(now);
+      if (renderStamps.length > 90) renderStamps = renderStamps.slice(-60);
       if (!shown) {
         shown = true;
         canvas.style.opacity = '1';
@@ -522,9 +577,11 @@ export function initEnvironment(
       }
       const cpu = performance.now() - t0;
       cpuAvg = cpuAvg * 0.95 + cpu * 0.05;
-      adapt(dt, moving);
     }
-    if (!red || moving || needsRender) raf = requestAnimationFrame(frame);
+    adapt(dt, moving);
+    // Кадры нужны, пока что-то меняется; в покое без анимации (reduced, заморозка) — нет.
+    const idleAnim = !red && !frozen && capIdle() > 0;
+    if (idleAnim || moving || needsRender) raf = requestAnimationFrame(frame);
     else last = 0;
   }
 
@@ -540,6 +597,28 @@ export function initEnvironment(
       encodeSrgb(c[1] as number),
       encodeSrgb(c[2] as number),
     );
+
+  /**
+   * Маска текста для купола: прямоугольник имени ([data-env-text]) в px буфера —
+   * под ним звёзды гаснут, лучи ×0,25 (дизайнер Б: textMask, контраст имени).
+   */
+  const textRect = new Vector4();
+  const bufSize = new Vector2();
+  function writeTextMask(): void {
+    rectOf('[data-env-text]', textRect);
+    const u = uniforms.uTextRect?.value as Vector4 | undefined;
+    if (!u) return;
+    if (textRect.x < -9e3) {
+      u.set(-1e4, -1e4, -1e4, -1e4);
+      return;
+    }
+    renderer.getDrawingBufferSize(bufSize);
+    const sx = bufSize.x / width;
+    const sy = bufSize.y / height;
+    // DOM: верх = y0; буфер: y снизу.
+    u.set(textRect.x * sx, (height - textRect.w) * sy, textRect.z * sx, (height - textRect.y) * sy);
+    (uniforms.uTextMask?.value as Vector2 | undefined)?.set(TEXT_MASK.stars, TEXT_MASK.rays);
+  }
 
   /** Uniform-ы пресета flow: цвета атмосферы (в sRGB, как в эталоне Б), дрон, маски текста. */
   function writeFlow(a: Atmosphere, yaw: number): void {
@@ -564,17 +643,19 @@ export function initEnvironment(
     enc3(flowU.uDawnCol as IUniform, a.raysColor);
   }
 
-  /** Тяжёлые кадры при движении → разрешение прохода ниже (не меньше 0,35). */
+  /**
+   * Тяжёлые кадры (интервал rAF страницы, при движении) → разрешение прохода
+   * ниже, до Q.bgScale.min; лёгкие долго — выше, до разрешения пресета.
+   */
   function adapt(dt: number, moving: boolean): void {
-    if (!moving) return;
     frameAvg = frameAvg * 0.9 + dt * 1000 * 0.1;
-    if (frameAvg > 24) slowFrames++;
-    else slowFrames = Math.max(0, slowFrames - 1);
-    if (slowFrames > 45 && scale > 0.35) {
-      scale = Math.max(0.35, scale * 0.85);
-      slowFrames = 0;
+    if (!moving || frozen) return;
+    const next = gov.push(dt * 1000);
+    if (next !== null) {
+      scale = next;
       applyScale();
       renderer.setSize(width, height, false);
+      needsRender = true;
     }
   }
 
@@ -685,8 +766,9 @@ export function initEnvironment(
       window.setTimeout(() => {
         if (destroyed || !cfg.def) return;
         def = cfg.def;
-        list = sectionAtmospheres(def, sections.map((s) => s.id));
-        scale = def.resolution;
+        list = sectionAtmospheres(def, ids, portrait);
+        gov = makeGov();
+        scale = gov.value;
         applyScale();
         renderer.setSize(width, height, false);
         build();
@@ -722,11 +804,22 @@ export function initEnvironment(
       listeners.add(cb);
       return () => listeners.delete(cb);
     },
+    setFrozen(f) {
+      if (f === frozen) return;
+      frozen = f;
+      gov.reset();
+      if (!f) request();
+    },
     stats() {
+      const now = performance.now();
       return {
         cpuMs: Math.round(cpuAvg * 100) / 100,
         scale,
         fps: Math.round(1000 / Math.max(1, frameAvg)),
+        renders: renderStamps.filter((t) => now - t <= 1000).length,
+        cap: `${capMoving()}/${capIdle()}`,
+        frozen,
+        preset: def.id,
       };
     },
     destroy() {

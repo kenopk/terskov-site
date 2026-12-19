@@ -1,6 +1,6 @@
 @font-face {
-  font-family: 'Commissioner';
-  src: url('../../../assets/fonts/commissioner/Commissioner-VF.woff2') format('woff2');
+  font-family: 'Geologica';
+  src: url('../../../assets/fonts/geologica/Geologica-VF.woff2') format('woff2');
   font-weight: 100 900;
   font-display: swap;
 }
@@ -17,7 +17,7 @@ html {
 }
 body {
   margin: 0;
-  font-family: 'Commissioner', sans-serif;
+  font-family: 'Geologica', sans-serif;
   color: var(--ink);
 }
 .scene-root {
@@ -100,4 +100,82 @@ main { position: relative; z-index: 2; }
 .glass p { margin: 0; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) {
   .bar button { transition: none; }
+}
+
+/* ---------- витрина и зона героя (демо сцены) ---------- */
+.bar__link { color: inherit; opacity: 0.8; padding: 8px 6px; }
+.hero-zone {
+  position: absolute;
+  left: 42vw;
+  width: 53.5vw;
+  top: 9vh;
+  height: 34vh;
+  outline: 1px dashed rgba(255, 255, 255, 0.25);
+  pointer-events: none;
+}
+.sec--hero { position: relative; }
+.sec--chapters { padding: 0; display: block; }
+.chapter { position: relative; height: 130vh; }
+.chapter__frame {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
+}
+.chapter__model {
+  position: absolute;
+  left: 36vw;
+  width: 52vw;
+  top: 17vh;
+  height: 58vh;
+  outline: 1px dashed rgba(160, 210, 255, 0.18);
+  pointer-events: none;
+}
+.chapter__text {
+  position: absolute;
+  left: 6vw;
+  bottom: 9vh;
+  max-width: 34rem;
+}
+.chapter__tag { font: 12px/1 ui-monospace, monospace; letter-spacing: 0.08em; opacity: 0.7; }
+.chapter__title { font-size: clamp(32px, 4.4vw, 64px); font-weight: 300; margin: 0.3em 0; }
+.chapter__line { margin: 0 0 1em; opacity: 0.85; }
+.chapter__btn {
+  font: inherit;
+  color: inherit;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+}
+.hotspots { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+.hotspot {
+  position: absolute;
+  transform: translate(10px, -50%);
+  padding: 4px 8px;
+  font: 12px/1.2 ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #e8f6ff;
+  background: rgba(8, 14, 30, 0.55);
+  border: 1px solid rgba(111, 211, 255, 0.45);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.hotspot::before {
+  content: '';
+  position: absolute;
+  left: -13px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -4px;
+  border: 1px solid #6fd3ff;
+  border-radius: 50%;
+}
+@media (max-width: 700px) {
+  .hero-zone { left: 5vw; width: 90vw; top: 9vh; height: 28vh; }
+  .chapter__model { left: 6vw; width: 88vw; top: 14vh; height: 42vh; }
+  .chapter__text { left: 6vw; right: 6vw; bottom: 6vh; }
 }

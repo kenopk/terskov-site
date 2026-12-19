@@ -1,0 +1,3 @@
+# Сборки демо и страницы постеров — генерируются (lab собирает env-demo сам), в git не храним.
+env-demo/build/
+poster-tool/build/

@@ -352,5 +352,138 @@
         "en": "Choose a language"
       }
     }
+  },
+  "showcase": {
+    "_note": "Главы-витрины проектов на главной (docs/ux/showcase.md). Метки — моно-капс через CSS.",
+    "skip": {
+      "ru": "Пропустить проекты",
+      "en": "Skip projects"
+    },
+    "view": {
+      "ru": "Смотреть",
+      "en": "View"
+    },
+    "explode": {
+      "ru": "Разобрать",
+      "en": "Take apart"
+    },
+    "assemble": {
+      "ru": "Собрать",
+      "en": "Reassemble"
+    },
+    "temporaryModel": {
+      "ru": "условная модель",
+      "en": "concept model"
+    },
+    "repo": {
+      "ru": "Открыть репозиторий",
+      "en": "Open repository"
+    },
+    "repoSoon": {
+      "ru": "Репозиторий скоро",
+      "en": "Repository coming soon"
+    },
+    "chapterCount": {
+      "ru": "Проект {n} из {total}",
+      "en": "Project {n} of {total}"
+    },
+    "hotspots": {
+      "ru": "Детали на модели",
+      "en": "Parts on the model"
+    },
+    "posterAssembled": {
+      "ru": "собрано",
+      "en": "assembled"
+    },
+    "posterExploded": {
+      "ru": "в разборе",
+      "en": "exploded view"
+    },
+    "indexHeading": {
+      "ru": "Все проекты коротко",
+      "en": "All projects at a glance"
+    },
+    "chapters": {
+      "ru": "Главы",
+      "en": "Chapters"
+    },
+    "explodeAria": {
+      "ru": "Разобрать модель на детали",
+      "en": "Take the model apart"
+    },
+    "assembleAria": {
+      "ru": "Собрать модель обратно",
+      "en": "Put the model back together"
+    },
+    "repos": {
+      "ru": "Репозитории: {n}",
+      "en": "Repositories: {n}"
+    }
+  },
+  "preflight": {
+    "_note": "Прелоадер «Предполётная проверка» (motion system-v2.md S1): строки — реальные события загрузки.",
+    "title": {
+      "ru": "Предполётная проверка",
+      "en": "Pre-flight check"
+    },
+    "fonts": {
+      "ru": "Шрифты",
+      "en": "Fonts"
+    },
+    "scene": {
+      "ru": "Сцена",
+      "en": "Scene"
+    },
+    "model": {
+      "ru": "Модель",
+      "en": "Model"
+    },
+    "background": {
+      "ru": "Фон",
+      "en": "Background"
+    },
+    "ok": {
+      "ru": "ОК",
+      "en": "OK"
+    },
+    "static": {
+      "ru": "кадр",
+      "en": "still"
+    },
+    "late": {
+      "ru": "в фоне",
+      "en": "later"
+    }
+  },
+  "rail": {
+    "_note": "Подписи рейки глав (копирайтер, docs/copy/showcase.json → ui.rail).",
+    "label": {
+      "ru": "Главы страницы",
+      "en": "Page chapters"
+    },
+    "hero": {
+      "ru": "Начало",
+      "en": "Start"
+    },
+    "ru70": {
+      "ru": "70 %",
+      "en": "70%"
+    },
+    "index": {
+      "ru": "Все 11 проектов",
+      "en": "All 11 projects"
+    },
+    "skills": {
+      "ru": "От 0 до 100",
+      "en": "0 to 100"
+    },
+    "experience": {
+      "ru": "Опыт",
+      "en": "Experience"
+    },
+    "contacts": {
+      "ru": "Контакты",
+      "en": "Contacts"
+    }
   }
 }

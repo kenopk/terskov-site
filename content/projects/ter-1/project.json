@@ -11,5 +11,48 @@
   "tags": ["pcb", "russian-mcu"],
   "links": [],
   "order": 40,
-  "featured": true
+  "featured": true,
+  "showcase": {
+    "model": "ter-1",
+    "shortTitle": {
+      "ru": "ter-1",
+      "en": "ter-1"
+    },
+    "tagline": {
+      "ru": "Своя отладочная плата на российском микроконтроллере Миландр",
+      "en": "My own development board on a Russian Milandr microcontroller"
+    },
+    "hotspots": [
+      {
+        "id": "mcu",
+        "label": {
+          "ru": "российский микроконтроллер",
+          "en": "Russian microcontroller"
+        }
+      },
+      {
+        "id": "pins",
+        "label": {
+          "ru": "штыревые выводы",
+          "en": "pin headers"
+        }
+      },
+      {
+        "id": "usb",
+        "label": {
+          "ru": "разъём USB",
+          "en": "USB connector"
+        },
+        "_check": "Разъём USB есть на условной модели; есть ли он на ter-1, [УТОЧНИТЬ]."
+      },
+      {
+        "id": "swd",
+        "label": {
+          "ru": "разъём отладки",
+          "en": "debug connector"
+        }
+      }
+    ],
+    "temporaryModel": true
+  }
 }

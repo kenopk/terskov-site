@@ -30,6 +30,7 @@ import {
   Sphere,
 } from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { finishMaterials, makeLite } from './finish.mjs';
 
 // Node ≥ 22: Blob есть, FileReader нет — полифил для GLTFExporter.
 if (typeof globalThis.FileReader === 'undefined') {
@@ -359,7 +360,7 @@ export function countTriangles(obj) {
  * clips(root) → массив AnimationClip (собственные), вызывается после
  * масштабирования и центрирования.
  */
-export async function exportShowcase(root, { out, clips = () => [], quantize = true, quiet = false, passport = null }) {
+export async function exportShowcase(root, { out, clips = () => [], quantize = true, quiet = false, passport = null, lite = true, liteTarget = null }) {
   bakeScale(root);
   const size = centerRoot(root);
   if (passport) addPassport(root, passport);
@@ -367,6 +368,7 @@ export async function exportShowcase(root, { out, clips = () => [], quantize = t
   scene.name = root.name;
   scene.add(root);
   scene.updateMatrixWorld(true);
+  finishMaterials(scene);
   const animations = [explodeClip(root), ...clips(root)];
   const tris = countTriangles(scene);
   const raw = Buffer.from(await new GLTFExporter().parseAsync(scene, { binary: true, onlyVisible: true, animations }));
@@ -377,5 +379,20 @@ export async function exportShowcase(root, { out, clips = () => [], quantize = t
     console.log(
       `${root.name}: ${tris} треуг., ${(glb.length / 1024).toFixed(1)} КиБ (без квантования ${(raw.length / 1024).toFixed(1)}), квантовано мешей ${quantized}, габарит ${size.toArray().map((v) => v.toFixed(3)).join(' × ')} ед.`,
     );
-  return { tris, bytes: glb.length, size: size.toArray(), animations: animations.map((a) => a.name) };
+  const res = { tris, bytes: glb.length, size: size.toArray(), animations: animations.map((a) => a.name) };
+  if (lite) res.lite = await exportLite(scene, animations, out.replace(/\.glb$/, '-lite.glb'), { target: liteTarget ?? liteBudget(tris), quiet });
+  return res;
+}
+
+/** Бюджет облегчённой копии: ≤ 14 тыс. и ≈ 60 % полной (телефону — заметно легче). */
+export const liteBudget = (tris) => Math.min(14000, Math.round(tris * 0.6));
+
+/** Облегчённая копия (телефон): те же узлы, клипы, материалы; ≤ target треугольников. */
+export async function exportLite(scene, animations, out, { target = 14000, quiet = false } = {}) {
+  const { scene: lite, tris } = makeLite(scene, { target, quiet });
+  const raw = Buffer.from(await new GLTFExporter().parseAsync(lite, { binary: true, onlyVisible: true, animations }));
+  const { glb } = quantizeGLB(raw);
+  writeFileSync(out, glb);
+  if (!quiet) console.log(`  → ${out.split('/').pop()}: ${tris} треуг., ${(glb.length / 1024).toFixed(1)} КиБ`);
+  return { tris, bytes: glb.length, file: out.split('/').pop() };
 }

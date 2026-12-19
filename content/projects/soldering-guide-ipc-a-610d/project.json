@@ -11,5 +11,43 @@
   "tags": ["soldering", "ipc-a-610", "teaching"],
   "links": [],
   "order": 110,
-  "featured": false
+  "featured": false,
+  "showcase": {
+    "model": "soldering-guide-ipc-a-610d",
+    "tagline": {
+      "ru": "Пайка по IPC-A-610D: методичка и лабораторная работа",
+      "en": "Soldering to IPC-A-610D: a study guide and a lab assignment"
+    },
+    "hotspots": [
+      {
+        "id": "smd_joint",
+        "label": {
+          "ru": "пайка SMD",
+          "en": "SMD joint"
+        }
+      },
+      {
+        "id": "gullwing",
+        "label": {
+          "ru": "выводы «крыло чайки»",
+          "en": "gull-wing leads"
+        }
+      },
+      {
+        "id": "tht_joint",
+        "label": {
+          "ru": "выводной монтаж",
+          "en": "through-hole joint"
+        }
+      },
+      {
+        "id": "iron_tip",
+        "label": {
+          "ru": "жало паяльника",
+          "en": "soldering iron tip"
+        }
+      }
+    ],
+    "temporaryModel": true
+  }
 }

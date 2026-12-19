@@ -1,0 +1,580 @@
+{
+  "_about": "Тексты витрины проектов (docs/ux/showcase.md §1.2, §1.6, §2). Для переноса в content/projects/<id>/project.json → showcase.{tagline, hotspots, temporaryModel} и в content/ui.json → showcase. Ключи с «_» служебные, на сайт не выводятся. hotspots[].id = имя узла hotspot_<id> в assets/models/projects/manifest.json без префикса. Пояснения и источники: docs/copy/showcase-notes.md.",
+  "ui": {
+    "showcase": {
+      "modelLabel": {
+        "ru": "[ условная модель ]",
+        "en": "[ concept model ]"
+      },
+      "modelLabelLong": {
+        "ru": "Условная модель: форма и детали приблизительные.",
+        "en": "Concept model: the shape and parts are approximate."
+      },
+      "explode": {
+        "ru": "Разобрать",
+        "en": "Take apart"
+      },
+      "assemble": {
+        "ru": "Собрать",
+        "en": "Reassemble"
+      },
+      "explodeAria": {
+        "ru": "Разобрать модель на детали",
+        "en": "Take the model apart"
+      },
+      "assembleAria": {
+        "ru": "Собрать модель обратно",
+        "en": "Put the model back together"
+      },
+      "skipProjects": {
+        "ru": "Пропустить проекты",
+        "en": "Skip projects"
+      },
+      "openRepo": {
+        "ru": "Открыть репозиторий",
+        "en": "Open repository"
+      },
+      "reposCount": {
+        "ru": "Репозитории: {n}",
+        "en": "Repositories: {n}"
+      },
+      "repoSoon": {
+        "ru": "Репозиторий скоро",
+        "en": "Repository coming soon"
+      },
+      "status": {
+        "ru": "В разработке",
+        "en": "In progress"
+      },
+      "counter": {
+        "ru": "[ {current} / {total} ]",
+        "en": "[ {current} / {total} ]"
+      },
+      "viewChapter": {
+        "ru": "Смотреть",
+        "en": "View"
+      },
+      "rotateLeft": {
+        "ru": "Повернуть влево",
+        "en": "Rotate left"
+      },
+      "rotateRight": {
+        "ru": "Повернуть вправо",
+        "en": "Rotate right"
+      },
+      "rotateHint": {
+        "ru": "Стрелки ← → поворачивают модель",
+        "en": "Arrow keys ← → rotate the model"
+      },
+      "modelRole": {
+        "ru": "3D-модель",
+        "en": "3D model"
+      },
+      "modelLoading": {
+        "ru": "Загружаю модель…",
+        "en": "Loading the model…"
+      },
+      "modelFallback": {
+        "ru": "3D не загрузилось, показываю снимок модели.",
+        "en": "3D didn't load, so this is a still of the model."
+      },
+      "partsListHeading": {
+        "ru": "Детали на модели",
+        "en": "Parts on the model"
+      },
+      "prevProject": {
+        "ru": "Предыдущий проект",
+        "en": "Previous project"
+      },
+      "nextProject": {
+        "ru": "Следующий проект",
+        "en": "Next project"
+      },
+      "chaptersButton": {
+        "ru": "Главы",
+        "en": "Chapters"
+      },
+      "chaptersClose": {
+        "ru": "Закрыть главы",
+        "en": "Close chapters"
+      }
+    },
+    "rail": {
+      "label": {
+        "ru": "Главы страницы",
+        "en": "Page chapters"
+      },
+      "hero": {
+        "ru": "Начало",
+        "en": "Start"
+      },
+      "ru70": {
+        "ru": "70 %",
+        "en": "70%"
+      },
+      "projects": {
+        "flight-controller-pixhawk": {
+          "ru": "Полётный контроллер",
+          "en": "Flight controller"
+        },
+        "fingerprint-login": {
+          "ru": "Отпечаток пальца",
+          "en": "Fingerprint"
+        },
+        "card-access": {
+          "ru": "Доступ по карте",
+          "en": "Card access"
+        },
+        "ter-1": {
+          "ru": "ter-1",
+          "en": "ter-1"
+        },
+        "bsync-k1921vg015": {
+          "ru": "BSync",
+          "en": "BSync"
+        },
+        "esp32-examples": {
+          "ru": "Примеры ESP32",
+          "en": "ESP32 examples"
+        },
+        "ecsimulator": {
+          "ru": "Симулятор схем",
+          "en": "Circuit simulator"
+        }
+      },
+      "index": {
+        "ru": "Все 11 проектов",
+        "en": "All 11 projects"
+      },
+      "skills": {
+        "ru": "От 0 до 100",
+        "en": "0 to 100"
+      },
+      "experience": {
+        "ru": "Опыт",
+        "en": "Experience"
+      },
+      "contacts": {
+        "ru": "Контакты",
+        "en": "Contacts"
+      }
+    }
+  },
+  "projects": {
+    "flight-controller-pixhawk": {
+      "tagline": {
+        "ru": "Свой полётный контроллер для дрона на основе схемотехники Pixhawk",
+        "en": "My own drone flight controller, based on the Pixhawk schematics"
+      },
+      "hotspots": [
+        {
+          "id": "mcu",
+          "label": {
+            "ru": "главный микроконтроллер",
+            "en": "main microcontroller"
+          }
+        },
+        {
+          "id": "sensors",
+          "label": {
+            "ru": "датчики на плате",
+            "en": "on-board sensors"
+          },
+          "_check": "Какие датчики будут на плате, владелец не сообщал; подпись общая."
+        },
+        {
+          "id": "ports",
+          "label": {
+            "ru": "разъёмы периферии",
+            "en": "peripheral connectors"
+          }
+        },
+        {
+          "id": "case",
+          "label": {
+            "ru": "корпус с крышкой",
+            "en": "case with lid"
+          }
+        }
+      ],
+      "temporaryModel": true
+    },
+    "fingerprint-login": {
+      "tagline": {
+        "ru": "Вход по пальцу: пишу на C обмен с датчиком отпечатка по UART",
+        "en": "Log in with a finger: a UART link to a fingerprint sensor, in C"
+      },
+      "hotspots": [
+        {
+          "id": "sensor",
+          "label": {
+            "ru": "датчик отпечатка",
+            "en": "fingerprint sensor"
+          }
+        },
+        {
+          "id": "port",
+          "label": {
+            "ru": "разъём UART",
+            "en": "UART connector"
+          }
+        },
+        {
+          "id": "module",
+          "label": {
+            "ru": "модуль микроконтроллера",
+            "en": "microcontroller module"
+          }
+        },
+        {
+          "id": "board",
+          "label": {
+            "ru": "плата с выводами",
+            "en": "board with pin headers"
+          }
+        }
+      ],
+      "temporaryModel": true
+    },
+    "card-access": {
+      "tagline": {
+        "ru": "Свой драйвер RFID-считывателя на C++: от регистров до UID карты",
+        "en": "My own RFID reader driver in C++: from registers to the card UID"
+      },
+      "hotspots": [
+        {
+          "id": "reader_ic",
+          "label": {
+            "ru": "микросхема считывателя",
+            "en": "reader chip"
+          }
+        },
+        {
+          "id": "antenna",
+          "label": {
+            "ru": "катушка антенны",
+            "en": "antenna coil"
+          }
+        },
+        {
+          "id": "tap",
+          "label": {
+            "ru": "место для карты",
+            "en": "card tap zone"
+          }
+        },
+        {
+          "id": "card",
+          "label": {
+            "ru": "бесконтактная карта",
+            "en": "contactless card"
+          }
+        }
+      ],
+      "temporaryModel": true
+    },
+    "ter-1": {
+      "tagline": {
+        "ru": "Своя отладочная плата на российском микроконтроллере Миландр",
+        "en": "My own development board on a Russian Milandr microcontroller"
+      },
+      "hotspots": [
+        {
+          "id": "mcu",
+          "label": {
+            "ru": "российский микроконтроллер",
+            "en": "Russian microcontroller"
+          }
+        },
+        {
+          "id": "pins",
+          "label": {
+            "ru": "штыревые выводы",
+            "en": "pin headers"
+          }
+        },
+        {
+          "id": "usb",
+          "label": {
+            "ru": "разъём USB",
+            "en": "USB connector"
+          },
+          "_check": "Разъём USB есть на условной модели; есть ли он на ter-1, [УТОЧНИТЬ]."
+        },
+        {
+          "id": "swd",
+          "label": {
+            "ru": "разъём отладки",
+            "en": "debug connector"
+          }
+        }
+      ],
+      "temporaryModel": true
+    },
+    "bsync-k1921vg015": {
+      "tagline": {
+        "ru": "Модуль на российском микроконтроллере. Работаю над его прошивкой",
+        "en": "A module on a Russian microcontroller. I'm working on its firmware"
+      },
+      "hotspots": [
+        {
+          "id": "mcu",
+          "label": {
+            "ru": "российский микроконтроллер",
+            "en": "Russian microcontroller"
+          }
+        },
+        {
+          "id": "jtag",
+          "label": {
+            "ru": "разъём отладки",
+            "en": "debug connector"
+          }
+        },
+        {
+          "id": "bridge",
+          "label": {
+            "ru": "микросхема адаптера",
+            "en": "adapter chip"
+          }
+        },
+        {
+          "id": "adapter",
+          "label": {
+            "ru": "адаптер прошивки",
+            "en": "programming adapter"
+          },
+          "_check": "Адаптера нет в фактах сайта (ТЗ §2 и §3); он только на модели. Подпись нейтральная, без названия микросхемы."
+        }
+      ],
+      "temporaryModel": true
+    },
+    "esp32-examples": {
+      "tagline": {
+        "ru": "Четыре учебных примера на ESP-IDF: кнопка, датчик, дисплей, SD-карта",
+        "en": "Four ESP-IDF learning examples: button, sensor, display, SD card"
+      },
+      "hotspots": [
+        {
+          "id": "button",
+          "label": {
+            "ru": "тактовая кнопка",
+            "en": "push button"
+          }
+        },
+        {
+          "id": "sensor",
+          "label": {
+            "ru": "датчик температуры",
+            "en": "temperature sensor"
+          }
+        },
+        {
+          "id": "display",
+          "label": {
+            "ru": "модуль дисплея",
+            "en": "display module"
+          }
+        },
+        {
+          "id": "sd",
+          "label": {
+            "ru": "слот SD-карты",
+            "en": "SD card slot"
+          }
+        }
+      ],
+      "temporaryModel": true
+    },
+    "ecsimulator": {
+      "tagline": {
+        "ru": "Электронные схемы на экране: симулятор на C++ и Qt",
+        "en": "Electronic circuits on screen: a simulator in C++ with Qt"
+      },
+      "hotspots": [
+        {
+          "id": "monitor",
+          "label": {
+            "ru": "окно симулятора",
+            "en": "simulator window"
+          }
+        },
+        {
+          "id": "schematic",
+          "label": {
+            "ru": "схема на экране",
+            "en": "on-screen circuit"
+          }
+        },
+        {
+          "id": "scope",
+          "label": {
+            "ru": "график сигнала",
+            "en": "signal plot"
+          },
+          "_check": "Есть ли в ECSimulator графики сигналов, [УТОЧНИТЬ]; до ответа подпись лучше скрыть."
+        },
+        {
+          "id": "components",
+          "label": {
+            "ru": "детали схемы",
+            "en": "circuit parts"
+          }
+        }
+      ],
+      "temporaryModel": true
+    },
+    "imu-driver-esp32": {
+      "tagline": {
+        "ru": "Оси X, Y, Z для ESP32: пишу драйвер инерциального модуля",
+        "en": "X, Y, Z for ESP32: I'm writing an inertial measurement unit driver"
+      },
+      "hotspots": [
+        {
+          "id": "module",
+          "label": {
+            "ru": "плата ESP32",
+            "en": "ESP32 board"
+          }
+        },
+        {
+          "id": "imu",
+          "label": {
+            "ru": "датчик IMU",
+            "en": "IMU sensor"
+          }
+        },
+        {
+          "id": "bus",
+          "label": {
+            "ru": "провода связи",
+            "en": "connecting wires"
+          }
+        },
+        {
+          "id": "axes",
+          "label": {
+            "ru": "оси X, Y, Z",
+            "en": "X, Y, Z axes"
+          }
+        }
+      ],
+      "temporaryModel": true
+    },
+    "pcb-business-card": {
+      "tagline": {
+        "ru": "Моя визитка будет печатной платой",
+        "en": "My business card will be a printed circuit board"
+      },
+      "hotspots": [
+        {
+          "id": "contacts",
+          "label": {
+            "ru": "контакты разъёма",
+            "en": "connector contacts"
+          },
+          "_check": "Разъёма нет в фактах; деталь придумана для модели. [УТОЧНИТЬ] у владельца."
+        },
+        {
+          "id": "touch_pads",
+          "label": {
+            "ru": "круглые площадки",
+            "en": "round pads"
+          },
+          "_check": "Назначение площадок неизвестно, поэтому подпись описывает форму, а не функцию. [УТОЧНИТЬ]."
+        },
+        {
+          "id": "leds",
+          "label": {
+            "ru": "ряд светодиодов",
+            "en": "row of LEDs"
+          },
+          "_check": "Светодиодов нет в фактах. [УТОЧНИТЬ]."
+        },
+        {
+          "id": "battery",
+          "label": {
+            "ru": "держатель батарейки",
+            "en": "coin cell holder"
+          },
+          "_check": "Батарейки нет в фактах. [УТОЧНИТЬ]."
+        }
+      ],
+      "temporaryModel": true
+    },
+    "rfid-watch-strap": {
+      "tagline": {
+        "ru": "Прячу RFID-чип в ремешок часов",
+        "en": "Hiding an RFID chip inside a watch strap"
+      },
+      "hotspots": [
+        {
+          "id": "chip",
+          "label": {
+            "ru": "чип RFID-метки",
+            "en": "RFID tag chip"
+          }
+        },
+        {
+          "id": "coil",
+          "label": {
+            "ru": "катушка антенны",
+            "en": "antenna coil"
+          }
+        },
+        {
+          "id": "strap",
+          "label": {
+            "ru": "прозрачный ремешок",
+            "en": "clear strap"
+          }
+        },
+        {
+          "id": "watch_case",
+          "label": {
+            "ru": "корпус часов",
+            "en": "watch case"
+          }
+        }
+      ],
+      "temporaryModel": true
+    },
+    "soldering-guide-ipc-a-610d": {
+      "tagline": {
+        "ru": "Пайка по IPC-A-610D: методичка и лабораторная работа",
+        "en": "Soldering to IPC-A-610D: a study guide and a lab assignment"
+      },
+      "hotspots": [
+        {
+          "id": "smd_joint",
+          "label": {
+            "ru": "пайка SMD",
+            "en": "SMD joint"
+          }
+        },
+        {
+          "id": "gullwing",
+          "label": {
+            "ru": "выводы «крыло чайки»",
+            "en": "gull-wing leads"
+          }
+        },
+        {
+          "id": "tht_joint",
+          "label": {
+            "ru": "выводной монтаж",
+            "en": "through-hole joint"
+          }
+        },
+        {
+          "id": "iron_tip",
+          "label": {
+            "ru": "жало паяльника",
+            "en": "soldering iron tip"
+          }
+        }
+      ],
+      "temporaryModel": true
+    }
+  }
+}

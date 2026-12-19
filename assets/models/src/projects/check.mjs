@@ -1,0 +1,80 @@
+/* global console, process */
+/**
+ * Проверка витрин по общему manifest.json (обе группы):
+ *   node assets/models/src/projects/check.mjs [slug …]
+ * Заголовок и чанки GLB, ≤ 600 КБ, 5–40 тыс. треугольников, расширения
+ * (только известные three без декодеров), узлы из manifest (взрыв, якоря,
+ * эффекты, pose_passport), ≤ 4 якоря, нет узлов-«надписей», загрузка через
+ * GLTFLoader, клипы explode + свой, центр габарита около 0.
+ */
+import { readFileSync, existsSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Box3, Vector3 } from 'three';
+import { loadGLB } from './lib/preview.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const dir = resolve(here, '../../projects');
+const manifest = JSON.parse(readFileSync(resolve(dir, 'manifest.json'), 'utf8'));
+const want = process.argv.slice(2);
+const KNOWN = new Set(['KHR_mesh_quantization', 'KHR_materials_emissive_strength', 'KHR_materials_clearcoat', 'KHR_materials_transmission', 'KHR_materials_ior', 'KHR_materials_specular']);
+const MAX = 600 * 1024;
+let fail = 0;
+const ok = (c, m) => {
+  console.log(`${c ? '  ✓' : '  ✗'} ${m}`);
+  if (!c) fail++;
+};
+
+for (const [slug, e] of Object.entries(manifest.projects)) {
+  if (want.length && !want.includes(slug)) continue;
+  console.log(`${slug} (${e.group})`);
+  const file = resolve(dir, e.file);
+  ok(existsSync(file), `файл ${e.file}`);
+  if (!existsSync(file)) continue;
+  const buf = readFileSync(file);
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  ok(dv.getUint32(0, true) === 0x46546c67 && dv.getUint32(4, true) === 2, 'магия glTF, версия 2');
+  ok(dv.getUint32(8, true) === buf.byteLength, 'длина в заголовке = размер файла');
+  const jl = dv.getUint32(12, true);
+  ok(dv.getUint32(16, true) === 0x4e4f534a && dv.getUint32(20 + jl + 4, true) === 0x004e4942, 'чанки JSON + BIN');
+  const json = JSON.parse(new TextDecoder().decode(buf.subarray(20, 20 + jl)));
+  ok(buf.byteLength <= MAX, `размер ${(buf.byteLength / 1024).toFixed(1)} КиБ ≤ 600`);
+  ok(buf.byteLength === e.bytes, 'размер совпадает с manifest');
+  let tris = 0;
+  for (const m of json.meshes) for (const p of m.primitives) tris += json.accessors[p.indices].count / 3;
+  ok(tris >= 5000 && tris <= 40000, `треугольников ${tris} (5–40 тыс.)`);
+  const ext = json.extensionsRequired ?? [];
+  ok(ext.every((x) => KNOWN.has(x)), `обязательные расширения: ${ext.join(', ') || '—'}`);
+  ok((json.textures?.length ?? 0) === 0 && (json.images?.length ?? 0) === 0, 'без текстур');
+  const names = new Set(json.nodes.map((n) => n.name));
+  ok(names.has(slug), `корень = ${slug}`);
+  const bad = [...names].filter((n) => /logo|label_text|decal|brand/i.test(n ?? ''));
+  ok(bad.length === 0, 'нет узлов логотипов/надписей');
+  const miss = [...e.explode.map((x) => x.node), ...e.hotspots.map((h) => h.node), ...(e.fx ?? []), ...(e.hideOnExplode ?? [])].filter((n) => !names.has(n));
+  ok(miss.length === 0, `узлы из manifest есть в GLB${miss.length ? ': нет ' + miss.join(', ') : ''}`);
+  ok(e.hotspots.length >= 1 && e.hotspots.length <= 4, `якорей ${e.hotspots.length} (1–4)`);
+  ok(e.hotspots.every((h) => h.label?.ru && h.label?.en), 'у якорей подписи ru/en');
+  ok(!e.posePassport || names.has('pose_passport'), 'pose_passport');
+  // Анимация только групп: мешы-листья не должны быть целями каналов.
+  const meshNodes = new Set(json.nodes.map((n, i) => (n.mesh !== undefined ? i : -1)).filter((i) => i >= 0));
+  const animMesh = (json.animations ?? []).flatMap((a) => a.channels.map((c) => c.target.node)).filter((i) => meshNodes.has(i));
+  ok(animMesh.length === 0, 'клипы не двигают мешы напрямую (квантование)');
+  let gltf;
+  try {
+    gltf = await loadGLB(file);
+    ok(true, 'GLTFLoader (three) читает файл');
+  } catch (err) {
+    ok(false, `GLTFLoader: ${err.message}`);
+    continue;
+  }
+  const clipNames = gltf.animations.map((a) => a.name);
+  ok(clipNames.includes('explode') && clipNames.length >= 2, `клипы: ${clipNames.join(', ')}`);
+  const box = new Box3();
+  gltf.scene.traverse((o) => o.isMesh && box.expandByObject(o, true));
+  const c = box.getCenter(new Vector3());
+  const s = box.getSize(new Vector3());
+  ok(c.length() < 0.02 * Math.max(s.x, s.y, s.z) + 1e-3, `центр габарита ≈ 0 (${c.toArray().map((v) => v.toFixed(3)).join(', ')})`);
+  ok(e.caption?.ru === 'модель временная' && e.caption?.en === 'temporary model', 'подпись «модель временная»');
+}
+console.log(fail ? `ОШИБОК: ${fail}` : 'всё в порядке');
+process.exit(fail ? 1 : 0);

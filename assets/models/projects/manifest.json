@@ -1,0 +1,1903 @@
+{
+  "version": 1,
+  "projects": {
+    "bsync-k1921vg015": {
+      "file": "bsync-k1921vg015.glb",
+      "bytes": 352444,
+      "triangles": 11866,
+      "size": [
+        0.897,
+        0.233,
+        0.378
+      ],
+      "group": "3D-5А",
+      "temporary": true,
+      "caption": {
+        "ru": "модель временная",
+        "en": "temporary model"
+      },
+      "alt": {
+        "ru": "Временная 3D-модель: модуль с микроконтроллером и адаптер прошивки на перемычках",
+        "en": "Temporary 3D model: a microcontroller module and a programming adapter on jumper wires"
+      },
+      "camera": {
+        "azimuthDeg": -20,
+        "elevationDeg": 36,
+        "distance": 3,
+        "fovDeg": 30,
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "posePassport": "pose_passport",
+      "turntable": {
+        "axis": "y",
+        "degPerSec": 8
+      },
+      "explode": [
+        {
+          "node": "board_module",
+          "offset": [
+            0.1,
+            0,
+            0
+          ]
+        },
+        {
+          "node": "chip_mcu",
+          "offset": [
+            0,
+            0.12,
+            0
+          ]
+        },
+        {
+          "node": "chip_crystal_module",
+          "offset": [
+            0,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "connector_jtag",
+          "offset": [
+            0,
+            0.08,
+            -0.03
+          ]
+        },
+        {
+          "node": "passives_module",
+          "offset": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "node": "board_adapter",
+          "offset": [
+            -0.1,
+            0,
+            0
+          ]
+        },
+        {
+          "node": "connector_usb",
+          "offset": [
+            -0.06,
+            0.05,
+            0
+          ]
+        },
+        {
+          "node": "chip_bridge",
+          "offset": [
+            0,
+            0.11,
+            0
+          ]
+        },
+        {
+          "node": "chip_eeprom",
+          "offset": [
+            0,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "chip_crystal_adapter",
+          "offset": [
+            0,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "connector_adapter",
+          "offset": [
+            0.06,
+            0.08,
+            0
+          ]
+        },
+        {
+          "node": "passives_adapter",
+          "offset": [
+            0,
+            0.05,
+            0
+          ]
+        }
+      ],
+      "hideOnExplode": [
+        "wires",
+        "fx_pulses"
+      ],
+      "fx": [
+        "fx_pulses",
+        "fx_pulse_0",
+        "fx_pulse_1",
+        "fx_pulse_2"
+      ],
+      "hotspots": [
+        {
+          "node": "hotspot_mcu",
+          "label": {
+            "ru": "микроконтроллер",
+            "en": "microcontroller"
+          }
+        },
+        {
+          "node": "hotspot_jtag",
+          "label": {
+            "ru": "разъём отладки",
+            "en": "debug connector"
+          }
+        },
+        {
+          "node": "hotspot_bridge",
+          "label": {
+            "ru": "мост USB → JTAG",
+            "en": "USB → JTAG bridge"
+          }
+        },
+        {
+          "node": "hotspot_adapter",
+          "label": {
+            "ru": "адаптер прошивки",
+            "en": "programming adapter"
+          }
+        }
+      ],
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1
+        },
+        {
+          "name": "flash",
+          "duration": 2.4
+        }
+      ],
+      "signatureClip": "flash",
+      "previews": [
+        "preview/bsync-k1921vg015.webp",
+        "preview/bsync-k1921vg015-exploded.webp"
+      ],
+      "generator": "assets/models/src/projects/bsync-k1921vg015.mjs"
+    },
+    "card-access": {
+      "file": "card-access.glb",
+      "bytes": 247352,
+      "triangles": 7648,
+      "size": [
+        1.134,
+        0.962,
+        0.716
+      ],
+      "group": "3D-5А",
+      "temporary": true,
+      "caption": {
+        "ru": "модель временная",
+        "en": "temporary model"
+      },
+      "alt": {
+        "ru": "Временная 3D-модель: настенный считыватель с антенной-катушкой и бесконтактная карта",
+        "en": "Temporary 3D model: a wall reader with an antenna coil and a contactless card"
+      },
+      "camera": {
+        "azimuthDeg": -28,
+        "elevationDeg": 12,
+        "distance": 3.3,
+        "fovDeg": 30,
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "posePassport": "pose_passport",
+      "turntable": {
+        "axis": "y",
+        "degPerSec": 8
+      },
+      "explode": [
+        {
+          "node": "case_back",
+          "offset": [
+            0,
+            -0.1,
+            0
+          ]
+        },
+        {
+          "node": "board",
+          "offset": [
+            0,
+            0.1,
+            0
+          ]
+        },
+        {
+          "node": "chip_reader",
+          "offset": [
+            0,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "chip_crystal",
+          "offset": [
+            0,
+            0.08,
+            0
+          ]
+        },
+        {
+          "node": "chip_ldo",
+          "offset": [
+            0,
+            0.07,
+            0
+          ]
+        },
+        {
+          "node": "connector_bus",
+          "offset": [
+            0,
+            0.07,
+            0.04
+          ]
+        },
+        {
+          "node": "passives",
+          "offset": [
+            0,
+            0.04,
+            0
+          ]
+        },
+        {
+          "node": "case_front",
+          "offset": [
+            0,
+            0.26,
+            0
+          ]
+        },
+        {
+          "node": "card",
+          "offset": [
+            0.16,
+            0,
+            0.14
+          ]
+        },
+        {
+          "node": "card_coil",
+          "offset": [
+            0,
+            0.12,
+            0
+          ]
+        }
+      ],
+      "hideOnExplode": [
+        "fx_field"
+      ],
+      "fx": [
+        "fx_field",
+        "fx_field_0",
+        "fx_field_1",
+        "fx_field_2"
+      ],
+      "hotspots": [
+        {
+          "node": "hotspot_reader_ic",
+          "label": {
+            "ru": "микросхема считывателя",
+            "en": "reader chip"
+          }
+        },
+        {
+          "node": "hotspot_antenna",
+          "label": {
+            "ru": "антенна-катушка",
+            "en": "antenna coil"
+          }
+        },
+        {
+          "node": "hotspot_tap",
+          "label": {
+            "ru": "зона прикладывания",
+            "en": "tap zone"
+          }
+        },
+        {
+          "node": "hotspot_card",
+          "label": {
+            "ru": "бесконтактная карта",
+            "en": "contactless card"
+          }
+        }
+      ],
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1
+        },
+        {
+          "name": "tap",
+          "duration": 2.8
+        }
+      ],
+      "signatureClip": "tap",
+      "previews": [
+        "preview/card-access.webp",
+        "preview/card-access-exploded.webp"
+      ],
+      "generator": "assets/models/src/projects/card-access.mjs"
+    },
+    "ecsimulator": {
+      "file": "ecsimulator.glb",
+      "bytes": 218836,
+      "triangles": 8042,
+      "size": [
+        1.6,
+        1.22,
+        0.806
+      ],
+      "group": "3D-5А",
+      "temporary": true,
+      "caption": {
+        "ru": "модель временная",
+        "en": "temporary model"
+      },
+      "alt": {
+        "ru": "Временная 3D-модель: монитор с окном схемы и объёмные компоненты",
+        "en": "Temporary 3D model: a monitor with a circuit window and floating 3D parts"
+      },
+      "camera": {
+        "azimuthDeg": -22,
+        "elevationDeg": 10,
+        "distance": 3,
+        "fovDeg": 30,
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "posePassport": "pose_passport",
+      "turntable": {
+        "axis": "y",
+        "degPerSec": 8
+      },
+      "explode": [
+        {
+          "node": "stand",
+          "offset": [
+            0,
+            -0.1,
+            -0.06
+          ]
+        },
+        {
+          "node": "ui_window",
+          "offset": [
+            0,
+            0.06,
+            0
+          ]
+        },
+        {
+          "node": "ui_schematic",
+          "offset": [
+            0,
+            0.16,
+            0
+          ]
+        },
+        {
+          "node": "ui_scope",
+          "offset": [
+            0.06,
+            0.22,
+            0.04
+          ]
+        },
+        {
+          "node": "component_resistor",
+          "offset": [
+            -0.18,
+            0.1,
+            0.16
+          ]
+        },
+        {
+          "node": "component_capacitor",
+          "offset": [
+            0.18,
+            0.06,
+            0.16
+          ]
+        },
+        {
+          "node": "component_led",
+          "offset": [
+            0.12,
+            0.14,
+            0.14
+          ]
+        },
+        {
+          "node": "component_chip",
+          "offset": [
+            -0.14,
+            0.14,
+            0.14
+          ]
+        }
+      ],
+      "hideOnExplode": [],
+      "fx": [],
+      "hotspots": [
+        {
+          "node": "hotspot_monitor",
+          "label": {
+            "ru": "окно программы",
+            "en": "app window"
+          }
+        },
+        {
+          "node": "hotspot_schematic",
+          "label": {
+            "ru": "схема",
+            "en": "circuit"
+          }
+        },
+        {
+          "node": "hotspot_scope",
+          "label": {
+            "ru": "осциллограмма",
+            "en": "waveform"
+          }
+        },
+        {
+          "node": "hotspot_components",
+          "label": {
+            "ru": "компоненты схемы",
+            "en": "circuit parts"
+          }
+        }
+      ],
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1
+        },
+        {
+          "name": "assemble",
+          "duration": 2.2
+        }
+      ],
+      "signatureClip": "assemble",
+      "previews": [
+        "preview/ecsimulator.webp",
+        "preview/ecsimulator-exploded.webp"
+      ],
+      "generator": "assets/models/src/projects/ecsimulator.mjs"
+    },
+    "esp32-examples": {
+      "file": "esp32-examples.glb",
+      "bytes": 244308,
+      "triangles": 7288,
+      "size": [
+        0.909,
+        0.178,
+        0.58
+      ],
+      "group": "3D-5А",
+      "temporary": true,
+      "caption": {
+        "ru": "модель временная",
+        "en": "temporary model"
+      },
+      "alt": {
+        "ru": "Временная 3D-модель: учебная плата с кнопкой, датчиком, дисплеем и картой памяти",
+        "en": "Temporary 3D model: a learning board with a button, a sensor, a display and a memory card"
+      },
+      "camera": {
+        "azimuthDeg": -24,
+        "elevationDeg": 40,
+        "distance": 2.9,
+        "fovDeg": 30,
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "posePassport": "pose_passport",
+      "turntable": {
+        "axis": "y",
+        "degPerSec": 8
+      },
+      "explode": [
+        {
+          "node": "chip_module",
+          "offset": [
+            0,
+            0.14,
+            0
+          ]
+        },
+        {
+          "node": "connector_usb",
+          "offset": [
+            -0.08,
+            0.05,
+            0
+          ]
+        },
+        {
+          "node": "button",
+          "offset": [
+            0,
+            0.1,
+            0
+          ]
+        },
+        {
+          "node": "sensor",
+          "offset": [
+            0,
+            0.12,
+            0.04
+          ]
+        },
+        {
+          "node": "display",
+          "offset": [
+            0,
+            0.14,
+            0
+          ]
+        },
+        {
+          "node": "display_ui",
+          "offset": [
+            0,
+            0.03,
+            0
+          ]
+        },
+        {
+          "node": "connector_sd",
+          "offset": [
+            0,
+            0.07,
+            0
+          ]
+        },
+        {
+          "node": "sd_card",
+          "offset": [
+            0.14,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "chip_ldo",
+          "offset": [
+            0,
+            0.08,
+            0
+          ]
+        },
+        {
+          "node": "connector_header",
+          "offset": [
+            0,
+            0.08,
+            0.06
+          ]
+        },
+        {
+          "node": "passives",
+          "offset": [
+            0,
+            0.05,
+            0
+          ]
+        }
+      ],
+      "hideOnExplode": [],
+      "fx": [
+        "display_ui"
+      ],
+      "hotspots": [
+        {
+          "node": "hotspot_button",
+          "label": {
+            "ru": "кнопка",
+            "en": "button"
+          }
+        },
+        {
+          "node": "hotspot_sensor",
+          "label": {
+            "ru": "датчик температуры",
+            "en": "temperature sensor"
+          }
+        },
+        {
+          "node": "hotspot_display",
+          "label": {
+            "ru": "дисплей",
+            "en": "display"
+          }
+        },
+        {
+          "node": "hotspot_sd",
+          "label": {
+            "ru": "карта памяти",
+            "en": "memory card"
+          }
+        }
+      ],
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1
+        },
+        {
+          "name": "sd_insert",
+          "duration": 2.4
+        }
+      ],
+      "signatureClip": "sd_insert",
+      "previews": [
+        "preview/esp32-examples.webp",
+        "preview/esp32-examples-exploded.webp"
+      ],
+      "generator": "assets/models/src/projects/esp32-examples.mjs"
+    },
+    "fingerprint-login": {
+      "file": "fingerprint-login.glb",
+      "bytes": 313028,
+      "triangles": 12114,
+      "size": [
+        0.939,
+        0.165,
+        0.396
+      ],
+      "group": "3D-5А",
+      "temporary": true,
+      "caption": {
+        "ru": "модель временная",
+        "en": "temporary model"
+      },
+      "alt": {
+        "ru": "Временная 3D-модель: круглый датчик отпечатка на кабеле и плата с радиомодулем",
+        "en": "Temporary 3D model: a round fingerprint sensor on a cable and a board with a radio module"
+      },
+      "camera": {
+        "azimuthDeg": -16,
+        "elevationDeg": 38,
+        "distance": 3,
+        "fovDeg": 30,
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "posePassport": "pose_passport",
+      "turntable": {
+        "axis": "y",
+        "degPerSec": 8
+      },
+      "explode": [
+        {
+          "node": "chip_module",
+          "offset": [
+            0,
+            0.12,
+            0
+          ]
+        },
+        {
+          "node": "connector_usb",
+          "offset": [
+            -0.06,
+            0.05,
+            0
+          ]
+        },
+        {
+          "node": "button_boot",
+          "offset": [
+            0,
+            0.08,
+            0
+          ]
+        },
+        {
+          "node": "button_reset",
+          "offset": [
+            0,
+            0.08,
+            0
+          ]
+        },
+        {
+          "node": "chip_ldo",
+          "offset": [
+            0,
+            0.07,
+            0
+          ]
+        },
+        {
+          "node": "chip_crystal",
+          "offset": [
+            0,
+            0.07,
+            0
+          ]
+        },
+        {
+          "node": "connector_header_top",
+          "offset": [
+            0,
+            0.07,
+            -0.05
+          ]
+        },
+        {
+          "node": "connector_header_bottom",
+          "offset": [
+            0,
+            0.07,
+            0.05
+          ]
+        },
+        {
+          "node": "connector_sensor",
+          "offset": [
+            0,
+            0.06,
+            0
+          ]
+        },
+        {
+          "node": "passives",
+          "offset": [
+            0,
+            0.04,
+            0
+          ]
+        },
+        {
+          "node": "sensor",
+          "offset": [
+            -0.04,
+            0.06,
+            0
+          ]
+        },
+        {
+          "node": "sensor_bezel",
+          "offset": [
+            0,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "sensor_face",
+          "offset": [
+            0,
+            0.045,
+            0
+          ]
+        }
+      ],
+      "hideOnExplode": [
+        "wires"
+      ],
+      "fx": [
+        "fx_ring",
+        "fx_scan"
+      ],
+      "hotspots": [
+        {
+          "node": "hotspot_module",
+          "label": {
+            "ru": "микроконтроллер с радио",
+            "en": "microcontroller with radio"
+          }
+        },
+        {
+          "node": "hotspot_port",
+          "label": {
+            "ru": "разъём датчика (UART)",
+            "en": "sensor connector (UART)"
+          }
+        },
+        {
+          "node": "hotspot_board",
+          "label": {
+            "ru": "плата",
+            "en": "board"
+          }
+        },
+        {
+          "node": "hotspot_sensor",
+          "label": {
+            "ru": "датчик отпечатка",
+            "en": "fingerprint sensor"
+          }
+        }
+      ],
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1
+        },
+        {
+          "name": "scan",
+          "duration": 2
+        }
+      ],
+      "signatureClip": "scan",
+      "previews": [
+        "preview/fingerprint-login.webp",
+        "preview/fingerprint-login-exploded.webp"
+      ],
+      "generator": "assets/models/src/projects/fingerprint-login.mjs"
+    },
+    "flight-controller-pixhawk": {
+      "file": "flight-controller-pixhawk.glb",
+      "bytes": 510624,
+      "triangles": 15170,
+      "size": [
+        0.623,
+        0.168,
+        0.523
+      ],
+      "group": "3D-5А",
+      "temporary": true,
+      "caption": {
+        "ru": "модель временная",
+        "en": "temporary model"
+      },
+      "alt": {
+        "ru": "Временная 3D-модель: плата полётного контроллера в корпусе с дымчатой крышкой",
+        "en": "Temporary 3D model: a flight controller board in a case with a smoked lid"
+      },
+      "camera": {
+        "azimuthDeg": -28,
+        "elevationDeg": 34,
+        "distance": 3.2,
+        "fovDeg": 30,
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "posePassport": "pose_passport",
+      "turntable": {
+        "axis": "y",
+        "degPerSec": 8
+      },
+      "explode": [
+        {
+          "node": "case_bottom",
+          "offset": [
+            0,
+            -0.14,
+            0
+          ]
+        },
+        {
+          "node": "chip_mcu",
+          "offset": [
+            0,
+            0.16,
+            0
+          ]
+        },
+        {
+          "node": "chip_io",
+          "offset": [
+            0,
+            0.13,
+            0
+          ]
+        },
+        {
+          "node": "sensor_imu_a",
+          "offset": [
+            0,
+            0.18,
+            0
+          ]
+        },
+        {
+          "node": "sensor_imu_b",
+          "offset": [
+            0,
+            0.18,
+            0
+          ]
+        },
+        {
+          "node": "sensor_baro",
+          "offset": [
+            0,
+            0.18,
+            0
+          ]
+        },
+        {
+          "node": "chip_flash",
+          "offset": [
+            0,
+            0.1,
+            0
+          ]
+        },
+        {
+          "node": "chip_crystal",
+          "offset": [
+            0,
+            0.11,
+            0
+          ]
+        },
+        {
+          "node": "chip_inductor_a",
+          "offset": [
+            0,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "chip_inductor_b",
+          "offset": [
+            0,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "chip_ldo",
+          "offset": [
+            0,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "connector_usb",
+          "offset": [
+            0.08,
+            0.06,
+            0
+          ]
+        },
+        {
+          "node": "connector_sd",
+          "offset": [
+            0,
+            0.07,
+            -0.08
+          ]
+        },
+        {
+          "node": "connector_port_0",
+          "offset": [
+            0,
+            0.07,
+            0.08
+          ]
+        },
+        {
+          "node": "connector_port_1",
+          "offset": [
+            0,
+            0.07,
+            0.08
+          ]
+        },
+        {
+          "node": "connector_port_2",
+          "offset": [
+            0,
+            0.07,
+            0.08
+          ]
+        },
+        {
+          "node": "connector_port_3",
+          "offset": [
+            0,
+            0.07,
+            0.08
+          ]
+        },
+        {
+          "node": "connector_port_4",
+          "offset": [
+            0,
+            0.07,
+            0.08
+          ]
+        },
+        {
+          "node": "connector_side_0",
+          "offset": [
+            -0.08,
+            0.07,
+            0
+          ]
+        },
+        {
+          "node": "connector_side_1",
+          "offset": [
+            -0.08,
+            0.07,
+            0
+          ]
+        },
+        {
+          "node": "passives",
+          "offset": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "node": "case_top",
+          "offset": [
+            0,
+            0.3,
+            0
+          ]
+        }
+      ],
+      "hideOnExplode": [],
+      "fx": [],
+      "hotspots": [
+        {
+          "node": "hotspot_mcu",
+          "label": {
+            "ru": "основной микроконтроллер",
+            "en": "main microcontroller"
+          }
+        },
+        {
+          "node": "hotspot_sensors",
+          "label": {
+            "ru": "датчики движения и давления",
+            "en": "motion and pressure sensors"
+          }
+        },
+        {
+          "node": "hotspot_ports",
+          "label": {
+            "ru": "разъёмы периферии",
+            "en": "peripheral ports"
+          }
+        },
+        {
+          "node": "hotspot_case",
+          "label": {
+            "ru": "корпус",
+            "en": "enclosure"
+          }
+        }
+      ],
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1
+        },
+        {
+          "name": "tilt",
+          "duration": 0
+        }
+      ],
+      "signatureClip": "tilt",
+      "previews": [
+        "preview/flight-controller-pixhawk.webp",
+        "preview/flight-controller-pixhawk-exploded.webp"
+      ],
+      "generator": "assets/models/src/projects/flight-controller-pixhawk.mjs"
+    },
+    "imu-driver-esp32": {
+      "file": "imu-driver-esp32.glb",
+      "bytes": 363100,
+      "triangles": 17112,
+      "size": [
+        0.815,
+        0.312,
+        0.5365
+      ],
+      "group": "3D-5Б",
+      "temporary": true,
+      "caption": {
+        "ru": "модель временная",
+        "en": "temporary model"
+      },
+      "alt": {
+        "ru": "Драйвер IMU для ESP32 — временная витрина",
+        "en": "IMU driver for ESP32 — temporary showcase"
+      },
+      "camera": {
+        "azimuthDeg": 32,
+        "elevationDeg": 30,
+        "distance": 4.17,
+        "fovDeg": 30,
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "posePassport": "pose_passport",
+      "turntable": {
+        "axis": "y",
+        "degPerSec": 8
+      },
+      "explode": [
+        {
+          "node": "part_devboard",
+          "offset": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "node": "part_headers",
+          "offset": [
+            0,
+            -0.12,
+            0
+          ]
+        },
+        {
+          "node": "part_module",
+          "offset": [
+            0,
+            0.06,
+            0
+          ]
+        },
+        {
+          "node": "part_shield",
+          "offset": [
+            0,
+            0.16,
+            0
+          ]
+        },
+        {
+          "node": "part_imu",
+          "offset": [
+            0.1,
+            0.07,
+            0
+          ]
+        },
+        {
+          "node": "part_wires",
+          "offset": [
+            0.04,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "part_axes",
+          "offset": [
+            0.1,
+            0.22,
+            0
+          ]
+        }
+      ],
+      "hideOnExplode": [],
+      "fx": [],
+      "hotspots": [
+        {
+          "node": "hotspot_module",
+          "label": {
+            "ru": "Микроконтроллер",
+            "en": "Microcontroller"
+          }
+        },
+        {
+          "node": "hotspot_imu",
+          "label": {
+            "ru": "Датчик IMU",
+            "en": "IMU sensor"
+          }
+        },
+        {
+          "node": "hotspot_bus",
+          "label": {
+            "ru": "Линии связи",
+            "en": "Bus wires"
+          }
+        },
+        {
+          "node": "hotspot_axes",
+          "label": {
+            "ru": "Оси X, Y, Z",
+            "en": "X, Y, Z axes"
+          }
+        }
+      ],
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1,
+          "loop": false
+        },
+        {
+          "name": "tilt",
+          "duration": 6,
+          "loop": true
+        }
+      ],
+      "signatureClip": "tilt",
+      "previews": [
+        "preview/imu-driver-esp32-clip-explode.webp",
+        "preview/imu-driver-esp32-hero.webp"
+      ],
+      "generator": "assets/models/src/projects/imu-driver-esp32.mjs"
+    },
+    "pcb-business-card": {
+      "file": "pcb-business-card.glb",
+      "bytes": 180392,
+      "triangles": 8444,
+      "size": [
+        1.02,
+        0.072,
+        0.5
+      ],
+      "group": "3D-5Б",
+      "temporary": true,
+      "caption": {
+        "ru": "модель временная",
+        "en": "temporary model"
+      },
+      "alt": {
+        "ru": "Плата-визитка программиста — временная витрина",
+        "en": "Programmer's PCB business card — temporary showcase"
+      },
+      "camera": {
+        "azimuthDeg": 32,
+        "elevationDeg": 30,
+        "distance": 4.17,
+        "fovDeg": 30,
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "posePassport": "pose_passport",
+      "turntable": {
+        "axis": "y",
+        "degPerSec": 8
+      },
+      "explode": [
+        {
+          "node": "part_board",
+          "offset": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "node": "part_mcu",
+          "offset": [
+            0,
+            0.07,
+            0
+          ]
+        },
+        {
+          "node": "part_passives",
+          "offset": [
+            0,
+            0.04,
+            0
+          ]
+        },
+        {
+          "node": "part_leds",
+          "offset": [
+            0,
+            0.05,
+            0
+          ]
+        },
+        {
+          "node": "part_battery",
+          "offset": [
+            0,
+            -0.12,
+            0
+          ]
+        }
+      ],
+      "hideOnExplode": [],
+      "fx": [],
+      "hotspots": [
+        {
+          "node": "hotspot_contacts",
+          "label": {
+            "ru": "Контакты разъёма",
+            "en": "Connector contacts"
+          }
+        },
+        {
+          "node": "hotspot_touch_pads",
+          "label": {
+            "ru": "Сенсорные площадки",
+            "en": "Touch pads"
+          }
+        },
+        {
+          "node": "hotspot_leds",
+          "label": {
+            "ru": "Светодиоды",
+            "en": "LEDs"
+          }
+        },
+        {
+          "node": "hotspot_battery",
+          "label": {
+            "ru": "Держатель батарейки",
+            "en": "Coin cell holder"
+          }
+        }
+      ],
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1,
+          "loop": false
+        },
+        {
+          "name": "flip",
+          "duration": 5,
+          "loop": true
+        }
+      ],
+      "signatureClip": "flip",
+      "previews": [
+        "preview/pcb-business-card-hero.webp",
+        "preview/pcb-business-card-under.webp"
+      ],
+      "generator": "assets/models/src/projects/pcb-business-card.mjs"
+    },
+    "rfid-watch-strap": {
+      "file": "rfid-watch-strap.glb",
+      "bytes": 284812,
+      "triangles": 18812,
+      "size": [
+        0.433,
+        0.627,
+        0.7433
+      ],
+      "group": "3D-5Б",
+      "temporary": true,
+      "caption": {
+        "ru": "модель временная",
+        "en": "temporary model"
+      },
+      "alt": {
+        "ru": "RFID-чип в ремешке часов — временная витрина",
+        "en": "RFID chip in a watch strap — temporary showcase"
+      },
+      "camera": {
+        "azimuthDeg": 32,
+        "elevationDeg": 30,
+        "distance": 4.17,
+        "fovDeg": 30,
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "posePassport": "pose_passport",
+      "turntable": {
+        "axis": "y",
+        "degPerSec": 8
+      },
+      "explode": [
+        {
+          "node": "part_case",
+          "offset": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "node": "part_bezel",
+          "offset": [
+            0,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "part_glass",
+          "offset": [
+            0,
+            0.16,
+            0
+          ]
+        },
+        {
+          "node": "part_strap_a",
+          "offset": [
+            0,
+            -0.02,
+            0.08
+          ]
+        },
+        {
+          "node": "part_strap_b",
+          "offset": [
+            0,
+            -0.02,
+            -0.08
+          ]
+        },
+        {
+          "node": "part_keeper",
+          "offset": [
+            0,
+            -0.09,
+            0
+          ]
+        },
+        {
+          "node": "part_inlay",
+          "offset": [
+            0,
+            0.1026,
+            0.1333
+          ]
+        }
+      ],
+      "hideOnExplode": [],
+      "fx": [],
+      "hotspots": [
+        {
+          "node": "hotspot_watch_case",
+          "label": {
+            "ru": "Корпус часов",
+            "en": "Watch case"
+          }
+        },
+        {
+          "node": "hotspot_strap",
+          "label": {
+            "ru": "Полупрозрачный ремешок",
+            "en": "Translucent strap"
+          }
+        },
+        {
+          "node": "hotspot_coil",
+          "label": {
+            "ru": "Катушка-антенна",
+            "en": "Antenna coil"
+          }
+        },
+        {
+          "node": "hotspot_chip",
+          "label": {
+            "ru": "Чип метки",
+            "en": "Tag chip"
+          }
+        }
+      ],
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1,
+          "loop": false
+        },
+        {
+          "name": "reveal",
+          "duration": 4.6,
+          "loop": true
+        },
+        {
+          "name": "idle",
+          "duration": 60,
+          "loop": true
+        }
+      ],
+      "signatureClip": "reveal",
+      "previews": [
+        "preview/rfid-watch-strap-clip-reveal.webp",
+        "preview/rfid-watch-strap-hero.webp"
+      ],
+      "generator": "assets/models/src/projects/rfid-watch-strap.mjs"
+    },
+    "soldering-guide-ipc-a-610d": {
+      "file": "soldering-guide-ipc-a-610d.glb",
+      "bytes": 280912,
+      "triangles": 15900,
+      "size": [
+        0.7727,
+        0.5205,
+        0.5614
+      ],
+      "group": "3D-5Б",
+      "temporary": true,
+      "caption": {
+        "ru": "модель временная",
+        "en": "temporary model"
+      },
+      "alt": {
+        "ru": "Методичка и лабораторная по пайке — временная витрина",
+        "en": "Soldering guide and lab — temporary showcase"
+      },
+      "camera": {
+        "azimuthDeg": 32,
+        "elevationDeg": 30,
+        "distance": 4.17,
+        "fovDeg": 30,
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "posePassport": "pose_passport",
+      "turntable": {
+        "axis": "y",
+        "degPerSec": 8
+      },
+      "explode": [
+        {
+          "node": "part_board",
+          "offset": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "node": "part_tht_parts",
+          "offset": [
+            0,
+            0.12,
+            0
+          ]
+        },
+        {
+          "node": "part_tht_joints",
+          "offset": [
+            0,
+            -0.08,
+            0
+          ]
+        },
+        {
+          "node": "part_smd_parts",
+          "offset": [
+            0,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "part_iron",
+          "offset": [
+            0.1,
+            0.24,
+            -0.08
+          ]
+        },
+        {
+          "node": "part_solder_wire",
+          "offset": [
+            -0.04,
+            0.1,
+            0.08
+          ]
+        }
+      ],
+      "hideOnExplode": [],
+      "fx": [],
+      "hotspots": [
+        {
+          "node": "hotspot_smd_joint",
+          "label": {
+            "ru": "Поверхностный монтаж",
+            "en": "SMD joint"
+          }
+        },
+        {
+          "node": "hotspot_gullwing",
+          "label": {
+            "ru": "Выводы «крыло чайки»",
+            "en": "Gull-wing leads"
+          }
+        },
+        {
+          "node": "hotspot_tht_joint",
+          "label": {
+            "ru": "Выводной монтаж",
+            "en": "Through-hole joint"
+          }
+        },
+        {
+          "node": "hotspot_iron_tip",
+          "label": {
+            "ru": "Жало паяльника",
+            "en": "Soldering iron tip"
+          }
+        }
+      ],
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1,
+          "loop": false
+        },
+        {
+          "name": "iron_touch",
+          "duration": 4.4,
+          "loop": true
+        }
+      ],
+      "signatureClip": "iron_touch",
+      "previews": [
+        "preview/soldering-guide-ipc-a-610d-clip-explode.webp",
+        "preview/soldering-guide-ipc-a-610d-hero.webp"
+      ],
+      "generator": "assets/models/src/projects/soldering-guide-ipc-a-610d.mjs"
+    },
+    "ter-1": {
+      "file": "ter-1.glb",
+      "bytes": 302960,
+      "triangles": 9800,
+      "size": [
+        0.787,
+        0.103,
+        0.36
+      ],
+      "group": "3D-5А",
+      "temporary": true,
+      "caption": {
+        "ru": "модель временная",
+        "en": "temporary model"
+      },
+      "alt": {
+        "ru": "Временная 3D-модель: отладочная плата с микроконтроллером и штыревыми рядами",
+        "en": "Temporary 3D model: a development board with a microcontroller and pin headers"
+      },
+      "camera": {
+        "azimuthDeg": -25,
+        "elevationDeg": 38,
+        "distance": 3.1,
+        "fovDeg": 30,
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "posePassport": "pose_passport",
+      "turntable": {
+        "axis": "y",
+        "degPerSec": 8
+      },
+      "explode": [
+        {
+          "node": "chip_mcu",
+          "offset": [
+            0,
+            0.14,
+            0
+          ]
+        },
+        {
+          "node": "connector_header_top",
+          "offset": [
+            0,
+            0.09,
+            -0.06
+          ]
+        },
+        {
+          "node": "connector_header_bottom",
+          "offset": [
+            0,
+            0.09,
+            0.06
+          ]
+        },
+        {
+          "node": "connector_usb",
+          "offset": [
+            -0.06,
+            0.06,
+            0
+          ]
+        },
+        {
+          "node": "chip_ldo",
+          "offset": [
+            0,
+            0.08,
+            0
+          ]
+        },
+        {
+          "node": "chip_inductor",
+          "offset": [
+            0,
+            0.07,
+            0
+          ]
+        },
+        {
+          "node": "chip_crystal",
+          "offset": [
+            0,
+            0.1,
+            0
+          ]
+        },
+        {
+          "node": "chip_crystal_rtc",
+          "offset": [
+            0,
+            0.1,
+            0
+          ]
+        },
+        {
+          "node": "connector_swd",
+          "offset": [
+            0.06,
+            0.08,
+            0
+          ]
+        },
+        {
+          "node": "button_reset",
+          "offset": [
+            0.04,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "button_user",
+          "offset": [
+            0.04,
+            0.09,
+            0
+          ]
+        },
+        {
+          "node": "passives",
+          "offset": [
+            0,
+            0.05,
+            0
+          ]
+        }
+      ],
+      "hideOnExplode": [],
+      "fx": [],
+      "hotspots": [
+        {
+          "node": "hotspot_mcu",
+          "label": {
+            "ru": "микроконтроллер",
+            "en": "microcontroller"
+          }
+        },
+        {
+          "node": "hotspot_pins",
+          "label": {
+            "ru": "выводы",
+            "en": "pin headers"
+          }
+        },
+        {
+          "node": "hotspot_usb",
+          "label": {
+            "ru": "USB-C",
+            "en": "USB-C"
+          }
+        },
+        {
+          "node": "hotspot_swd",
+          "label": {
+            "ru": "разъём отладки",
+            "en": "debug connector"
+          }
+        }
+      ],
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1
+        },
+        {
+          "name": "chip_focus",
+          "duration": 3
+        }
+      ],
+      "signatureClip": "chip_focus",
+      "previews": [
+        "preview/ter-1.webp",
+        "preview/ter-1-exploded.webp"
+      ],
+      "generator": "assets/models/src/projects/ter-1.mjs"
+    }
+  },
+  "conventions": {
+    "units": "1 ед. = 10 см (мм × 0,01); центр габарита в собранном виде — (0,0,0); верх +Y; «лицо» к камере +Z",
+    "explode": "узлы с extras.explode [dx,dy,dz] (в ед. модели, в системе родителя) — смещение при полном разборе; extras.hideOnExplode — спрятать при разборе; клип `explode` 0→1 с делает то же",
+    "hotspots": "пустые узлы hotspot_* c extras.label {ru,en} — нейтральные названия частей, без характеристик",
+    "fx": "узлы fx_* (extras.fx) — эффекты (свечение, кольца, импульсы), их можно гасить в режиме soft",
+    "camera": "azimuthDeg — от +Z к +X, elevationDeg — над горизонтом, distance — в радиусах описанной сферы собранной модели, target — центр габарита",
+    "materials": "общие имена PBR: pcb_mask_*, pcb_trace_*, fr4_edge, pad_enig, solder_tin, silk_white, ic_epoxy, metal_*, plastic_*, glass_* (прозрачные), led_*/screen_glow* (эмиссия), fx_* (эффекты)",
+    "compression": "KHR_mesh_quantization (позиции int16, нормали int8) — GLTFLoader из three читает без декодеров"
+  },
+  "caption": {
+    "ru": "модель временная",
+    "en": "temporary model"
+  }
+}

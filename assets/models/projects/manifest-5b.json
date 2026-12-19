@@ -1,0 +1,344 @@
+{
+  "version": 1,
+  "by": "3D-5Б",
+  "models": [
+    {
+      "slug": "imu-driver-esp32",
+      "file": "projects/imu-driver-esp32.glb",
+      "temporary": true,
+      "title": {
+        "ru": "Драйвер IMU для ESP32 — временная витрина",
+        "en": "IMU driver for ESP32 — temporary showcase"
+      },
+      "bytes": 363100,
+      "triangles": 17112,
+      "size": [
+        0.815,
+        0.312,
+        0.5365
+      ],
+      "units": "mm*0.01",
+      "up": "+Y",
+      "front": "+Z",
+      "explodeNodes": [
+        "part_devboard",
+        "part_headers",
+        "part_module",
+        "part_shield",
+        "part_imu",
+        "part_wires",
+        "part_axes"
+      ],
+      "hotspots": [
+        {
+          "id": "module",
+          "node": "hotspot_module",
+          "label": {
+            "ru": "Микроконтроллер",
+            "en": "Microcontroller"
+          }
+        },
+        {
+          "id": "imu",
+          "node": "hotspot_imu",
+          "label": {
+            "ru": "Датчик IMU",
+            "en": "IMU sensor"
+          }
+        },
+        {
+          "id": "bus",
+          "node": "hotspot_bus",
+          "label": {
+            "ru": "Линии связи",
+            "en": "Bus wires"
+          }
+        },
+        {
+          "id": "axes",
+          "node": "hotspot_axes",
+          "label": {
+            "ru": "Оси X, Y, Z",
+            "en": "X, Y, Z axes"
+          }
+        }
+      ],
+      "posePassport": "pose_passport",
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1,
+          "loop": false
+        },
+        {
+          "name": "tilt",
+          "duration": 6,
+          "loop": true
+        }
+      ],
+      "previews": [
+        "projects/preview/imu-driver-esp32-clip-explode.webp",
+        "projects/preview/imu-driver-esp32-hero.webp"
+      ],
+      "source": "assets/models/src/projects/imu-driver-esp32.mjs",
+      "author": {
+        "ru": "Команда сайта (3D-5Б), построено кодом (three.js)",
+        "en": "Site team (3D-5B), built with code (three.js)"
+      }
+    },
+    {
+      "slug": "pcb-business-card",
+      "file": "projects/pcb-business-card.glb",
+      "temporary": true,
+      "title": {
+        "ru": "Плата-визитка программиста — временная витрина",
+        "en": "Programmer's PCB business card — temporary showcase"
+      },
+      "bytes": 180392,
+      "triangles": 8444,
+      "size": [
+        1.02,
+        0.072,
+        0.5
+      ],
+      "units": "mm*0.01",
+      "up": "+Y",
+      "front": "+Z",
+      "explodeNodes": [
+        "part_board",
+        "part_mcu",
+        "part_passives",
+        "part_leds",
+        "part_battery"
+      ],
+      "hotspots": [
+        {
+          "id": "contacts",
+          "node": "hotspot_contacts",
+          "label": {
+            "ru": "Контакты разъёма",
+            "en": "Connector contacts"
+          }
+        },
+        {
+          "id": "touch_pads",
+          "node": "hotspot_touch_pads",
+          "label": {
+            "ru": "Сенсорные площадки",
+            "en": "Touch pads"
+          }
+        },
+        {
+          "id": "leds",
+          "node": "hotspot_leds",
+          "label": {
+            "ru": "Светодиоды",
+            "en": "LEDs"
+          }
+        },
+        {
+          "id": "battery",
+          "node": "hotspot_battery",
+          "label": {
+            "ru": "Держатель батарейки",
+            "en": "Coin cell holder"
+          }
+        }
+      ],
+      "posePassport": "pose_passport",
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1,
+          "loop": false
+        },
+        {
+          "name": "flip",
+          "duration": 5,
+          "loop": true
+        }
+      ],
+      "previews": [
+        "projects/preview/pcb-business-card-hero.webp",
+        "projects/preview/pcb-business-card-under.webp"
+      ],
+      "source": "assets/models/src/projects/pcb-business-card.mjs",
+      "author": {
+        "ru": "Команда сайта (3D-5Б), построено кодом (three.js)",
+        "en": "Site team (3D-5B), built with code (three.js)"
+      }
+    },
+    {
+      "slug": "rfid-watch-strap",
+      "file": "projects/rfid-watch-strap.glb",
+      "temporary": true,
+      "title": {
+        "ru": "RFID-чип в ремешке часов — временная витрина",
+        "en": "RFID chip in a watch strap — temporary showcase"
+      },
+      "bytes": 284812,
+      "triangles": 18812,
+      "size": [
+        0.433,
+        0.627,
+        0.7433
+      ],
+      "units": "mm*0.01",
+      "up": "+Y",
+      "front": "+Z",
+      "explodeNodes": [
+        "part_case",
+        "part_bezel",
+        "part_glass",
+        "part_strap_a",
+        "part_strap_b",
+        "part_keeper",
+        "part_inlay"
+      ],
+      "hotspots": [
+        {
+          "id": "watch_case",
+          "node": "hotspot_watch_case",
+          "label": {
+            "ru": "Корпус часов",
+            "en": "Watch case"
+          }
+        },
+        {
+          "id": "strap",
+          "node": "hotspot_strap",
+          "label": {
+            "ru": "Полупрозрачный ремешок",
+            "en": "Translucent strap"
+          }
+        },
+        {
+          "id": "coil",
+          "node": "hotspot_coil",
+          "label": {
+            "ru": "Катушка-антенна",
+            "en": "Antenna coil"
+          }
+        },
+        {
+          "id": "chip",
+          "node": "hotspot_chip",
+          "label": {
+            "ru": "Чип метки",
+            "en": "Tag chip"
+          }
+        }
+      ],
+      "posePassport": "pose_passport",
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1,
+          "loop": false
+        },
+        {
+          "name": "reveal",
+          "duration": 4.6,
+          "loop": true
+        },
+        {
+          "name": "idle",
+          "duration": 60,
+          "loop": true
+        }
+      ],
+      "previews": [
+        "projects/preview/rfid-watch-strap-clip-reveal.webp",
+        "projects/preview/rfid-watch-strap-hero.webp"
+      ],
+      "source": "assets/models/src/projects/rfid-watch-strap.mjs",
+      "author": {
+        "ru": "Команда сайта (3D-5Б), построено кодом (three.js)",
+        "en": "Site team (3D-5B), built with code (three.js)"
+      }
+    },
+    {
+      "slug": "soldering-guide-ipc-a-610d",
+      "file": "projects/soldering-guide-ipc-a-610d.glb",
+      "temporary": true,
+      "title": {
+        "ru": "Методичка и лабораторная по пайке — временная витрина",
+        "en": "Soldering guide and lab — temporary showcase"
+      },
+      "bytes": 280912,
+      "triangles": 15900,
+      "size": [
+        0.7727,
+        0.5205,
+        0.5614
+      ],
+      "units": "mm*0.01",
+      "up": "+Y",
+      "front": "+Z",
+      "explodeNodes": [
+        "part_board",
+        "part_tht_parts",
+        "part_tht_joints",
+        "part_smd_parts",
+        "part_iron",
+        "part_solder_wire"
+      ],
+      "hotspots": [
+        {
+          "id": "smd_joint",
+          "node": "hotspot_smd_joint",
+          "label": {
+            "ru": "Поверхностный монтаж",
+            "en": "SMD joint"
+          }
+        },
+        {
+          "id": "gullwing",
+          "node": "hotspot_gullwing",
+          "label": {
+            "ru": "Выводы «крыло чайки»",
+            "en": "Gull-wing leads"
+          }
+        },
+        {
+          "id": "tht_joint",
+          "node": "hotspot_tht_joint",
+          "label": {
+            "ru": "Выводной монтаж",
+            "en": "Through-hole joint"
+          }
+        },
+        {
+          "id": "iron_tip",
+          "node": "hotspot_iron_tip",
+          "label": {
+            "ru": "Жало паяльника",
+            "en": "Soldering iron tip"
+          }
+        }
+      ],
+      "posePassport": "pose_passport",
+      "clips": [
+        {
+          "name": "explode",
+          "duration": 1,
+          "loop": false
+        },
+        {
+          "name": "iron_touch",
+          "duration": 4.4,
+          "loop": true
+        }
+      ],
+      "previews": [
+        "projects/preview/soldering-guide-ipc-a-610d-clip-explode.webp",
+        "projects/preview/soldering-guide-ipc-a-610d-hero.webp"
+      ],
+      "source": "assets/models/src/projects/soldering-guide-ipc-a-610d.mjs",
+      "author": {
+        "ru": "Команда сайта (3D-5Б), построено кодом (three.js)",
+        "en": "Site team (3D-5B), built with code (three.js)"
+      }
+    }
+  ]
+}

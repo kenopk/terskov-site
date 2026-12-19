@@ -1,0 +1,35 @@
+# Временные 3D-витрины проектов
+
+Модели-иллюстрации «временная модель / temporary model»: построены кодом (three.js в node → GLB), без текстур, надписей, номеров и логотипов. Это не чертежи изделий: формы, размеры, число выводов и расстановка условные. Когда владелец пришлёт свои 3D-файлы (экспорт EasyEDA, корпуса КОМПАС-3D), их заменяют по тому же контракту.
+
+Группы: 3D-5А — 7 проектов главной (генераторы `assets/models/src/projects/<slug>.mjs`), 3D-5Б — 4 проекта «Все проекты» (их же папка, `kit-5b.mjs`).
+
+## Сборка и проверка
+
+```
+node assets/models/src/projects/build-all.mjs            # 7 GLB группы А + превью + manifest.json (+ записи Б из manifest-5b.json)
+node assets/models/src/projects/build-all.mjs --only ter-1 --no-preview
+node assets/models/src/projects/<slug>.mjs [--out x.glb]  # один проект
+node assets/models/src/projects/check.mjs [slug …]        # проверка всех записей manifest.json
+```
+
+Только `three` из node_modules, node ≥ 22; превью — ImageMagick `convert`.
+
+## Контракт (согласован на доске 3D-5А/5Б и UX, docs/ux/showcase.md §1.6)
+
+- Единицы: 1 ед. = 10 см (мм × 0,01); центр габарита собранной модели — (0,0,0); верх +Y; «лицо» к камере +Z. Сцена всё равно нормализует по сфере.
+- Взрыв-схема: любой узел с `extras.explode = [dx,dy,dz]` (в ед. модели, в системе родителя); `extras.hideOnExplode` — спрятать при разборе (провода, эффекты). Клип `explode` (0→1 с) делает то же — запасной путь.
+- Свой клип у каждой модели (`signatureClip` в manifest): tilt, scan, tap, chip_focus, flash, sd_insert, assemble. Анимируются только группы, не мешы.
+- Якоря `hotspot_<id>` (≤ 4, id стабильные; `extras.label {ru,en}` — запасная подпись, основной текст — из контента по id).
+- `pose_passport` — пустой узел «паспортного» ракурса: камера three в нём смотрит вдоль −Z, `extras.fov`.
+- Эффекты `fx_*` (`extras.fx`) — кольца поля, узор скана, импульсы данных, интерфейс экрана; в режиме soft можно гасить/не анимировать.
+- Материалы PBR (общие имена, `src/projects/lib/materials.mjs`): `pcb_mask_*`, `pcb_trace_*`, `fr4_edge`, `pad_enig`, `solder_tin`, `silk_white`, `ic_epoxy`, `ic_mark`, `metal_*`, `plastic_*`, `ceramic_mlcc`, `sensor_face`, `screen_*`; прозрачные `glass_*`, `fx_*` (BLEND, depthWrite false — сцене проверить порядок); светящиеся `led_*`, `screen_glow*`, `fx_*` (KHR_materials_emissive_strength ≤ 3). Света в GLB нет.
+- Сжатие: KHR_mesh_quantization (позиции int16, нормали int8, деквантование в TRS листового узла) — GLTFLoader читает без декодеров, вес ≈ ×0,6.
+
+## manifest.json
+
+`projects.<slug>`: `file`, `bytes`, `triangles`, `size`, `group`, `temporary`, `caption {ru,en}`, `alt {ru,en}`, `camera {azimuthDeg (от +Z к +X), elevationDeg, distance (в радиусах описанной сферы), fovDeg, target}`, `posePassport`, `turntable`, `explode [{node, offset}]`, `hideOnExplode`, `fx`, `hotspots [{node, label}]`, `clips [{name, duration}]`, `signatureClip`, `previews`, `generator`.
+
+## Превью
+
+`preview/<slug>.webp` и `preview/<slug>-exploded.webp` — программный растеризатор (`lib/preview.mjs`, студийный свет), для проверки формы и взрыв-схемы. Это НЕ вид сцены сайта; в браузере модели не проверены.

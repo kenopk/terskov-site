@@ -1,0 +1,1361 @@
+{
+  "$comment": "Таблица движения сайта (вариант Б). Владелец файла — motion-дизайнер. Раскадровка: docs/motion/storyboard.md. Время в секундах, расстояния в CSS-единицах, углы в градусах, позиции в долях экрана (x: 0 — левый край, 1 — правый; y: 0 — верх, 1 — низ). Кривые подобраны вручную; для GSAP регистрировать через CustomEase (входит в пакет gsap) по строке из поля gsap.",
+  "version": "0.4.0",
+  "updated": "2026-12-19",
+  "sectionOrder": [
+    "hero",
+    "ru70",
+    "projects",
+    "skills",
+    "experience",
+    "contacts"
+  ],
+  "easing": {
+    "lift": {
+      "cubicBezier": [
+        0.2,
+        0.86,
+        0.26,
+        1
+      ],
+      "css": "cubic-bezier(0.2, 0.86, 0.26, 1)",
+      "gsap": "M0,0 C0.2,0.86 0.26,1 1,1",
+      "meaning": "Текст поднимается на место: быстрый старт, долгая мягкая посадка. Глаз сразу видит, что строка пришла, а дочитывать можно уже на «хвосте» движения.",
+      "use": [
+        "text.heading",
+        "text.paragraph",
+        "blocks.stagger",
+        "langSwitch.in",
+        "callouts.label"
+      ]
+    },
+    "glide": {
+      "cubicBezier": [
+        0.52,
+        0.02,
+        0.18,
+        1
+      ],
+      "css": "cubic-bezier(0.52, 0.02, 0.18, 1)",
+      "gsap": "M0,0 C0.52,0.02 0.18,1 1,1",
+      "meaning": "Перелёт: плавный разгон, торможение длиннее разгона. Так тормозит аппарат с массой. Для крупных перемещений между секциями.",
+      "use": [
+        "drone.transfer",
+        "scrollTo",
+        "dotNav.indicator",
+        "langSwitch.indicator",
+        "light.shift"
+      ]
+    },
+    "arrive": {
+      "cubicBezier": [
+        0.12,
+        0.72,
+        0.18,
+        1
+      ],
+      "css": "cubic-bezier(0.12, 0.72, 0.18, 1)",
+      "gsap": "M0,0 C0.12,0.72 0.18,1 1,1",
+      "meaning": "Подлёт издалека с сильным торможением у цели: большая часть пути проходится в первой трети времени.",
+      "use": [
+        "drone.flyIn.position",
+        "drone.flyIn.scale",
+        "scene.bgSettle"
+      ]
+    },
+    "settle": {
+      "cubicBezier": [
+        0.3,
+        1.32,
+        0.44,
+        1
+      ],
+      "css": "cubic-bezier(0.3, 1.32, 0.44, 1)",
+      "gsap": "M0,0 C0.3,1.32 0.44,1 1,1",
+      "meaning": "Возврат в равновесие с небольшим перелётом (около 3 %). Только для углов дрона после торможения: мультикоптер тормозит, задирая нос, и выравнивается.",
+      "use": [
+        "drone.flyIn.attitude",
+        "drone.attitudeSettle"
+      ]
+    },
+    "draw": {
+      "cubicBezier": [
+        0.62,
+        0.04,
+        0.26,
+        1
+      ],
+      "css": "cubic-bezier(0.62, 0.04, 0.26, 1)",
+      "gsap": "M0,0 C0.62,0.04 0.26,1 1,1",
+      "meaning": "Прочерчивание линии: медленный старт («перо коснулось»), уверенный ход, мягкий конец.",
+      "use": [
+        "hairline.draw",
+        "callouts.leader",
+        "row.underline",
+        "preloader.rule"
+      ]
+    },
+    "fold": {
+      "cubicBezier": [
+        0.64,
+        0,
+        0.78,
+        0.2
+      ],
+      "css": "cubic-bezier(0.64, 0, 0.78, 0.2)",
+      "gsap": "M0,0 C0.64,0 0.78,0.2 1,1",
+      "meaning": "Уход: элемент разгоняется и исчезает, не задерживая взгляд. Только для выходов.",
+      "use": [
+        "preloader.exit",
+        "langSwitch.out",
+        "callouts.retract",
+        "text.exit"
+      ]
+    },
+    "tap": {
+      "cubicBezier": [
+        0.25,
+        0.75,
+        0.3,
+        1
+      ],
+      "css": "cubic-bezier(0.25, 0.75, 0.3, 1)",
+      "gsap": "M0,0 C0.25,0.75 0.3,1 1,1",
+      "meaning": "Короткий отклик на действие пользователя: наведение, фокус, нажатие. Реакция видна в первые 50–80 мс.",
+      "use": [
+        "hover.*",
+        "magnetic.*",
+        "focus.*"
+      ]
+    },
+    "drift": {
+      "cubicBezier": [
+        0.42,
+        0.04,
+        0.58,
+        0.96
+      ],
+      "css": "cubic-bezier(0.42, 0.04, 0.58, 0.96)",
+      "gsap": "M0,0 C0.42,0.04 0.58,0.96 1,1",
+      "meaning": "Симметричное покачивание без рывка в точках разворота. Только для висения дрона (yoyo).",
+      "use": [
+        "drone.idle"
+      ]
+    },
+    "thrust": {
+      "cubicBezier": [
+        0.12,
+        0.92,
+        0.16,
+        1
+      ],
+      "css": "cubic-bezier(0.12, 0.92, 0.16, 1)",
+      "gsap": "M0,0 C0.12,0.92 0.16,1 1,1",
+      "meaning": "Тяга: почти весь путь в первые 25 % времени, долгая посадка. Скорость и «будущее»: влёт имени, захват рамки, конденсация стекла, приход новой строки табло.",
+      "use": [
+        "signature.nameSpeed",
+        "signature.lockOn",
+        "glass.enter",
+        "signature.scanReveal.rise",
+        "langSwitch.in",
+        "cursor.lock"
+      ]
+    },
+    "scan": {
+      "cubicBezier": [
+        0.45,
+        0.05,
+        0.55,
+        0.95
+      ],
+      "css": "cubic-bezier(0.45, 0.05, 0.55, 0.95)",
+      "gsap": "M0,0 C0.45,0.05 0.55,0.95 1,1",
+      "meaning": "Почти равномерный ход с мягкими краями: так движется луч сканера или световая трасса.",
+      "use": [
+        "signature.scanReveal.line",
+        "signature.nameSpeed.streak",
+        "atmosphere.front"
+      ]
+    },
+    "roll": {
+      "cubicBezier": [
+        0.7,
+        0,
+        0.18,
+        1
+      ],
+      "css": "cubic-bezier(0.7, 0, 0.18, 1)",
+      "gsap": "M0,0 C0.7,0 0.18,1 1,1",
+      "meaning": "Одометр: колонка цифр разгоняется и резко, но без отскока встаёт на значение.",
+      "use": [
+        "counter.odometer",
+        "hud.sectionCounter"
+      ]
+    },
+    "lens": {
+      "cubicBezier": [
+        0.3,
+        0.86,
+        0.32,
+        1
+      ],
+      "css": "cubic-bezier(0.3, 0.86, 0.32, 1)",
+      "gsap": "M0,0 C0.3,0.86 0.32,1 1,1",
+      "meaning": "Перемещение общего стеклянного слоя между элементами (линза индекса, индикатор языка): быстро, без перелёта.",
+      "use": [
+        "signature.indexLens",
+        "hud.progress"
+      ]
+    }
+  },
+  "duration": {
+    "micro": 0.16,
+    "tap": 0.32,
+    "short": 0.6,
+    "base": 0.9,
+    "long": 1.2,
+    "section": 1.4,
+    "scene": 1.8,
+    "flyIn": 2.4,
+    "idleCycle": 3.6,
+    "reducedFade": 0.2
+  },
+  "delay": {
+    "headingToParagraph": 0.18,
+    "paragraphToBlocks": 0.12,
+    "preloaderToBg": -0.35,
+    "bgToFlyIn": -0.9,
+    "flyInToCallouts": -0.25,
+    "calloutsToCaption": 0.2,
+    "langOutToIn": 0.04
+  },
+  "stagger": {
+    "headingWord": 0.055,
+    "headingWordMaxTotal": 0.5,
+    "paragraphWordsTotal": 0.5,
+    "paragraphLinesEach": 0.08,
+    "blocksEach": 0.08,
+    "blocksMaxTotal": 0.6,
+    "projectRowsEach": 0.05,
+    "projectRowsMaxTotal": 0.45,
+    "callouts": 0.12,
+    "preloaderLineMinInterval": 0.07,
+    "preloaderExitLines": 0.025,
+    "langSwitchWordsTotal": 0.35
+  },
+  "distance": {
+    "headingRise": "105%",
+    "paragraphRise": "0.45em",
+    "blockRise": "24px",
+    "langSwitchShift": "6px",
+    "rowTitleShift": "8px",
+    "rowArrowShift": "4px",
+    "rowDetailsRise": "6px",
+    "magneticMax": "8px",
+    "textExitRise": "-24px",
+    "parallaxSky": "-3vh",
+    "parallaxHill": "-9vh",
+    "parallaxOverscan": "112%"
+  },
+  "opacity": {
+    "rowSiblingsDim": 0.42,
+    "keyFactWordFrom": 0.22,
+    "calloutLine": 0.7
+  },
+  "text": {
+    "heading": {
+      "split": "words",
+      "mask": "words",
+      "duration": 0.9,
+      "ease": "lift",
+      "fromY": "105%",
+      "stagger": "stagger.headingWord"
+    },
+    "paragraph": {
+      "split": "words",
+      "mask": null,
+      "duration": 0.7,
+      "ease": "lift",
+      "fromY": "0.45em",
+      "fromOpacity": 0,
+      "staggerTotal": "stagger.paragraphWordsTotal"
+    },
+    "label": {
+      "split": "none",
+      "duration": 0.6,
+      "ease": "lift",
+      "fromOpacity": 0,
+      "fromY": "8px"
+    },
+    "keyFact": {
+      "split": "words",
+      "mode": "scrub",
+      "fromOpacity": 0.22,
+      "start": "top 75%",
+      "end": "bottom 45%",
+      "scrub": 0.6
+    },
+    "heroNameExit": {
+      "follow": "sky",
+      "fadeFrom": 0.05,
+      "fadeTo": 0.4,
+      "range": "прокрутка героя (top top → bottom top)",
+      "mode": "scrub",
+      "$comment": "v0.3.0 (руководитель, после КТ2; внёс full-stack): имя над холмом, ход «холм закрывает имя» отменён. При прокрутке героя имя уходит вверх вместе с небом (скорость слоя неба, parallaxSky за всю страницу) и гаснет от 5 % до 40 % прокрутки героя. Reduced-motion, пауза и телефон — без сдвига и угасания (имя прокручивается со страницей)."
+    },
+    "revertAfter": true,
+    "splitTextAria": "auto"
+  },
+  "preloader": {
+    "showIfNotReadyAfter": 0.12,
+    "minVisible": 0.6,
+    "maxVisible": 2.5,
+    "lineIn": {
+      "duration": 0.16,
+      "ease": "tap",
+      "fromOpacity": 0,
+      "fromY": "4px"
+    },
+    "exit": {
+      "duration": 0.7,
+      "ease": "fold",
+      "linesStagger": 0.025,
+      "plateScaleY": 0
+    },
+    "bgReveal": {
+      "duration": 1.6,
+      "ease": "arrive",
+      "fromScale": 1.06,
+      "toScale": 1
+    },
+    "skipWhenSessionSeen": true,
+    "cssFailsafeHide": 4
+  },
+  "drone": {
+    "flyIn": {
+      "duration": 2.4,
+      "positionEase": "arrive",
+      "attitudeEase": "settle",
+      "attitudeDelay": 1.5,
+      "attitudeDuration": 0.9,
+      "brake": {
+        "pitch": -3,
+        "start": 1.5,
+        "duration": 0.9,
+        "shape": "полусинус"
+      },
+      "from": {
+        "x": 1.25,
+        "y": 0.175,
+        "scale": 0.35,
+        "yaw": -80,
+        "pitch": 14,
+        "roll": -12,
+        "$comment": "из-за правого верхнего края, по правому небу (не через текст hero); = drone.config.json sections.intro (NDC 1.5 / 0.65, depth 12)"
+      },
+      "arcLift": -0.06
+    },
+    "idle": {
+      "bobY": 0.004,
+      "bobRoll": 0.6,
+      "duration": 3.6,
+      "ease": "drift",
+      "yoyo": true,
+      "pauseWhenScrolling": false
+    },
+    "pointerFollow": {
+      "yawMax": 6,
+      "pitchMax": 3,
+      "lerp": 0.06,
+      "onlySection": "hero",
+      "pointer": "fine"
+    },
+    "transfer": {
+      "ease": "glide",
+      "scrub": 0.8,
+      "holdZone": [
+        0.15,
+        0.85
+      ],
+      "transferZone": "последние 15 % секции + первые 15 % следующей",
+      "arcLift": -0.035,
+      "bankFromVelocity": {
+        "velocityUnit": "доли ширины экрана в секунду",
+        "rollGain": 18,
+        "rollMax": 10,
+        "pitchGain": 12,
+        "pitchMax": 10,
+        "smoothing": 0.12
+      },
+      "brakePitchBack": 3,
+      "brakeDuration": 0.9,
+      "brakeShape": "полусинус: -3° · sin(π·t), t = 0…1 за 0,9 с; без скачка в начале и в конце"
+    },
+    "lateLoad": {
+      "duration": 0.8,
+      "ease": "lift",
+      "fromScale": 0.92,
+      "fromOpacity": 0,
+      "rule": "если модель пришла, когда пользователь уже ушёл с hero, дрон проявляется на позиции текущей секции без влёта"
+    }
+  },
+  "callouts": {
+    "leader": {
+      "duration": 0.6,
+      "ease": "draw",
+      "transform": "scaleX 0→1"
+    },
+    "label": {
+      "duration": 0.6,
+      "ease": "lift",
+      "fromY": "6px",
+      "delayAfterLeader": 0.15
+    },
+    "stagger": 0.12,
+    "order": "по часовой стрелке от левой верхней",
+    "retract": {
+      "scrollRange": [
+        0,
+        0.08
+      ],
+      "ease": "fold",
+      "mode": "scrub"
+    },
+    "chips": {
+      "duration": 0.24,
+      "stagger": 0.06,
+      "fromY": "6px",
+      "ease": "lift",
+      "hideOrder": "обратный",
+      "$comment": "v0.3.0 (концепт «Правки после КТ2» К3): линий нет — полупрозрачные чипы рядом с дроном. Появляются, когда сцена сообщает близость (scene:callouts, mode proximity): opacity 0→1 и сдвиг 6px за 0,24 с, по очереди через 0,06 с; при отлёте гаснут в обратном порядке. Общая прозрачность чипа — frame.opacity от сцены. leader/label/retract — режим leaders (КТ2), страница его больше не рисует."
+    }
+  },
+  "scene": {
+    "parallax": {
+      "skyShift": "-3vh",
+      "hillShift": "-9vh",
+      "scrub": true,
+      "range": "вся страница"
+    },
+    "light": {
+      "scrub": 1.2,
+      "ease": "glide"
+    },
+    "trajectoryProposal": {
+      "$comment": "ПРОИЗВОДНАЯ КОПИЯ, не редактировать вручную. Источник истины — content/drone.config.json → sections (status approved, 2026-12-18; по docs/ux/structure.md §3, §7). Порядок: hero → ru70 → projects → skills → experience → contacts. Перевод: x = (screen.x + 1) / 2, y = (1 − screen.y) / 2 (доли экрана, y от верха); scale = scaleMul · depth(hero) / depth — видимый размер относительно hero; holdDrift — сдвиг в долях экрана за зону удержания (из NDC: x/2, −y/2); mobile — позиция внутри «остекления» телефона (верхние 45 %, сдвиг ±15 % ширины). Углы — как в drone.config.json (пространство камеры): yaw 0 — нос к зрителю, + — нос вправо; pitch + — нос вниз / верх к зрителю; roll + — правый для зрителя борт ниже. light.keyKelvin и keyIntensity — из drone.config.json lighting.perSection (keyKelvin, sunIntensityMul); warmth (opacity тёплого слоя, ≤ 0.03, чтобы фото в текстовых зонах менялось не больше ±3 % по UX) и exposure — motion. Совпадает с storyboard.md §3 и prototypes/d-drone-trajectory.html (блок TRAJECTORY).",
+      "source": "content/drone.config.json",
+      "sections": [
+        {
+          "id": "hero",
+          "textSide": "left",
+          "surface": "sky",
+          "x": 0.5,
+          "y": 0.42,
+          "scale": 1,
+          "yaw": -30,
+          "pitch": 8,
+          "roll": 0,
+          "holdDrift": {
+            "x": 0,
+            "y": 0
+          },
+          "mobile": {
+            "x": 0.5,
+            "y": 0.3,
+            "scale": 0.8
+          },
+          "light": {
+            "exposure": 1,
+            "warmth": 0,
+            "keyKelvin": 5600,
+            "keyIntensity": 1
+          }
+        },
+        {
+          "id": "ru70",
+          "textSide": "left",
+          "surface": "sky",
+          "x": 0.72,
+          "y": 0.36,
+          "scale": 0.79,
+          "yaw": -90,
+          "pitch": 4,
+          "roll": 0,
+          "holdDrift": {
+            "x": 0,
+            "y": 0
+          },
+          "mobile": {
+            "x": 0.65,
+            "y": 0.225,
+            "scale": 0.61
+          },
+          "light": {
+            "exposure": 1,
+            "warmth": 0,
+            "keyKelvin": 5600,
+            "keyIntensity": 1
+          }
+        },
+        {
+          "id": "projects",
+          "textSide": "right",
+          "surface": "panel",
+          "x": 0.24,
+          "y": 0.53,
+          "scale": 0.64,
+          "yaw": 35,
+          "pitch": -10,
+          "roll": 0,
+          "holdDrift": {
+            "x": 0,
+            "y": 0
+          },
+          "mobile": {
+            "x": 0.35,
+            "y": 0.225,
+            "scale": 0.53
+          },
+          "light": {
+            "exposure": 1,
+            "warmth": 0.01,
+            "keyKelvin": 5200,
+            "keyIntensity": 1
+          }
+        },
+        {
+          "id": "skills",
+          "textSide": "left",
+          "surface": "panel",
+          "x": 0.74,
+          "y": 0.3,
+          "scale": 0.69,
+          "yaw": -70,
+          "pitch": 65,
+          "roll": 0,
+          "holdDrift": {
+            "x": 0,
+            "y": 0
+          },
+          "mobile": {
+            "x": 0.65,
+            "y": 0.225,
+            "scale": 0.57
+          },
+          "light": {
+            "exposure": 1,
+            "warmth": 0.01,
+            "keyKelvin": 5600,
+            "keyIntensity": 1.12
+          }
+        },
+        {
+          "id": "experience",
+          "textSide": "right",
+          "surface": "panel",
+          "x": 0.26,
+          "y": 0.38,
+          "scale": 0.66,
+          "yaw": 90,
+          "pitch": 4,
+          "roll": 0,
+          "holdDrift": {
+            "x": 0,
+            "y": -0.02
+          },
+          "mobile": {
+            "x": 0.35,
+            "y": 0.225,
+            "scale": 0.54
+          },
+          "light": {
+            "exposure": 1,
+            "warmth": 0.02,
+            "keyKelvin": 4900,
+            "keyIntensity": 0.95
+          }
+        },
+        {
+          "id": "contacts",
+          "textSide": "left",
+          "surface": "sky",
+          "x": 0.62,
+          "y": 0.48,
+          "scale": 0.56,
+          "yaw": -10,
+          "pitch": 2,
+          "roll": 0,
+          "holdDrift": {
+            "x": 0,
+            "y": 0.04
+          },
+          "mobile": {
+            "x": 0.5,
+            "y": 0.225,
+            "scale": 0.49
+          },
+          "light": {
+            "exposure": 1,
+            "warmth": 0.03,
+            "keyKelvin": 4300,
+            "keyIntensity": 0.88
+          }
+        }
+      ],
+      "sunEstimate": {
+        "azimuth": "слева и немного со стороны зрителя",
+        "elevationDeg": [
+          35,
+          45
+        ],
+        "basis": "левый склон холма освещён ярче правого; у облаков светлые левые и верхние края, тени снизу справа",
+        "status": "оценка motion-дизайнера по field-source-1920.jpg, подтвердить разработчику сцены"
+      }
+    }
+  },
+  "section": {
+    "hairline": {
+      "duration": 1,
+      "ease": "draw",
+      "transform": "scaleX 0→1",
+      "origin": "left"
+    },
+    "number": {
+      "duration": 0.6,
+      "ease": "lift",
+      "fromOpacity": 0
+    },
+    "exit": {
+      "mode": "scrub",
+      "range": [
+        0.88,
+        1
+      ],
+      "toY": "-24px",
+      "toOpacity": 0,
+      "ease": "fold"
+    },
+    "dotNav": {
+      "duration": 0.6,
+      "ease": "glide"
+    }
+  },
+  "hover": {
+    "row": {
+      "underline": {
+        "duration": 0.5,
+        "ease": "draw",
+        "transform": "scaleX 0→1",
+        "origin": "left",
+        "outOrigin": "right"
+      },
+      "arrow": {
+        "duration": 0.32,
+        "ease": "tap",
+        "translate": [
+          "4px",
+          "-4px"
+        ]
+      },
+      "title": {
+        "duration": 0.32,
+        "ease": "tap",
+        "translateX": "8px"
+      },
+      "details": {
+        "duration": 0.42,
+        "ease": "lift",
+        "fromY": "6px",
+        "fromOpacity": 0,
+        "delay": 0.05
+      },
+      "siblings": {
+        "duration": 0.32,
+        "ease": "tap",
+        "opacity": 0.42
+      },
+      "outDurationFactor": 0.7
+    },
+    "link": {
+      "underline": {
+        "duration": 0.42,
+        "ease": "draw"
+      }
+    },
+    "magnetic": {
+      "max": "8px",
+      "lerp": 0.18,
+      "returnDuration": 0.6,
+      "returnEase": "settle",
+      "pointer": "fine",
+      "innerFactor": 1.2,
+      "$comment": "v0.4: 3 → 8 px (система v2, S9). Содержимое кнопки сдвигается сильнее корпуса (innerFactor), если у кнопки есть [data-magnetic-inner]."
+    },
+    "focusVisible": {
+      "duration": 0,
+      "comment": "кольцо фокуса появляется мгновенно, без анимации"
+    }
+  },
+  "blocks": {
+    "enter": {
+      "duration": 0.8,
+      "ease": "lift",
+      "fromY": "24px",
+      "fromOpacity": 0,
+      "staggerEach": 0.08,
+      "staggerMaxTotal": 0.6
+    }
+  },
+  "langSwitch": {
+    "out": {
+      "duration": 0.22,
+      "ease": "fold",
+      "toY": "-6px",
+      "toOpacity": 0,
+      "scope": "только видимые текстовые узлы"
+    },
+    "in": {
+      "duration": 0.5,
+      "ease": "lift",
+      "fromY": "6px",
+      "fromOpacity": 0,
+      "staggerTotal": 0.35
+    },
+    "indicator": {
+      "duration": 0.45,
+      "ease": "glide"
+    },
+    "totalBudget": 0.85,
+    "keepsScene": true
+  },
+  "scroll": {
+    "lenis": {
+      "$comment": "Опции Lenis 1.3.x, сверено с README https://github.com/darkroomengineering/lenis (2026-12-18). Ведётся gsap.ticker, autoRaf выключен.",
+      "lerp": 0.09,
+      "smoothWheel": true,
+      "wheelMultiplier": 1,
+      "touchMultiplier": 1,
+      "syncTouch": false,
+      "autoRaf": false,
+      "anchors": true,
+      "respectReducedMotion": true,
+      "stopInertiaOnNavigate": true,
+      "gsapTickerLagSmoothing": 0
+    },
+    "scrollTo": {
+      "ease": "glide",
+      "durationMin": 0.9,
+      "durationMax": 2.2,
+      "durationPerViewport": 0.15,
+      "lock": false
+    },
+    "scrollTrigger": {
+      "revealStart": "top 82%",
+      "revealToggleActions": "play none none none",
+      "revealOnce": true,
+      "blocksStart": "top 85%",
+      "scrubDrone": 0.8,
+      "scrubParallax": true,
+      "scrubLight": 1.2,
+      "scrubKeyFact": 0.6,
+      "scrubSectionExit": true,
+      "ignoreMobileResize": true
+    }
+  },
+  "reducedMotion": {
+    "lenis": false,
+    "parallax": false,
+    "droneFlight": false,
+    "drone": "без влёта, висения и винтов; при смене секции дрон гаснет и проявляется в позе новой секции (перестановка сменой прозрачности ≤ 200 мс, UX §6). Решение руководителя 2026-12-19 (после КТ2); прежний вариант «а» (дрон уходит с первым экраном) отменён",
+    "droneMode": "swap",
+    "heroName": "без сдвига и угасания: имя прокручивается со страницей",
+    "droneIdle": false,
+    "pointerFollow": false,
+    "magnetic": false,
+    "textReveal": "opacity + сдвиг ≤ 8px",
+    "textRevealDuration": 0.3,
+    "keyFact": "без анимации, полный тон",
+    "preloader": "строки без движения, выход прозрачностью 0.2 с",
+    "langSwitch": "мгновенно",
+    "hover": "без сдвигов; подчёркивание и сведения прозрачностью за 0.16 с",
+    "lightShift": "мгновенная смена на границе секции или фиксированный свет hero",
+    "$comment": "v0.4: это описание мягкого режима (motionModes.soft). Мягкий режим включается системной настройкой только если пользователь сам не выбрал «полные». Сдвиги ≤ 8 px разрешены."
+  },
+  "mobile": {
+    "breakpoint": "(max-width: 760px), (pointer: coarse)",
+    "scene": "тир B: дрон в «остеклении» (верхние 45 % экрана, sticky), позиции sections[].mobile, сдвиг ±15 % ширины, перелёт той же кривой glide; тир C: статичный кадр в позе hero",
+    "lenis": false,
+    "parallax": "только небо, -1.5vh",
+    "durationFactor": 0.8,
+    "paragraphSplit": "lines",
+    "hover": "сведения строк видны всегда"
+  },
+  "performance": {
+    "frameBudgetMs": 16.7,
+    "jsPerFrameMaxMs": 6,
+    "dprCap": {
+      "tierA": 1.75,
+      "tierB": 1
+    },
+    "tierDetect": {
+      "sampleFrames": 90,
+      "degradeIfAvgMs": 22,
+      "hardwareConcurrencyMax": 4,
+      "deviceMemoryMax": 4,
+      "saveData": true
+    },
+    "pause": [
+      "document.visibilityState === 'hidden'",
+      "IntersectionObserver: холст вне видимости",
+      "кнопка «Пауза движения»",
+      "prefers-reduced-motion"
+    ]
+  },
+  "$changelog": [
+    "0.4.0 (2026-12-19, после нового направления владельца): система v2 «Полёт в будущее» — docs/motion/system-v2.md. Новые кривые thrust/scan/roll/lens; блоки signature (S1–S11), glass, atmosphere, hud, counter, cursor, choreography, motionModes. Магнит 3 → 8 px. reducedMotion = мягкий режим (motionModes.soft), прежние ключи сохранены для совместимости src/motion/env.ts."
+  ],
+  "choreography": {
+    "$comment": "Порядок первых секунд и правило «один ведущий жест на экран» (system-v2.md §1, §4). Время — от конца выхода прелоадера (или загрузки).",
+    "leadThenSupport": true,
+    "heroTimeline": [
+      {
+        "at": 0,
+        "id": "preflight.exit"
+      },
+      {
+        "at": 0.4,
+        "id": "drone.flyIn"
+      },
+      {
+        "at": 0.9,
+        "id": "signature.nameSpeed"
+      },
+      {
+        "at": 1.6,
+        "id": "signature.scanReveal (роль, «от 0 до 100»)"
+      },
+      {
+        "at": 2.2,
+        "id": "glass.enter (плашка героя)"
+      },
+      {
+        "at": 2.6,
+        "id": "signature.lockOn (чипы, если дрон близко)"
+      },
+      {
+        "at": 3,
+        "id": "hud.enter"
+      }
+    ],
+    "sectionTimeline": [
+      {
+        "at": 0,
+        "id": "glass.enter"
+      },
+      {
+        "at": 0.2,
+        "id": "signature.scanReveal (заголовок)"
+      },
+      {
+        "at": "scan 60 %",
+        "id": "text.paragraph"
+      },
+      {
+        "at": "после абзаца",
+        "id": "blocks.enter / counter"
+      }
+    ]
+  },
+  "signature": {
+    "$comment": "Сигнатурные анимации S1–S11, раскадровка — docs/motion/system-v2.md §2. Прототипы — docs/motion/prototypes-2/.",
+    "preflight": {
+      "id": "S1",
+      "minVisible": 0.6,
+      "maxVisible": 2.5,
+      "checklist": [
+        "FONTS",
+        "SCENE",
+        "MODEL",
+        "BACKGROUND"
+      ],
+      "checklistRule": "строка = реальное событие загрузки, не таймер",
+      "ruler": {
+        "ticks": 96,
+        "tickWidth": "2px",
+        "tickHeight": "14px",
+        "fillsWith": "progress",
+        "litOpacity": 1,
+        "idleOpacity": 0.22
+      },
+      "counterDigits": 3,
+      "holdAt100": 0.12,
+      "collapse": {
+        "duration": 0.35,
+        "ease": "fold",
+        "transform": "scaleY 1→0",
+        "order": "от центра к краям",
+        "staggerTotal": 0.2
+      },
+      "horizon": {
+        "duration": 0.6,
+        "ease": "thrust",
+        "transform": "scaleX 0.6→1",
+        "fadeIfNoHorizon": 1
+      },
+      "plateExit": {
+        "duration": 0.8,
+        "ease": "glide",
+        "clipPath": [
+          "inset(0 0 0% 0)",
+          "inset(0 0 100% 0)"
+        ]
+      },
+      "droneOverlap": -0.4
+    },
+    "nameSpeed": {
+      "id": "S2",
+      "split": "chars",
+      "aria": "auto",
+      "delay": 0.5,
+      "from": {
+        "x": "22vw",
+        "skewX": -14,
+        "scaleX": 1.35,
+        "opacity": 0
+      },
+      "duration": 0.9,
+      "ease": "thrust",
+      "stagger": 0.018,
+      "staggerMaxTotal": 0.45,
+      "streak": {
+        "heightEm": 0.9,
+        "from": "120%",
+        "to": "-20%",
+        "duration": 1.1,
+        "ease": "scan",
+        "peakOpacity": 0.9,
+        "direction": "справа налево — как влёт дрона"
+      },
+      "trackingSettle": {
+        "from": "-0.02em",
+        "to": "0em",
+        "duration": 0.25
+      },
+      "rule": "в конце имя видно полностью, трасса гаснет до 0, split.revert()",
+      "variableAxis": {
+        "axis": "slnt",
+        "from": -12,
+        "to": 0,
+        "useWhen": "у шрифта направления есть ось наклона (Б: Geologica); иначе skewX (А: Jost Italic)",
+        "scrollVelocity": {
+          "max": -6,
+          "returnDuration": 0.8,
+          "returnEase": "settle",
+          "only": "крупные заголовки, полный режим"
+        }
+      }
+    },
+    "droneHold": {
+      "id": "S3",
+      "orbit": {
+        "radius": 0.006,
+        "period": 9,
+        "ease": "none"
+      },
+      "cameraCatch": {
+        "duration": 0.6,
+        "fovFrom": 32,
+        "fovTo": 30,
+        "ease": "settle"
+      },
+      "departure": {
+        "range": [
+          0,
+          0.6
+        ],
+        "rangeOf": "прокрутка hero",
+        "scaleTo": 0.3,
+        "yawTo": -90,
+        "pitchTo": 6,
+        "ease": "glide"
+      },
+      "$comment": "Реализует сцена; размеры героя — drone.config.json (heroHeightFraction).",
+      "navLights": {
+        "side": "постоянно",
+        "tail": {
+          "pattern": "двойной импульс",
+          "period": 1.2,
+          "rampIn": 0.08,
+          "rampOut": 0.08,
+          "gap": 0.16
+        },
+        "soft": "без импульсов",
+        "rule": "не жёсткое вкл/выкл, < 3 вспышек в секунду (WCAG 2.3.1)"
+      }
+    },
+    "lockOn": {
+      "id": "S4",
+      "trigger": "scene:callouts mode proximity (видимый размер дрона ≥ 0.7 героя)",
+      "brackets": {
+        "fromScale": 1.35,
+        "duration": 0.42,
+        "ease": "thrust",
+        "corner": "10px",
+        "stroke": "1px"
+      },
+      "glassDelay": 0.08,
+      "glassDuration": 0.32,
+      "labelMask": {
+        "duration": 0.3,
+        "ease": "thrust",
+        "direction": "слева направо"
+      },
+      "value": "counter.odometer, если число; [УТОЧНИТЬ] — маска без счёта",
+      "stagger": 0.09,
+      "order": "по часовой стрелке от левой верхней",
+      "exit": {
+        "toScale": 1.2,
+        "duration": 0.24,
+        "ease": "fold",
+        "order": "обратный"
+      }
+    },
+    "scanReveal": {
+      "id": "S6",
+      "heading": {
+        "split": "lines",
+        "mask": "lines",
+        "duration": 0.7,
+        "stagger": 0.12,
+        "riseFrom": "0.35em"
+      },
+      "line": {
+        "ease": "scan",
+        "width": "1px",
+        "glow": "24px",
+        "fadeOut": 0.15
+      },
+      "rise": {
+        "ease": "thrust"
+      },
+      "softEdge": "12%",
+      "monoLabel": {
+        "perChar": 0.02,
+        "cursor": "▮",
+        "cursorHold": 0.4,
+        "cursorFade": 0.3,
+        "rule": "без перебора символов и мигания"
+      },
+      "paragraphStartsAt": 0.6
+    },
+    "sectionAtmosphere": {
+      "id": "S7",
+      "zone": "последние 15 % секции + первые 15 % следующей",
+      "scrub": 1,
+      "nextPlate": {
+        "fromY": "12vh",
+        "toY": "0"
+      },
+      "prevPlate": {
+        "toScale": 0.965,
+        "toOpacity": 0.35,
+        "veil": 0.4
+      },
+      "front": {
+        "from": "110%",
+        "to": "-10%",
+        "maxOpacity": 0.18,
+        "ease": "scan"
+      },
+      "rule": "между плашками нет кадра «только фон» (проплешины)"
+    },
+    "magnetic": {
+      "id": "S9",
+      "max": "8px",
+      "innerFactor": 1.2,
+      "returnDuration": 0.6,
+      "returnEase": "settle"
+    },
+    "indexLens": {
+      "id": "S10",
+      "duration": 0.5,
+      "ease": "lens",
+      "fadeOut": 0.3,
+      "numberRoll": 0.3,
+      "dimSiblings": false
+    },
+    "langBoard": {
+      "id": "S11",
+      "out": {
+        "yPercent": -100,
+        "duration": 0.32,
+        "ease": "fold"
+      },
+      "in": {
+        "yPercent": 100,
+        "duration": 0.5,
+        "ease": "thrust"
+      },
+      "linesStaggerTotal": 0.35,
+      "totalBudget": 0.9,
+      "offscreen": "мгновенно"
+    }
+  },
+  "glass": {
+    "$comment": "S5. backdrop-filter задаётся один раз; анимируются только opacity, clip-path, transform. Цвет, прозрачность заливки и радиус — дизайн-токены (дизайнеры).",
+    "blur": {
+      "tierA": "20px",
+      "tierB": "12px",
+      "tierC": "0px"
+    },
+    "maxLayers": 4,
+    "enter": {
+      "duration": 0.9,
+      "ease": "thrust",
+      "clipFrom": "inset(6% 6% 6% 6% round var(--r))",
+      "clipTo": "inset(0 round var(--r))",
+      "fromOpacity": 0,
+      "contentDelay": 0.2
+    },
+    "edge": {
+      "draw": {
+        "duration": 0.9,
+        "ease": "draw",
+        "from": "0deg",
+        "to": "360deg"
+      },
+      "followCursor": {
+        "duration": 0.3,
+        "ease": "tap"
+      },
+      "width": "1px"
+    },
+    "glare": {
+      "size": 0.6,
+      "lerp": 0.12,
+      "opacityLight": 0.14,
+      "opacityDark": 0.1,
+      "out": 0.5,
+      "pointer": "fine"
+    },
+    "tilt": {
+      "max": 2.5,
+      "perspective": "1400px",
+      "returnDuration": 0.8,
+      "returnEase": "settle",
+      "disableIfTallerThan": "70vh"
+    }
+  },
+  "atmosphere": {
+    "$comment": "S7. Общий контракт «атмосферы» для любого фона (направление А — светлое небо, Б — тёмная стратосфера). Значения 0…1, фон сам переводит их в свои цвета/плотности. Интерполяция по прогрессу зоны перехода, кривая glide. Фон обязан принять все шесть параметров.",
+    "blend": {
+      "ease": "glide",
+      "scrub": 1
+    },
+    "flow": {
+      "trailGain": 0.8,
+      "trailFade": 0.5,
+      "$comment": "длина трасс потока ∝ скорости прокрутки"
+    },
+    "front": {
+      "maxOpacity": 0.18,
+      "ease": "scan"
+    },
+    "sections": [
+      {
+        "id": "hero",
+        "tint": 0,
+        "exposure": 1,
+        "fog": 0.15,
+        "flow": 0.6,
+        "grid": 0,
+        "horizonY": 0.62
+      },
+      {
+        "id": "ru70",
+        "tint": 0.1,
+        "exposure": 0.98,
+        "fog": 0.2,
+        "flow": 0.5,
+        "grid": 0.45,
+        "horizonY": 0.62
+      },
+      {
+        "id": "projects",
+        "tint": 0.25,
+        "exposure": 0.95,
+        "fog": 0.25,
+        "flow": 0.45,
+        "grid": 0.3,
+        "horizonY": 0.66
+      },
+      {
+        "id": "skills",
+        "tint": 0.2,
+        "exposure": 1.06,
+        "fog": 0.15,
+        "flow": 0.55,
+        "grid": 0.2,
+        "horizonY": 0.6
+      },
+      {
+        "id": "experience",
+        "tint": 0.6,
+        "exposure": 0.96,
+        "fog": 0.35,
+        "flow": 0.4,
+        "grid": 0.1,
+        "horizonY": 0.68
+      },
+      {
+        "id": "contacts",
+        "tint": 0.85,
+        "exposure": 0.9,
+        "fog": 0.3,
+        "flow": 0.25,
+        "grid": 0,
+        "horizonY": 0.72
+      }
+    ],
+    "tintMeaning": "0 — холодный чистый свет, 1 — тёплый вечерний",
+    "soft": "статичный кадр; смена параметров прозрачностью 0.3 с на границе секции",
+    "warp": {
+      "for": "фон Б (тёмный)",
+      "maxStretch": "∝ скорости прокрутки",
+      "maxDuration": 1.0,
+      "source": "находка исследователя: artis.onform.studio (доска 15:00)"
+    }
+  },
+  "counter": {
+    "odometer": {
+      "duration": 1.1,
+      "ease": "roll",
+      "digitDelay": 0.06,
+      "order": "старшие разряды позже",
+      "smear": {
+        "offset": "0.15em",
+        "opacity": 0.25
+      }
+    },
+    "keyFact70": {
+      "from": 0,
+      "to": 70,
+      "duration": 1.4,
+      "arcDegrees": 252,
+      "arcEase": "draw",
+      "ticks": 36
+    }
+  },
+  "hud": {
+    "$comment": "S8. Тонкий моно-текст по углам. Только честные данные: номер секции, прогресс страницы, СПб и местное время. Нужен ли HUD — решают дизайнеры/UX (заявка на доске).",
+    "enter": {
+      "duration": 0.6,
+      "ease": "draw",
+      "delayAfterName": 2.1
+    },
+    "sectionCounter": {
+      "ease": "roll",
+      "duration": 0.6
+    },
+    "progress": {
+      "ease": "lens",
+      "duration": 0.6
+    },
+    "clock": {
+      "update": "раз в минуту",
+      "timeZone": "Europe/Moscow",
+      "secondsTicking": false
+    },
+    "geo": "59.94 N 30.31 E"
+  },
+  "cursor": {
+    "ring": {
+      "size": "28px",
+      "lerp": 0.2,
+      "stroke": "1px",
+      "pointer": "fine",
+      "hideNativeCursor": false,
+      "hideOverText": true
+    },
+    "lock": {
+      "duration": 0.35,
+      "ease": "thrust",
+      "$comment": "кольцо принимает размер и скругление магнитного элемента"
+    },
+    "scene": {
+      "brackets": true
+    }
+  },
+  "motionModes": {
+    "$comment": "system-v2.md §3. html[data-motion=\"full|soft\"]. Выбор пользователя (localStorage site.motion: full|soft; старое paused → soft) главнее системной настройки; без выбора — prefers-reduced-motion: reduce → soft, иначе full.",
+    "storageKey": "site.motion",
+    "legacyValues": {
+      "paused": "soft"
+    },
+    "default": "full",
+    "systemReduce": "soft",
+    "toggle": {
+      "label": {
+        "ru": "Анимации",
+        "en": "Motion"
+      },
+      "ariaPressedMeans": "полные",
+      "place": "шапка; на телефоне — меню"
+    },
+    "hint": {
+      "showWhen": "режим soft выбран системой, а пользователь не выбирал",
+      "delay": 1.2,
+      "storageKey": "site.motionHint",
+      "text": {
+        "ru": "Анимации уменьшены по настройке системы.",
+        "en": "Motion is reduced by your system setting."
+      },
+      "action": {
+        "ru": "Включить полные",
+        "en": "Turn on full motion"
+      },
+      "dismiss": [
+        "крестик",
+        "Esc",
+        "действие"
+      ],
+      "modal": false
+    },
+    "full": {
+      "loops": true,
+      "parallax": true,
+      "lenis": true,
+      "tilt": true,
+      "magnetic": true,
+      "cursorRing": true
+    },
+    "soft": {
+      "maxShift": "8px",
+      "duration": 0.3,
+      "nameDuration": 0.4,
+      "opacityOnly": false,
+      "loops": false,
+      "parallax": false,
+      "lenis": false,
+      "tilt": false,
+      "magnetic": false,
+      "cursorRing": false,
+      "glare": "неподвижный, по центру",
+      "drone": "swap прозрачностью ≤ 0.2 с",
+      "counters": "сразу итог",
+      "scan": "маска без движения линии, прозрачность 0.3 с",
+      "preloader": "линейка заполняется, выход прозрачностью 0.3 с"
+    },
+    "urlParam": {
+      "name": "motion",
+      "values": [
+        "full",
+        "soft"
+      ],
+      "persist": false,
+      "priority": "главнее выбора и системы (для показов и тестов, предложение QA)"
+    },
+    "storage": "только в try (песочница может запрещать localStorage)",
+    "scene": "src/scene isReduced() читает тот же режим, не matchMedia напрямую"
+  }
+}

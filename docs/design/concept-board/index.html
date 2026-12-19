@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вариант Б — концепт «Предварительная спецификация»</title>
+<link rel="icon" href="assets/images/favicon.svg" type="image/svg+xml">
+<style>
+@font-face { font-family: "Onest"; src: url("assets/fonts/Onest-VF.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Martian Mono"; src: url("assets/fonts/MartianMono-NrRg.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Martian Mono"; src: url("assets/fonts/MartianMono-NrMd.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+
+:root {
+  --paper: #EEF1F3; --ink: #15203A; --accent: #CC1F5A;
+  --ink-muted: #565F72; --paper-muted: #ADB2BC; --rule: #CBD0D5;
+  --sans: "Onest", "Segoe UI", Arial, sans-serif;
+  --mono: "Martian Mono", "PT Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #DDE1E5; color: var(--ink); font-family: var(--sans); font-weight: 400; -webkit-font-smoothing: antialiased; }
+body { padding: clamp(20px, 4vw, 64px); }
+a { color: inherit; text-decoration: none; }
+
+/* ---------- board chrome (not the site) ---------- */
+.board-head { max-width: 1440px; margin: 0 auto 56px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: end; }
+.board-head h1 { font-weight: 200; font-size: clamp(2.25rem, 1.5rem + 3vw, 4.5rem); line-height: 1; letter-spacing: -0.03em; margin-inline-start: -0.05em; }
+.board-head p { font-size: 1rem; line-height: 1.55; color: var(--ink-muted); max-width: 56ch; }
+.board-section { max-width: 1440px; margin: 0 auto 96px; }
+.board-section > h2 { font-weight: 300; font-size: 1.75rem; letter-spacing: -0.015em; margin: 0 0 8px -0.09em; }
+.board-section > .note { font-size: 0.9375rem; line-height: 1.5; color: var(--ink-muted); max-width: 72ch; margin-bottom: 24px; }
+.board-section > .note code, .note code { font-family: var(--mono); font-size: 0.8125rem; }
+
+/* ---------- frames: scaled "viewports" ---------- */
+.frame { position: relative; container-type: inline-size; overflow: hidden; background: var(--paper); outline: 1px solid rgba(21,32,58,.25); }
+.frame.desk { width: 100%; aspect-ratio: 1440 / 810; --u: calc(100cqw / 1440); }
+.frame.desk.tall { aspect-ratio: 1440 / 900; }
+.frame.desk.xtall { aspect-ratio: 1440 / 1180; }
+.frame.mob { width: min(390px, 100%); aspect-ratio: 390 / 844; --u: calc(100cqw / 390); }
+.frame .layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mob .layer { object-position: 30% 50%; }
+
+/* header plates */
+.hplate { position: absolute; top: calc(var(--u) * 20); height: calc(var(--u) * 44); background: var(--paper); border-radius: 2px; display: flex; align-items: center; gap: calc(var(--u) * 24); padding: 0 calc(var(--u) * 16); font-size: calc(var(--u) * 15); font-weight: 500; letter-spacing: 0.005em; z-index: 10; }
+.hplate.l { left: calc(var(--u) * 65); }
+.hplate.r { right: calc(var(--u) * 65); }
+.mob .hplate.l { left: calc(var(--u) * 20); }
+.mob .hplate.r { right: calc(var(--u) * 20); gap: calc(var(--u) * 16); }
+.lang { display: inline-flex; gap: calc(var(--u) * 10); }
+.lang span { color: var(--ink-muted); padding-bottom: 2px; }
+.lang span[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* name on the sky band: baseline at 52.78% of frame height */
+.name { position: absolute; z-index: 1; left: calc(var(--u) * 65); bottom: calc(47.22% - 0.1275em); font-weight: 160; font-size: calc(var(--u) * 125); line-height: 0.92; letter-spacing: -0.035em; margin-inline-start: -0.016em; white-space: nowrap; }
+.mob .name { left: calc(var(--u) * 20); font-size: calc(var(--u) * 48); font-weight: 200; white-space: normal; bottom: calc((100% - 52.78%) - 0.1275em); }
+.hill { z-index: 2; }
+
+/* drone placeholder + callouts */
+.drone { position: absolute; z-index: 3; left: calc(var(--u) * 560); top: calc(var(--u) * 150); width: calc(var(--u) * 320); height: calc(var(--u) * 150); border: 1px dashed var(--ink); border-radius: 2px; display: grid; place-items: center; }
+.drone span { font-size: calc(var(--u) * 14); background: var(--paper); padding: 2px 8px; border-radius: 2px; }
+.leaders { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; }
+.callout { position: absolute; z-index: 4; background: var(--paper); border-radius: 2px; padding: calc(var(--u) * 6) calc(var(--u) * 10); display: grid; gap: 2px; transform: translateY(-50%); }
+.callout b { font-family: var(--mono); font-weight: 500; font-size: calc(var(--u) * 13); letter-spacing: 0.01em; }
+.callout i { font-style: normal; font-size: calc(var(--u) * 12); color: var(--ink-muted); }
+.callout.right-anchored { transform: translate(-100%, -50%); }
+.caption-temp { position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); top: calc(var(--u) * 310); background: var(--paper); border-radius: 2px; padding: 2px calc(var(--u) * 8); font-size: calc(var(--u) * 13); color: var(--ink-muted); }
+
+/* hero plate */
+.plate { position: absolute; z-index: 5; background: var(--paper); border-radius: 2px; padding: calc(var(--u) * 32) calc(var(--u) * 32) calc(var(--u) * 28); }
+.hero-plate { left: calc(var(--u) * 65); bottom: calc(var(--u) * 40); width: calc(var(--u) * 640); }
+.hero-plate p { font-size: calc(var(--u) * 21); font-weight: 340; line-height: 1.38; letter-spacing: -0.005em; max-width: 34ch; }
+.hero-plate p + p { margin-top: calc(var(--u) * 12); }
+.btns { display: flex; gap: calc(var(--u) * 12); margin-top: calc(var(--u) * 24); flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; height: calc(var(--u) * 46); padding: 0 calc(var(--u) * 22); border: 1px solid var(--ink); border-radius: 2px; font-size: calc(var(--u) * 15); font-weight: 500; }
+.btn.is-hover { background: var(--ink); color: var(--paper); }
+.mob .hero-plate { left: calc(var(--u) * 20); right: calc(var(--u) * 20); width: auto; bottom: calc(var(--u) * 20); padding: calc(var(--u) * 20); }
+.mob .hero-plate p { font-size: calc(var(--u) * 17); }
+.mob .drone { left: calc(var(--u) * 105); top: calc(var(--u) * 150); width: calc(var(--u) * 180); height: calc(var(--u) * 92); }
+.mob .caption-temp { top: calc(var(--u) * 252); }
+
+/* sheets over the landscape */
+.scene-bg { position: absolute; inset: 0; background: url("assets/images/field-1920.webp") center / cover no-repeat; }
+.sheet { position: absolute; top: 0; bottom: 0; background: var(--paper); z-index: 5; padding: calc(var(--u) * 120) calc(var(--u) * 65) calc(var(--u) * 64) calc(var(--u) * 36); }
+.sheet.right { left: calc(var(--u) * 497); right: 0; }
+.sheet.left { left: 0; right: calc(var(--u) * 498); padding: calc(var(--u) * 120) calc(var(--u) * 36) calc(var(--u) * 64) calc(var(--u) * 65); }
+.sheet h2 { font-weight: 240; font-size: calc(var(--u) * 72); line-height: 1; letter-spacing: -0.025em; margin-inline-start: -0.09em; margin-bottom: calc(var(--u) * 48); }
+.window-drone { position: absolute; z-index: 3; width: calc(var(--u) * 260); height: calc(var(--u) * 130); border: 1px dashed var(--ink); border-radius: 2px; display: grid; place-items: center; }
+.window-drone span { font-size: calc(var(--u) * 13); background: var(--paper); padding: 2px 8px; border-radius: 2px; }
+
+/* project index */
+.index { list-style: none; border-top: 1px solid var(--ink); }
+.row { display: grid; grid-template-columns: calc(var(--u) * 64) minmax(0, 1.25fr) minmax(0, 1fr) calc(var(--u) * 136) calc(var(--u) * 32); column-gap: calc(var(--u) * 24); align-items: baseline; padding: calc(var(--u) * 22) 0; border-bottom: 1px solid var(--rule); position: relative; }
+.row .yr, .row .st { font-family: var(--mono); font-size: calc(var(--u) * 13); letter-spacing: 0.01em; }
+.row .yr { color: var(--ink-muted); }
+.row .ti { font-size: calc(var(--u) * 26); font-weight: 360; line-height: 1.12; letter-spacing: -0.012em; position: relative; justify-self: start; }
+.row .ti::after { content: ""; position: absolute; left: 0; right: 0; bottom: calc(var(--u) * -6); height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; }
+.row .meta { position: relative; font-size: calc(var(--u) * 14); line-height: 1.45; color: var(--ink-muted); }
+.row .tags { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 6) calc(var(--u) * 14); }
+.row .sum { position: absolute; inset: 0 0 auto 0; color: var(--ink); opacity: 0; transform: translateY(6px); }
+.row .st { display: inline-flex; align-items: baseline; gap: calc(var(--u) * 8); }
+.mark { width: 7px; height: 7px; border-radius: 1px; background: var(--accent); align-self: center; flex: none; }
+.row .ar { font-size: calc(var(--u) * 22); justify-self: end; margin-right: -0.11em; position: relative; top: -0.06em; }
+.row .soon { grid-column: 5 / 6; }
+.row.no-repo .ar { display: none; }
+.row .soon-txt { font-family: var(--mono); font-size: calc(var(--u) * 12); color: var(--ink-muted); white-space: nowrap; }
+/* static hover state */
+.row.is-hover .ti::after { transform: scaleX(1); }
+.row.is-hover .tags { opacity: 0; transform: translateY(-6px); }
+.row.is-hover .sum { opacity: 1; transform: none; }
+.row.is-hover .ar { transform: translate(4px, -4px); }
+.row.is-focus { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+/* expandable list */
+.row .plus { font-size: calc(var(--u) * 24); font-weight: 300; justify-self: end; }
+.row.is-open .plus { transform: rotate(45deg); }
+.sublist { grid-column: 2 / -1; list-style: none; margin-top: calc(var(--u) * 14); }
+.sublist li { display: flex; justify-content: space-between; gap: 16px; padding: calc(var(--u) * 8) 0; border-top: 1px solid var(--rule); font-size: calc(var(--u) * 15); max-width: 70%; }
+.sublist li span:last-child { font-size: calc(var(--u) * 16); }
+.all-link { display: inline-block; margin-top: calc(var(--u) * 28); font-size: calc(var(--u) * 15); font-weight: 500; border-bottom: 1px solid var(--ink); padding-bottom: 2px; }
+
+/* skills / contacts */
+.spec { display: grid; grid-template-columns: calc(var(--u) * 210) 1fr; border-top: 1px solid var(--ink); }
+.spec dt, .spec dd { padding: calc(var(--u) * 16) 0; border-bottom: 1px solid var(--rule); }
+.spec dt { font-size: calc(var(--u) * 14); color: var(--ink-muted); padding-top: calc(var(--u) * 20); }
+.spec dd { font-size: calc(var(--u) * 21); font-weight: 340; line-height: 1.35; letter-spacing: -0.005em; }
+.contacts { margin-top: calc(var(--u) * 64); }
+.contacts h3 { font-weight: 240; font-size: calc(var(--u) * 48); letter-spacing: -0.02em; margin: 0 0 calc(var(--u) * 20) -0.05em; }
+.contacts ul { list-style: none; border-top: 1px solid var(--ink); }
+.contacts li { display: grid; grid-template-columns: calc(var(--u) * 210) 1fr calc(var(--u) * 32); padding: calc(var(--u) * 16) 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+.contacts li span:first-child { font-size: calc(var(--u) * 14); color: var(--ink-muted); }
+.contacts li span:nth-child(2) { font-size: calc(var(--u) * 24); font-weight: 360; letter-spacing: -0.01em; }
+.contacts li span:last-child { font-size: calc(var(--u) * 20); justify-self: end; }
+.footer { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 170); background: var(--ink); color: var(--paper); z-index: 6; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 26); padding: calc(var(--u) * 40) calc(var(--u) * 65); font-size: calc(var(--u) * 15); line-height: 1.6; }
+.footer h4 { font-weight: 500; font-size: calc(var(--u) * 13); color: var(--paper-muted); margin-bottom: calc(var(--u) * 8); }
+
+/* palette / type / hover samples */
+.swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.sw { border-radius: 2px; padding: 20px; min-height: 180px; display: flex; flex-direction: column; justify-content: space-between; outline: 1px solid rgba(21,32,58,.2); }
+.sw b { font-family: var(--mono); font-weight: 500; font-size: 0.875rem; }
+.sw p { font-size: 0.9375rem; line-height: 1.45; }
+.sw.paper { background: var(--paper); }
+.sw.ink { background: var(--ink); color: var(--paper); }
+.sw.accent { background: var(--accent); color: #fff; }
+table.ct { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 0.9375rem; }
+table.ct th, table.ct td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+table.ct th { font-weight: 500; font-size: 0.8125rem; color: var(--ink-muted); border-bottom-color: var(--ink); }
+table.ct td.n { font-family: var(--mono); font-size: 0.8125rem; white-space: nowrap; }
+.chip { display: inline-block; padding: 2px 8px; border-radius: 2px; }
+.type-spec { background: var(--paper); padding: 40px; outline: 1px solid rgba(21,32,58,.2); display: grid; gap: 32px; }
+.type-spec .s-name { font-weight: 160; font-size: clamp(3rem, 1rem + 7vw, 8rem); line-height: .92; letter-spacing: -0.035em; margin-inline-start: -0.016em; }
+.type-spec .s-h2 { font-weight: 240; font-size: clamp(2.25rem, 1.5rem + 2.5vw, 4rem); line-height: 1; letter-spacing: -0.025em; margin-inline-start: -0.09em; }
+.type-spec .s-lead { font-weight: 340; font-size: 1.375rem; line-height: 1.38; max-width: 34ch; }
+.type-spec .s-body { font-size: 1.0625rem; line-height: 1.56; max-width: 62ch; }
+.type-spec .s-data { font-family: var(--mono); font-size: 0.8125rem; letter-spacing: 0.01em; }
+.type-spec .lbl { font-size: 0.8125rem; color: var(--ink-muted); margin-bottom: 6px; }
+.pair-note { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 24px; font-size: 0.9375rem; line-height: 1.55; }
+.sample-rows { background: var(--paper); padding: 32px 40px; outline: 1px solid rgba(21,32,58,.2); container-type: inline-size; --u: calc(100cqw / 900); }
+.sample-rows .lbl { font-size: 0.8125rem; color: var(--ink-muted); margin: 20px 0 6px; }
+.layers { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.layers figure { background: var(--paper); outline: 1px solid rgba(21,32,58,.2); }
+.layers figcaption { font-size: 0.875rem; line-height: 1.45; padding: 10px 12px 12px; color: var(--ink-muted); }
+.checker { background-color: #fff; background-image: linear-gradient(45deg, #d6d9dd 25%, transparent 25%), linear-gradient(-45deg, #d6d9dd 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d6d9dd 75%), linear-gradient(-45deg, transparent 75%, #d6d9dd 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; }
+.layers img, .layers svg { display: block; width: 100%; height: auto; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 40px; align-items: start; }
+@media (max-width: 900px) { .two, .board-head, .pair-note, .layers { grid-template-columns: 1fr; } .swatches { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header class="board-head">
+  <h1>Предварительная спецификация</h1>
+  <p>Концепт варианта Б для контрольной точки 1. Статичные экраны, без анимации. Дрон — заглушка, значения выносок — [УТОЧНИТЬ] до решения 3D-дизайнера. Тексты взяты из ТЗ §1–3 и будут переписаны копирайтером. Обоснование и замеры: <code>docs/design/concept.md</code>.</p>
+</header>
+
+<!-- 1. HERO DESKTOP -->
+<section class="board-section">
+  <h2>Главный экран, 1440×810</h2>
+  <p class="note">Фото во весь экран. Имя — прямо на небе цветом ink, в светлой полосе над гребнем; слой имени лежит под слоем холма, поэтому хвосты «р» и «д» уходят за горизонт. Всё мелкое — на плашках paper без размытия.</p>
+  <div class="frame desk" role="img" aria-label="Макет главного экрана: фото поля, место дрона по центру, имя над горизонтом, плашка с описанием внизу слева">
+    <img class="layer" src="assets/images/sky-1920.webp" alt="">
+    <div class="name">Александр Терсков</div>
+    <img class="layer hill" src="assets/images/hill-1920.webp" alt="">
+    <div class="hplate l">Терсков</div>
+    <div class="hplate r"><span>Проекты</span><span>Навыки</span><span>Опыт</span><span>Контакты</span><span class="lang"><span aria-pressed="true">RU</span><span>EN</span></span></div>
+    <div class="drone"><span>место дрона</span></div>
+    <svg class="leaders" viewBox="0 0 1440 810" preserveAspectRatio="none" aria-hidden="true">
+      <g fill="none" stroke="#15203A" stroke-width="1" vector-effect="non-scaling-stroke">
+        <polyline points="592,187 562,157 440,157"/><polyline points="848,182 878,152 1000,152"/>
+        <polyline points="600,273 570,303 450,303"/><polyline points="842,278 872,308 990,308"/>
+      </g>
+      <g fill="#EEF1F3" stroke="#15203A" stroke-width="1"><circle cx="592" cy="187" r="3.5"/><circle cx="848" cy="182" r="3.5"/><circle cx="600" cy="273" r="3.5"/><circle cx="842" cy="278" r="3.5"/></g>
+    </svg>
+    <div class="callout right-anchored" style="left:calc(var(--u)*440);top:calc(var(--u)*157)"><b>[УТОЧНИТЬ]</b><i>характеристика модели</i></div>
+    <div class="callout" style="left:calc(var(--u)*1000);top:calc(var(--u)*152)"><b>[УТОЧНИТЬ]</b><i>характеристика модели</i></div>
+    <div class="callout right-anchored" style="left:calc(var(--u)*450);top:calc(var(--u)*303)"><b>[УТОЧНИТЬ]</b><i>характеристика модели</i></div>
+    <div class="callout" style="left:calc(var(--u)*990);top:calc(var(--u)*308)"><b>[УТОЧНИТЬ]</b><i>характеристика модели</i></div>
+    <div class="caption-temp">модель временная</div>
+    <div class="plate hero-plate">
+      <p>Embedded-разработчик и проектировщик плат. Дроны и микроконтроллеры: от схемы и трассировки печатной платы до прошивки.</p>
+      <p>Около 70% компонентов на моих платах — российского производства.</p>
+      <div class="btns"><span class="btn">Открыть проекты</span><span class="btn">Скачать резюме, PDF</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. PROJECTS INDEX -->
+<section class="board-section">
+  <h2>Проекты: лист справа, дрон в окне слева, 1440×900</h2>
+  <p class="note">Лист начинается на оси сетки (граница 4|5 колонки) и доходит до края экрана. Вторая строка показана в состоянии наведения: линия акцента под названием, сдвиг стрелки, теги заменены описанием на том же месте. Строки без репозитория не кликабельны.</p>
+  <div class="frame desk tall" role="img" aria-label="Макет экрана проектов: индекс-список на светлом листе справа, окно с полем и местом дрона слева">
+    <div class="scene-bg"></div>
+    <div class="window-drone" style="left:calc(var(--u)*118);top:calc(var(--u)*230)"><span>место дрона</span></div>
+    <div class="hplate l">Терсков</div>
+    <div class="hplate r"><span>Проекты</span><span>Навыки</span><span>Опыт</span><span>Контакты</span><span class="lang"><span aria-pressed="true">RU</span><span>EN</span></span></div>
+    <div class="sheet right">
+      <h2>Проекты</h2>
+      <ul class="index">
+        <li class="row"><span class="yr">2026</span><span class="ti">Вход по отпечатку пальца</span><span class="meta"><span class="tags"><span>C</span><span>UART</span></span></span><span class="st"><i class="mark"></i>в разработке</span><span class="ar">↗</span></li>
+        <li class="row is-hover"><span class="yr">2026</span><span class="ti">Доступ по карте</span><span class="meta"><span class="tags"><span>C++</span><span>ESP-IDF</span><span>SPI</span></span><span class="sum">Собственный драйвер считывателя карт по SPI на ESP-IDF</span></span><span class="st"><i class="mark"></i>в разработке</span><span class="ar">↗</span></li>
+        <li class="row no-repo"><span class="yr">—</span><span class="ti">Полётный контроллер на основе схемотехники Pixhawk</span><span class="meta"><span class="tags"><span>плата</span></span></span><span class="st"><i class="mark"></i>в разработке</span><span class="soon-txt">репозиторий скоро</span></li>
+        <li class="row no-repo"><span class="yr">—</span><span class="ti">ter-1 — отладочная плата на российском МК Миландр</span><span class="meta"><span class="tags"><span>плата</span></span></span><span class="st"><i class="mark"></i>в разработке</span><span class="soon-txt">репозиторий скоро</span></li>
+        <li class="row no-repo"><span class="yr">—</span><span class="ti">Прошивка модуля BSync на российском МК К1921ВГ015</span><span class="meta"><span class="tags"><span>прошивка</span></span></span><span class="st"><i class="mark"></i>в разработке</span><span class="soon-txt">репозиторий скоро</span></li>
+        <li class="row is-open"><span class="yr">2026</span><span class="ti">Драйверы и примеры для ESP32</span><span class="meta"><span class="tags"><span>ESP-IDF</span><span>C</span><span>C++</span></span></span><span class="st">[УТОЧНИТЬ]</span><span class="plus">+</span>
+          <ul class="sublist"><li><span>ESP-idf_button</span><span>↗</span></li><li><span>ESP-IDF_dht11</span><span>↗</span></li><li><span>SSD1306_display</span><span>↗</span></li><li><span>sd_card_reader</span><span>↗</span></li></ul></li>
+        <li class="row"><span class="yr">2026</span><span class="ti">Электронный симулятор схем на Qt</span><span class="meta"><span class="tags"><span>C++</span><span>Qt</span></span></span><span class="st">[УТОЧНИТЬ]</span><span class="ar">↗</span></li>
+      </ul>
+      <a class="all-link" href="#">Все проекты, 11</a>
+    </div>
+  </div>
+</section>
+
+<!-- 3. SKILLS + CONTACTS -->
+<section class="board-section">
+  <h2>Навыки и контакты: лист слева, дрон в окне справа, подвал</h2>
+  <p class="note">Навыки — таблица «характеристика / значение», как в спецификации. Контакты — крупные строки с той же механикой наведения, что у индекса. Подвал — лист ink.</p>
+  <div class="frame desk xtall" role="img" aria-label="Макет экрана навыков и контактов: таблица на светлом листе слева, окно с полем справа, тёмный подвал">
+    <div class="scene-bg"></div>
+    <div class="window-drone" style="left:calc(var(--u)*1060);top:calc(var(--u)*260)"><span>место дрона</span></div>
+    <div class="hplate l">Терсков</div>
+    <div class="hplate r"><span>Проекты</span><span>Навыки</span><span>Опыт</span><span>Контакты</span><span class="lang"><span aria-pressed="true">RU</span><span>EN</span></span></div>
+    <div class="sheet left">
+      <h2>Навыки</h2>
+      <dl class="spec">
+        <dt>Языки</dt><dd>C, C++, ассемблер</dd>
+        <dt>Платформы</dt><dd>ESP32, STM32; ESP-IDF</dd>
+        <dt>Проектирование плат</dt><dd>EasyEDA; осваиваю Altium Designer</dd>
+        <dt>Корпуса и 3D</dt><dd>Проектирование корпусов в разных средах, в том числе КОМПАС-3D; печать на 3D-принтере</dd>
+        <dt>Пайка</dt><dd>Выводной и SMD-монтаж, монтаж и демонтаж элементов; IPC-A-600, IPC-A-610</dd>
+        <dt>Среды</dt><dd>VS Code, Visual Studio</dd>
+      </dl>
+      <div class="contacts">
+        <h3>Контакты</h3>
+        <ul>
+          <li><span>E-mail</span><span>[ЗАПОЛНИТЬ]</span><span></span></li>
+          <li><span>Telegram</span><span>[ЗАПОЛНИТЬ]</span><span></span></li>
+          <li><span>GitHub</span><span>github.com/kenopk</span><span>↗</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer">
+      <div><h4>Контакты</h4>E-mail [ЗАПОЛНИТЬ]<br>Telegram [ЗАПОЛНИТЬ]</div>
+      <div><h4>Код</h4>github.com/kenopk<br>gitflic.ru/user/kenopk</div>
+      <div><h4>Сайт</h4>Резюме, PDF<br>Авторы и лицензии</div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. MOBILE -->
+<section class="board-section">
+  <h2>Телефон, 390×844</h2>
+  <div class="two">
+    <div>
+      <p class="note">Кадр фото со смещением 30% по горизонтали: в окне остаётся светлое небо над гребнем (зона C, худший пиксель 5,44:1 для ink). Имя в две строки, вес 200. WebGL на телефоне не обязателен: статичный кадр с дроном и двумя выносками (на доске выноски не показаны). Ниже первого экрана — сплошной лист paper без фото.</p>
+      <p class="note">Индекс проектов на телефоне: год и статус одной строкой данных, под ними название, под ним теги; стрелка справа от названия. Мишени не меньше 44×44.</p>
+    </div>
+    <div class="frame mob" role="img" aria-label="Макет главного экрана на телефоне">
+      <img class="layer" src="assets/images/sky-1920.webp" alt="">
+      <div class="name">Александр Терсков</div>
+      <img class="layer hill" src="assets/images/hill-1920.webp" alt="">
+      <div class="hplate l">Терсков</div>
+      <div class="hplate r"><span class="lang"><span aria-pressed="true">RU</span><span>EN</span></span><span>Меню</span></div>
+      <div class="drone"><span>место дрона</span></div>
+      <div class="caption-temp">модель временная</div>
+      <div class="plate hero-plate">
+        <p>Embedded-разработчик и проектировщик плат. Дроны и микроконтроллеры: от схемы и трассировки печатной платы до прошивки.</p>
+        <p>Около 70% компонентов на моих платах — российского производства.</p>
+        <div class="btns"><span class="btn">Открыть проекты</span><span class="btn">Резюме, PDF</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. PALETTE -->
+<section class="board-section">
+  <h2>Палитра: два нейтральных и один акцент</h2>
+  <p class="note">Контраст посчитан по формуле WCAG. Для текста на фото — по каждому пикселю зоны во всех выложенных версиях картинки (скрипт <code>docs/design/tools/contrast.py</code>).</p>
+  <div class="swatches">
+    <div class="sw paper"><b>paper #EEF1F3</b><p>Листы, плашки, текст на ink. Холодный светлый, из облаков, не кремовый.</p></div>
+    <div class="sw ink"><b>ink #15203A</b><p>Текст, линии, подвал. Сине-чёрный в тон глубокого неба.</p></div>
+    <div class="sw accent"><b>accent #CC1F5A</b><p>Сигнал: метка «в разработке», подчёркивание при наведении, фокус, активный язык.</p></div>
+  </div>
+  <table class="ct">
+    <thead><tr><th>Текст</th><th>Фон</th><th>Контраст</th><th>Где можно</th></tr></thead>
+    <tbody>
+      <tr><td><span class="chip" style="background:#EEF1F3;color:#15203A">ink</span></td><td>paper</td><td class="n">14,24 : 1</td><td>любой текст</td></tr>
+      <tr><td><span class="chip" style="background:#EEF1F3;color:#565F72">ink-muted #565F72</span></td><td>paper</td><td class="n">5,65 : 1</td><td>вторичный текст</td></tr>
+      <tr><td><span class="chip" style="background:#15203A;color:#ADB2BC">paper-muted #ADB2BC</span></td><td>ink</td><td class="n">7,60 : 1</td><td>вторичный текст в подвале</td></tr>
+      <tr><td><span class="chip" style="background:#EEF1F3;color:#CC1F5A">accent</span></td><td>paper</td><td class="n">4,73 : 1</td><td>текст и элементы</td></tr>
+      <tr><td><span class="chip" style="background:#15203A;color:#CC1F5A">accent</span></td><td>ink</td><td class="n">3,01 : 1</td><td>только нетекстовые элементы</td></tr>
+      <tr><td>ink</td><td>фото, полоса имени A</td><td class="n">худший 4,47 … 5,08; средний 7,64</td><td>только крупный текст (порог 3 : 1)</td></tr>
+      <tr><td>ink</td><td>фото, зоны B и C</td><td class="n">худший 5,44 … 5,78</td><td>любой текст</td></tr>
+      <tr><td>белый / ink</td><td>фото, верх неба</td><td class="n">2,48 / 3,46</td><td>нельзя — только плашки</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 6. TYPE -->
+<section class="board-section">
+  <h2>Шрифты: Onest и Martian Mono</h2>
+  <div class="type-spec">
+    <div><div class="lbl">Имя — Onest, вес 160, трекинг −0,035em</div><div class="s-name">Александр Терсков</div></div>
+    <div><div class="lbl">Заголовок секции — Onest 240, компенсация «П» −0,09em</div><div class="s-h2">Проекты</div></div>
+    <div><div class="lbl">Вводный абзац — Onest 340</div><p class="s-lead">Готовлю студентов к чемпионату «Профессионалы» по 3D-моделированию.</p></div>
+    <div><div class="lbl">Основной текст — Onest 400, до 62 знаков в строке</div><p class="s-body">Обязанности заведующего учебной мастерской: осмотр состояния техники и контроль правильного обращения с ней; материально-техническое обеспечение мастерской (организация закупок); поиск партнёров для организации и привлечение финансовых и материальных средств.</p></div>
+    <div><div class="lbl">Данные — Martian Mono Narrow 400/500</div><p class="s-data">2026&nbsp;&nbsp;в разработке&nbsp;&nbsp;январь 2024 – март 2026&nbsp;&nbsp;09.02.01</p></div>
+  </div>
+  <div class="pair-note">
+    <p><b>Onest</b> — Dmitri Voloshin, Andrey Kudryavtsev. SIL OFL 1.1. Кириллица и латиница. Переменная ось веса 100–900: один файл на все веса, 84 КБ.</p>
+    <p><b>Martian Mono</b> — Roman Shamin, Evil Martians. SIL OFL 1.1. Кириллица и латиница. Узкая ширина, начертания 400 и 500, по 42 КБ. Только для данных, не для заголовков.</p>
+  </div>
+</section>
+
+<!-- 7. HOVER SAMPLE -->
+<section class="board-section">
+  <h2>Строка индекса: покой, наведение, фокус, без репозитория</h2>
+  <div class="sample-rows">
+    <div class="lbl">Покой</div>
+    <ul class="index"><li class="row"><span class="yr">2026</span><span class="ti">Доступ по карте</span><span class="meta"><span class="tags"><span>C++</span><span>ESP-IDF</span><span>SPI</span></span><span class="sum">Собственный драйвер считывателя карт по SPI на ESP-IDF</span></span><span class="st"><i class="mark"></i>в разработке</span><span class="ar">↗</span></li></ul>
+    <div class="lbl">Наведение: линия акцента растёт слева, стрелка смещается на 4 px, теги сменяются описанием</div>
+    <ul class="index"><li class="row is-hover"><span class="yr">2026</span><span class="ti">Доступ по карте</span><span class="meta"><span class="tags"><span>C++</span><span>ESP-IDF</span><span>SPI</span></span><span class="sum">Собственный драйвер считывателя карт по SPI на ESP-IDF</span></span><span class="st"><i class="mark"></i>в разработке</span><span class="ar">↗</span></li></ul>
+    <div class="lbl">Фокус с клавиатуры: то же, плюс кольцо 2 px</div>
+    <ul class="index"><li class="row is-hover is-focus"><span class="yr">2026</span><span class="ti">Доступ по карте</span><span class="meta"><span class="tags"><span>C++</span><span>ESP-IDF</span><span>SPI</span></span><span class="sum">Собственный драйвер считывателя карт по SPI на ESP-IDF</span></span><span class="st"><i class="mark"></i>в разработке</span><span class="ar">↗</span></li></ul>
+    <div class="lbl">Без репозитория: не ссылка, стрелки нет</div>
+    <ul class="index"><li class="row no-repo"><span class="yr">—</span><span class="ti">Плата-визитка программиста</span><span class="meta"><span class="tags"><span>плата</span></span></span><span class="st"><i class="mark"></i>в разработке</span><span class="soon-txt">репозиторий скоро</span></li></ul>
+    <div class="lbl">Кнопка-контур: покой и наведение</div>
+    <div class="btns" style="--u: 1px"><span class="btn">Скачать резюме, PDF</span><span class="btn is-hover">Скачать резюме, PDF</span></div>
+  </div>
+</section>
+
+<!-- 8. PHOTO LAYERS -->
+<section class="board-section">
+  <h2>Фото: слои для параллакса и линия горизонта</h2>
+  <p class="note">Маска сделана вручную по линии горизонта: 81 точка, найденная по пикселям (граница синего неба и зелёного холма), без нейросетей. Свет — слева сверху, немного со стороны камеры: левые склоны и левые бока облаков светлее. Исходник 1920×1080; версии 2560 и 3840 будут, когда владелец пришлёт оригинал.</p>
+  <div class="layers">
+    <figure><svg viewBox="0 0 1920 1080" aria-label="Фото с линией горизонта"><image href="assets/images/field-1920.webp" width="1920" height="1080"/><polyline fill="none" stroke="#CC1F5A" stroke-width="4" points="0,628 24,624 48,621 72,616 96,613 120,609 144,605 168,601 192,598 216,595 240,593 264,591 288,589 312,587 336,587 360,586 384,585 408,585 432,584 456,583 480,583 504,583 528,583 552,582 576,583 600,584 624,586 648,588 672,590 696,592 720,593 744,595 768,596 792,599 816,601 840,603 864,605 888,608 912,611 936,614 960,616 984,620 1008,623 1032,625 1056,628 1080,632 1104,634 1128,637 1152,639 1176,641 1200,644 1224,647 1248,650 1272,654 1296,656 1320,660 1344,663 1368,667 1392,671 1416,674 1440,677 1464,681 1488,685 1512,688 1536,692 1560,696 1584,699 1608,696 1632,705 1656,704 1680,711 1704,708 1728,720 1752,723 1776,726 1800,729 1824,732 1848,736 1872,738 1896,741 1919,743"/><rect x="80" y="450" width="1760" height="120" fill="none" stroke="#15203A" stroke-width="3" stroke-dasharray="14 10"/></svg><figcaption>Линия горизонта (акцент) и полоса для имени A (пунктир, 450–570 px).</figcaption></figure>
+    <figure class="checker"><img src="assets/images/hill-1920.webp" alt="Слой холма с прозрачным небом" width="1920" height="1080"><figcaption style="background:var(--paper)">hill — холм с прозрачностью выше линии.</figcaption></figure>
+    <figure><img src="assets/images/sky-1920.webp" alt="Слой неба, ниже линии — заливка цветом неба" width="1920" height="1080"><figcaption>sky — подложка: ниже линии залито цветом неба, это закрывает холм.</figcaption></figure>
+    <figure><img src="assets/images/field-1920.webp" alt="Фото поля целиком" width="1920" height="1080"><figcaption>field — целый кадр для статичного запасного режима. Фото: Charles O'Rear, права Microsoft, не лицензировано, риск принят владельцем.</figcaption></figure>
+  </div>
+</section>
+
+</body>
+</html>

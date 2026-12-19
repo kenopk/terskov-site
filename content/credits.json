@@ -1,0 +1,56 @@
+{
+  "_note": "Только то, что реально используется на сайте. Реестр всех кандидатов — docs/licenses.md (зона исследователя). Фото фона: текст — поле photo, строка «Bliss» — из site.json → background; показывается, только если фон WebGL выключен (drone.config.json → environment.preset = \"none\"). Модель дрона: если в content/drone.config.json есть блок credits и файл модели в сборке — страница берёт атрибуцию оттуда, а пункты kind model ниже не показывает; иначе показывает их.",
+  "photo": {
+    "ru": "Фотография на фоне — „Bliss“, автор Charles O'Rear. Права принадлежат Microsoft. Используется по решению владельца сайта без лицензии. Оригинал 4510×3627 предоставлен владельцем сайта.",
+    "en": "Background photo: “Bliss” by Charles O'Rear. Rights belong to Microsoft. Used at the site owner's decision without a license. The 4510×3627 original was provided by the site owner."
+  },
+  "items": [
+    {
+      "kind": "model",
+      "title": {
+        "ru": "Собственная модель беспилотника самолётного типа (VTOL)",
+        "en": "Own fixed-wing VTOL drone model"
+      },
+      "author": {
+        "ru": "Команда сайта по заказу владельца",
+        "en": "Site team, commissioned by the owner"
+      },
+      "license": {
+        "ru": "Собственная разработка, сторонние файлы не используются",
+        "en": "Own work, no third-party files"
+      },
+      "note": {
+        "ru": "Модель построена кодом (three.js) и временная — до утверждения владельцем.",
+        "en": "Built with code (three.js); temporary until approved by the owner."
+      }
+    },
+    {
+      "kind": "font",
+      "title": "Commissioner",
+      "author": "Kostas Bartsokas (The Commissioner Project Authors)",
+      "license": "SIL Open Font License 1.1",
+      "url": "https://github.com/kosbarts/Commissioner"
+    },
+    {
+      "kind": "library",
+      "title": "three.js 0.187.0",
+      "author": "three.js authors",
+      "license": "MIT",
+      "url": "https://threejs.org/"
+    },
+    {
+      "kind": "library",
+      "title": "GSAP 3.15.1",
+      "author": "GreenSock / Webflow",
+      "license": "GSAP Standard “No Charge” License",
+      "url": "https://gsap.com/standard-license"
+    },
+    {
+      "kind": "library",
+      "title": "Lenis 1.3.32",
+      "author": "darkroom.engineering",
+      "license": "MIT",
+      "url": "https://github.com/darkroomengineering/lenis"
+    }
+  ]
+}

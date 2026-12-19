@@ -1,0 +1,223 @@
+{
+ "hero": {
+  "drone_box": [
+   649,
+   104,
+   722,
+   315
+  ],
+  "name_worst_bg": [
+   178,
+   202,
+   237
+  ],
+  "name_contrast_worst": 10.26,
+  "name_contrast_mean": 14.87,
+  "name_bbox": [
+   55,
+   468,
+   1275,
+   610
+  ],
+  "name_clear_of_drone_px": 49,
+  "name_clear_of_plate_px": 42
+ },
+ "hero-chip0": {
+  "glass_worst_px": [
+   181,
+   208,
+   253
+  ],
+  "ink_on_glass_worst": 10.95
+ },
+ "hero-chip1": {
+  "glass_worst_px": [
+   182,
+   208,
+   251
+  ],
+  "ink_on_glass_worst": 10.95
+ },
+ "hero-chip2": {
+  "glass_worst_px": [
+   184,
+   208,
+   246
+  ],
+  "ink_on_glass_worst": 10.94
+ },
+ "hero-chip3": {
+  "glass_worst_px": [
+   192,
+   215,
+   252
+  ],
+  "ink_on_glass_worst": 11.74
+ },
+ "hero-temp-note": {
+  "glass_worst_px": [
+   217,
+   232,
+   253
+  ],
+  "ink_on_glass_worst": 13.81
+ },
+ "hero-plate": {
+  "glass_worst_px": [
+   208,
+   223,
+   243
+  ],
+  "ink_on_glass_worst": 12.69
+ },
+ "header": {
+  "glass_worst_px": [
+   198,
+   212,
+   241
+  ],
+  "ink_on_glass_worst": 11.51
+ },
+ "rail0": {
+  "glass_worst_px": [
+   226,
+   237,
+   252
+  ],
+  "ink_on_glass_worst": 14.5
+ },
+ "ru70-tail": {
+  "glass_worst_px": [
+   166,
+   192,
+   239
+  ],
+  "ink_on_glass_worst": 9.32
+ },
+ "projects-trail": {
+  "tail": [
+   361.4772264339143,
+   478.62820956807866
+  ],
+  "nose": [
+   255.94064162983264,
+   483.64563590824264
+  ]
+ },
+ "projects-sheet": {
+  "glass_worst_px": [
+   168,
+   193,
+   238
+  ],
+  "ink_on_glass_worst": 9.42
+ },
+ "projects-row-active": {
+  "glass_worst_px": [
+   211,
+   227,
+   253
+  ],
+  "ink_on_glass_worst": 13.21
+ },
+ "rail1": {
+  "glass_worst_px": [
+   208,
+   223,
+   247
+  ],
+  "ink_on_glass_worst": 12.73
+ },
+ "experience-tail": {
+  "glass_worst_px": [
+   156,
+   178,
+   226
+  ],
+  "ink_on_glass_worst": 8.07
+ },
+ "contacts-sheet": {
+  "glass_worst_px": [
+   161,
+   184,
+   228
+  ],
+  "ink_on_glass_worst": 8.57
+ },
+ "rail4": {
+  "glass_worst_px": [
+   197,
+   213,
+   242
+  ],
+  "ink_on_glass_worst": 11.58
+ },
+ "phone": {
+  "drone_box": [
+   24,
+   119,
+   352,
+   154
+  ],
+  "name_worst_bg": [
+   135,
+   169,
+   224
+  ],
+  "name_contrast_worst": 7.17,
+  "name_contrast_mean": 10.79,
+  "name_bbox": [
+   12,
+   372,
+   323,
+   500
+  ],
+  "name_clear_of_drone_px": 99,
+  "chips_bottom": 334,
+  "name_clear_of_plate_px": 20
+ },
+ "phone-chip0": {
+  "glass_worst_px": [
+   189,
+   214,
+   253
+  ],
+  "ink_on_glass_worst": 11.6
+ },
+ "phone-chip1": {
+  "glass_worst_px": [
+   185,
+   211,
+   251
+  ],
+  "ink_on_glass_worst": 11.25
+ },
+ "phone-plate": {
+  "glass_worst_px": [
+   207,
+   222,
+   242
+  ],
+  "ink_on_glass_worst": 12.57
+ },
+ "header-phone": {
+  "glass_worst_px": [
+   198,
+   217,
+   250
+  ],
+  "ink_on_glass_worst": 12.01
+ },
+ "proof_over_black": {
+  "glass_alpha": 0.6,
+  "composite_rgb": [
+   147.6,
+   149.4,
+   151.8
+  ],
+  "ink_ratio": 5.74,
+  "header_alpha": 0.74,
+  "header_ink_ratio": 8.65,
+  "primary_button_paper_on_ink": 16.24
+ }
+}

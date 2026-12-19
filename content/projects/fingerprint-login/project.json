@@ -1,0 +1,21 @@
+{
+  "title": {
+    "ru": "Вход по отпечатку пальца",
+    "en": "Fingerprint login"
+  },
+  "summary": {
+    "ru": "Пишу на C обмен по UART с модулем отпечатков пальцев: инициализация, приём и передача данных, смена скорости.",
+    "en": "I am writing UART communication with a fingerprint module in C: initialization, sending and receiving data, baud rate changes."
+  },
+  "status": "in-progress",
+  "tags": ["c", "uart", "driver"],
+  "links": [
+    {
+      "label": "fingerprint_module_C1B92150",
+      "url": "https://github.com/kenopk/fingerprint_module_C1B92150",
+      "kind": "repo"
+    }
+  ],
+  "order": 20,
+  "featured": true
+}

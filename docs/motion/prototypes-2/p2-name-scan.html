@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru" data-bg="b">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v2 · p2 · Имя на скорости, скан-проявление, моно-метки, табло RU/EN</title>
+<!--
+  Прототип ДВИЖЕНИЯ (system-v2.md: S2, S6, S11). Без сети, GSAP 3.15.1 из ./vendor.
+  Тексты — факты ТЗ §2 из content/site.json; финальные формулировки у копирайтера.
+-->
+<link rel="stylesheet" href="proto.css">
+<style>
+  main { position: relative; z-index: 5; padding: 16vh 7vw 12vh; display: grid; gap: 9vh; }
+  .name-wrap { position: relative; display: inline-block; justify-self: start; }
+  .name { font: 600 clamp(48px, 8.4vw, 132px)/0.95 var(--sans); letter-spacing: -0.02em; margin: 0; }
+  .streak { position: absolute; left: 0; right: 0; top: 0.05em; height: 0.9em; font-size: clamp(48px, 8.4vw, 132px); pointer-events: none; opacity: 0;
+    background: linear-gradient(90deg, transparent 0%, var(--streak) 45%, var(--streak) 55%, transparent 100%); filter: blur(6px); mix-blend-mode: screen; }
+  html[data-bg="a"] .streak { mix-blend-mode: overlay; }
+  .label { font: 12px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); min-height: 1.2em; }
+  .label .cur { display: inline-block; margin-left: 2px; }
+  h2 { font: 500 clamp(32px, 4.6vw, 68px)/1.05 var(--sans); letter-spacing: -0.015em; margin: 10px 0 18px; max-width: 18ch; }
+  p.lead { font-size: clamp(17px, 1.4vw, 21px); line-height: 1.55; max-width: 54ch; margin: 0; color: var(--ink); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .lang { position: relative; display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+  .lang button { position: relative; z-index: 1; font: 12px var(--mono); width: 48px; padding: 6px 0; background: none; border: 0; color: var(--ink); cursor: pointer; }
+  .lang .ind { position: absolute; top: 3px; left: 3px; width: 48px; bottom: 3px; border-radius: 999px; background: var(--glass-strong); border: 1px solid var(--edge); }
+  .board-line { display: block; overflow: hidden; }
+  .board-line > span { display: inline-block; }
+</style>
+</head>
+<body>
+<div class="atmo"><div class="atmo__scale"><div class="atmo__glow"></div><div class="atmo__fog"></div><div class="atmo__grid" style="--grid-o:.6"></div><div class="atmo__horizon"></div></div></div>
+<nav class="bar" aria-label="Управление прототипом">
+  <span>Анимации:</span><button data-set-mode="full">полные</button><button data-set-mode="soft">мягкие</button>
+  <span class="sep"></span><span>Фон:</span><button data-set-bg="a">А</button><button data-set-bg="b">Б</button>
+  <span class="sep"></span><button id="replay" data-magnetic><span data-magnetic-inner>↻ Повторить</span></button>
+  <span class="lang" id="lang"><span class="ind"></span><button aria-pressed="true" data-lang="ru">RU</button><button aria-pressed="false" data-lang="en">EN</button></span>
+</nav>
+<div class="hint" role="status"><span>Анимации уменьшены по настройке системы.</span><button data-hint-full>Включить полные</button><button class="x" aria-label="Закрыть">✕</button></div>
+
+<main>
+  <section>
+    <div class="label" data-mono data-i18n="l0"></div>
+    <div class="name-wrap"><h1 class="name" id="name" data-i18n="name">Александр Терсков</h1><span class="streak" id="streak"></span></div>
+  </section>
+  <section>
+    <div class="label" data-mono data-i18n="l1"></div>
+    <h2 data-scan data-i18n="h1">Около 70% компонентов на моих платах — российские</h2>
+    <p class="lead" data-para data-i18n="p1">Проектирую печатные платы и пишу для них прошивки на C, C++ и ассемблере. Работаю с ESP32 и STM32. В колледже заведую учебной мастерской и преподаю.</p>
+  </section>
+  <section>
+    <div class="label" data-mono data-i18n="l2"></div>
+    <h2 data-scan data-i18n="h2">Дроны и микроконтроллеры: от схемы до прошивки</h2>
+  </section>
+</main>
+<p class="note">S2 — кнопка «Повторить». S6 — заголовки сканируются при прокрутке. S11 — RU/EN в панели: строки меняются как табло, сцена не перезапускается.</p>
+
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/SplitText.min.js"></script><script src="vendor/CustomEase.min.js"></script>
+<script src="proto.js"></script>
+<script>
+const T = {
+  ru: { name: 'Александр Терсков', l0: '00 / Герой', l1: '01 / Факт', l2: '02 / Направление',
+    h1: 'Около 70% компонентов на моих платах — российские', h2: 'Дроны и микроконтроллеры: от схемы до прошивки',
+    p1: 'Проектирую печатные платы и пишу для них прошивки на C, C++ и ассемблере. Работаю с ESP32 и STM32. В колледже заведую учебной мастерской и преподаю.' },
+  en: { name: 'Aleksandr Terskov', l0: '00 / Hero', l1: '01 / Fact', l2: '02 / Focus',
+    h1: 'About 70% of the components on my boards are made in Russia', h2: 'Drones and microcontrollers, from the schematic to the firmware',
+    p1: 'I design printed circuit boards and write their firmware in C, C++ and assembly. I work with ESP32 and STM32. At the college I run the training workshop and teach.' },
+};
+let lang = 'ru';
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+P.cursor();
+
+/* Моно-метка: посимвольно ступенькой 0,02 с, курсор ▮ стоит 0,4 с и плавно гаснет (без мигания) */
+function monoType(el, text) {
+  el.textContent = '';
+  if (P.soft) { el.textContent = text; return gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.3 }); }
+  const span = document.createElement('span'), cur = document.createElement('span');
+  cur.className = 'cur'; cur.textContent = '▮'; el.append(span, cur);
+  const o = { n: 0 };
+  return gsap.timeline()
+    .to(o, { n: text.length, duration: text.length * 0.02, ease: `steps(${text.length})`, onUpdate: () => { span.textContent = text.slice(0, Math.round(o.n)); } })
+    .to(cur, { opacity: 0, duration: 0.3 }, '+=0.4');
+}
+
+let triggers = [];
+function setup() {
+  P.revertAll(); triggers.forEach((t) => t.kill()); triggers = [];
+  $$('[data-i18n]').forEach((el) => { if (!el.hasAttribute('data-mono')) el.textContent = T[lang][el.dataset.i18n]; });
+  // Герой: метка → имя на скорости
+  const hero = gsap.timeline({ delay: 0.3 });
+  hero.add(monoType($('[data-i18n="l0"]'), T[lang].l0), 0).add(P.nameSpeed($('#name'), $('#streak')), 0.25);
+  // Секции: по входу — метка, скан заголовка, абзац на 60 % скана
+  $$('main section').slice(1).forEach((sec) => {
+    const label = sec.querySelector('[data-mono]'), h = sec.querySelector('[data-scan]'), p = sec.querySelector('[data-para]');
+    gsap.set([h, p].filter(Boolean), { opacity: 0 });
+    triggers.push(ScrollTrigger.create({ trigger: sec, start: 'top 78%', once: true, onEnter: () => {
+      const tl = gsap.timeline();
+      tl.add(monoType(label, T[lang][label.dataset.i18n]), 0).set(h, { opacity: 1 }, 0.15).add(P.scanReveal(h), 0.15);
+      if (p) {
+        const sp = SplitText.create(p, { type: 'words', aria: 'auto' });
+        tl.set(p, { opacity: 1 }, 0.15 + 0.7 * 0.6)
+          .fromTo(sp.words, { opacity: 0, y: P.soft ? 4 : '0.45em' }, { opacity: 1, y: 0, duration: P.soft ? 0.3 : 0.7, ease: 'lift', stagger: P.soft ? 0 : 0.5 / sp.words.length, onComplete: () => sp.revert() }, 0.15 + 0.7 * 0.6);
+      }
+    } }));
+  });
+}
+
+/* S11: табло. Видимые строки: старая уходит вверх под маску (fold 0,32), новая приходит снизу (thrust 0,5); строки сверху вниз ≤ 0,35 с */
+function switchLang(next) {
+  if (next === lang) return;
+  const ind = $('#lang .ind');
+  gsap.to(ind, { x: next === 'en' ? 48 : 0, duration: P.soft ? 0 : 0.45, ease: 'glide' });
+  $$('#lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === next)));
+  const els = $$('[data-i18n]').filter((el) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).opacity !== '0'; });
+  const off = $$('[data-i18n]').filter((el) => !els.includes(el));
+  lang = next; document.documentElement.lang = next;
+  off.forEach((el) => { el.textContent = T[lang][el.dataset.i18n]; });
+  if (P.soft) { els.forEach((el) => { el.textContent = T[lang][el.dataset.i18n]; }); return; }
+  const each = Math.min(0.06, 0.35 / Math.max(1, els.length));
+  els.forEach((el, i) => {
+    const old = el.textContent;
+    el.innerHTML = `<span class="board-line"><span>${old}</span></span>`;
+    const inner = el.querySelector('.board-line > span');
+    gsap.timeline({ delay: i * each })
+      .to(inner, { yPercent: -100, duration: 0.32, ease: 'fold' })
+      .add(() => { inner.textContent = T[lang][el.dataset.i18n]; })
+      .fromTo(inner, { yPercent: 100 }, { yPercent: 0, duration: 0.5, ease: 'thrust', onComplete: () => { el.textContent = T[lang][el.dataset.i18n]; } });
+  });
+}
+$('#lang').addEventListener('click', (e) => { const b = e.target.closest('[data-lang]'); if (b) switchLang(b.dataset.lang); });
+$('#replay').addEventListener('click', () => { window.scrollTo(0, 0); setup(); });
+P.onMode(() => { window.scrollTo(0, 0); setup(); });
+setup();
+</script>
+</body>
+</html>

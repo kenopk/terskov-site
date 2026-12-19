@@ -1,0 +1,78 @@
+{
+  "c": {
+    "ru": "C",
+    "en": "C"
+  },
+  "cpp": {
+    "ru": "C++",
+    "en": "C++"
+  },
+  "esp32": {
+    "ru": "ESP32",
+    "en": "ESP32"
+  },
+  "esp-idf": {
+    "ru": "ESP-IDF",
+    "en": "ESP-IDF"
+  },
+  "qt": {
+    "ru": "Qt",
+    "en": "Qt"
+  },
+  "uart": {
+    "ru": "UART",
+    "en": "UART"
+  },
+  "spi": {
+    "ru": "SPI",
+    "en": "SPI"
+  },
+  "rfid": {
+    "ru": "RFID",
+    "en": "RFID"
+  },
+  "imu": {
+    "ru": "IMU",
+    "en": "IMU"
+  },
+  "ipc-a-610": {
+    "ru": "IPC-A-610",
+    "en": "IPC-A-610"
+  },
+  "pcb": {
+    "ru": "Печатная плата",
+    "en": "PCB"
+  },
+  "drones": {
+    "ru": "Дроны",
+    "en": "Drones"
+  },
+  "russian-mcu": {
+    "ru": "Российский МК",
+    "en": "Russian MCU"
+  },
+  "firmware": {
+    "ru": "Прошивка",
+    "en": "Firmware"
+  },
+  "driver": {
+    "ru": "Драйвер",
+    "en": "Driver"
+  },
+  "simulation": {
+    "ru": "Симуляция",
+    "en": "Simulation"
+  },
+  "teaching": {
+    "ru": "Обучение",
+    "en": "Teaching"
+  },
+  "soldering": {
+    "ru": "Пайка",
+    "en": "Soldering"
+  },
+  "wearable": {
+    "ru": "Носимое",
+    "en": "Wearable"
+  }
+}

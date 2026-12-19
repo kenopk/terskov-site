@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Направление Б: Обтекание. Доска концепта</title>
+<link rel="preload" href="fonts/Geologica-var-cyr-lat.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="board.css">
+</head>
+<body>
+<main class="board">
+
+  <header class="board-head">
+    <div>
+      <h1>Обтекание</h1>
+      <p><strong>Направление Б: ночной полёт к рассвету.</strong> Сайт начинается на высоте, где небо уже тёмное, а под ним светится тонкая линия атмосферы. Вокруг белого дрона течёт воздух: светящиеся линии потока огибают крыло, как дым в аэродинамической трубе. Чем быстрее листаешь, тем быстрее поток и сильнее наклон букв. К контактам над горизонтом встаёт рассвет.</p>
+      <p>Фон, поток и свет считает свой шейдер: без фото и без нейросетей. Дрон на доске — процедурная заглушка из примитивов three.js, не финальная модель.</p>
+    </div>
+    <div class="tokens">
+      <div class="swatches" aria-label="Палитра">
+        <div class="sw" style="background:#0a1426"><b>Небо</b>#0A1426</div>
+        <div class="sw" style="background:#1b2c4a"><b>Сумерки</b>#1B2C4A</div>
+        <div class="sw sw--light" style="background:#9fd8ff"><b>Свечение</b>#9FD8FF</div>
+        <div class="sw sw--light" style="background:#eaf2fa"><b>Иней</b>#EAF2FA</div>
+        <div class="sw sw--light" style="background:#ffc9a3"><b>Рассвет</b>#FFC9A3</div>
+      </div>
+      <div class="specimen" aria-label="Шрифт">
+        <div class="s-name">Терсков</div>
+        <div class="s-fast" aria-hidden="true">Терсков</div>
+        <div class="s-meta">Geologica, OFL. Сверху покой: вес 150, наклон 0. Снизу скорость: наклон −12, заточка углов 100.</div>
+      </div>
+    </div>
+  </header>
+
+  <h2 class="section-title">Сигнатурные анимации</h2>
+  <p class="section-note">Восемь движений, все про полёт и воздух. Кнопки запускают их на макетах ниже. Переключатель «уменьшенное движение» показывает, что остаётся, когда анимации выключены в системе.</p>
+  <ul class="motion-list">
+    <li><h3>Холодный старт</h3><button class="btn-demo" data-act="boot">Запустить</button><p>Один оркестрованный вход: от центра прочерчивается линия горизонта, проступают звёзды и поток, имя «тормозит» из скорости в покой (наклон −12 → 0, вес 100 → 150), из глубины подлетает дрон и включает бортовые огни.</p></li>
+    <li><h3>Поток от скорости</h3><button class="btn-demo" data-act="gust">Порыв</button><p>Скорость прокрутки управляет потоком: штрихи удлиняются и ускоряются, а крупные заголовки наклоняются и «затачиваются» по осям шрифта. На стоянке поток едва дышит.</p></li>
+    <li><h3>Отлёт</h3><button class="btn-demo" data-act="depart">Показать</button><p>С первого экрана дрон уходит вдаль с креном: подъёмные винты останавливаются и встают по балкам, маршевый раскручивается. Поток вокруг него сжимается вместе с ним.</p></li>
+    <li><h3>Характеристики по близости</h3><button class="btn-demo" data-act="chips">Повторить</button><p>Когда дрон близко, рядом проявляются полупрозрачные чипы без линий: из размытия в резкость, по очереди, с полосой света внутри. При отлёте гаснут.</p></li>
+    <li><h3>Конденсация стекла</h3><button class="btn-demo" data-act="condense">Повторить</button><p>Плашка не выезжает, а «запотевает» на месте: размытие фона растёт от 0 до 20 пикселей, стекло густеет, потом проявляется текст.</p></li>
+    <li><h3>Строка в потоке</h3><button class="btn-demo" data-act="row">Показать</button><p>Наведение или фокус на проект: под строкой пробегает линия потока, название наклоняется и сдвигается вперёд.</p></li>
+    <li><h3>Заголовок на ветру</h3><button class="btn-demo" data-act="wind">Повторить</button><p>Буквы заголовков секций приходят справа, против потока, из размытия и наклона, с шагом 26 мс.</p></li>
+    <li><h3>Ночь → рассвет</h3><button class="btn-demo" data-act="dawn">Показать</button><p>Через всю страницу медленно меняется время суток: у контактов горизонт теплеет, звёзды гаснут, поток светлеет.</p></li>
+  </ul>
+  <div class="controls">
+    <label><input type="checkbox" id="rm"> Уменьшенное движение</label>
+    <label><input type="checkbox" id="nogl"> Без WebGL (статичный кадр)</label>
+  </div>
+
+  <!-- ===== Экран 1: герой ===== -->
+  <div class="art-caption"><h2>Герой, 1440 × 900</h2><span>имя на чистом небе, дрон крупно справа, характеристики при приближении</span></div>
+  <div class="frame" data-w="1440" data-h="900">
+    <div class="art art--desk" id="art-hero" data-scene="hero">
+      <canvas class="gl" aria-hidden="true"></canvas>
+      <div class="ui">
+        <nav class="nav glass" aria-label="Основная навигация">
+          <a href="#">Проекты</a><a href="#">Навыки</a><a href="#">Опыт</a><a href="#">Контакты</a>
+          <span class="sep"></span>
+          <span class="lang"><a href="#" aria-current="true">RU</a><a href="#" aria-label="Переключить на английский">EN</a></span>
+          <span class="sep"></span>
+          <button class="pause" type="button"><i></i>Пауза движения</button>
+        </nav>
+        <h1 class="hero-name" data-split aria-label="Александр Терсков"><span class="line">Александр</span><span class="line">Терсков</span></h1>
+        <div class="hero-copy">
+          <p class="role">Embedded-разработчик и проектировщик печатных плат</p>
+          <p class="dir">Дроны и микроконтроллеры: от схемы и трассировки печатной платы до прошивки.</p>
+          <div class="cta"><a class="btn" href="#">Проекты</a><a class="btn btn--ghost" href="#">Контакты</a></div>
+        </div>
+        <div class="chips" aria-label="Характеристики модели">
+          <div class="chip glass" style="--i:0" data-ax="-0.30" data-ay="-0.80"><span class="k">Размах крыла</span><span class="v">[УТОЧНИТЬ]</span></div>
+          <div class="chip glass" style="--i:1" data-ax="0.14" data-ay="-0.80"><span class="k">Подъёмные винты</span><span class="v">[УТОЧНИТЬ]</span></div>
+          <div class="chip glass" style="--i:2" data-ax="0.58" data-ay="-0.80"><span class="k">Полётный контроллер</span><span class="v">[УТОЧНИТЬ]</span></div>
+          <div class="chip glass" style="--i:3" data-ax="-0.42" data-ay="0.56"><span class="k">Маршевый винт</span><span class="v">[УТОЧНИТЬ]</span></div>
+          <div class="chip glass" style="--i:4" data-ax="0.02" data-ay="0.56"><span class="k">Время полёта</span><span class="v">[УТОЧНИТЬ]</span></div>
+          <div class="chip glass" style="--i:5" data-ax="0.46" data-ay="0.56"><span class="k">Крейсерская скорость</span><span class="v">[УТОЧНИТЬ]</span></div>
+          <div class="chip chip--note glass" style="--i:6" data-ax="0.62" data-ay="0.80"><span class="k">модель временная</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="controls" data-for="art-hero">
+    <button class="btn-demo" data-act="boot">Холодный старт</button>
+    <button class="btn-demo" data-act="depart">Отлёт и возврат</button>
+    <button class="btn-demo" data-act="gust">Порыв прокрутки</button>
+    <label>Близость дрона <input type="range" min="0" max="1" step="0.01" value="1" data-param="prox"></label>
+    <label>Скорость прокрутки <input type="range" min="0" max="1" step="0.01" value="0" data-param="vel"></label>
+  </div>
+
+  <!-- ===== Экран 2: проекты ===== -->
+  <div class="art-caption"><h2>Проекты, 1440 × 900</h2><span>стеклянный рельс справа во всю высоту, дрон вдали слева, индекс строками</span></div>
+  <div class="frame" data-w="1440" data-h="900">
+    <div class="art art--desk" id="art-projects" data-scene="projects">
+      <canvas class="gl" aria-hidden="true"></canvas>
+      <div class="ui">
+        <section class="rail rail--right glass" style="left:440px" aria-labelledby="p-h">
+          <div class="projects">
+            <h2 class="sec-h" id="p-h" data-split style="font-size:56px">Проекты</h2>
+            <ul class="index">
+              <li><div class="row" tabindex="0"><span class="t">Полётный контроллер на основе схемотехники Pixhawk</span><span class="tags">Печатная плата, Дроны</span><span class="s">Свой полётный контроллер для дрона. За основу беру схемотехнику Pixhawk. Плата в разработке.</span><span class="st"><i></i>В разработке</span></div></li>
+              <li><a class="row" href="https://github.com/kenopk/fingerprint_module_C1B92150"><span class="t">Вход по отпечатку пальца</span><span class="tags">C, UART, Драйвер</span><span class="s">Пишу на C обмен по UART с модулем отпечатков пальцев: инициализация, приём и передача данных, смена скорости.</span><span class="st"><i></i>В разработке</span></a></li>
+              <li><a class="row" href="https://github.com/kenopk/rfid_door"><span class="t">Доступ по карте</span><span class="tags">ESP32, ESP-IDF, C++, RFID, Драйвер</span><span class="s">Пишу на C++ драйвер RFID-считывателя для ESP32 на ESP-IDF: SPI, регистры, антенна, запрос карты и чтение UID.</span><span class="st"><i></i>В разработке</span></a></li>
+              <li><div class="row" tabindex="0"><span class="t">ter-1</span><span class="tags">Печатная плата, Российский МК</span><span class="s">Отладочная плата на российском микроконтроллере Миландр. В разработке.</span><span class="st"><i></i>В разработке</span></div></li>
+              <li><div class="row" tabindex="0"><span class="t">Прошивка модуля BSync на российском МК К1921ВГ015</span><span class="tags">Российский МК, Прошивка</span><span class="s">Работаю над прошивкой модуля на российском микроконтроллере.</span><span class="st"><i></i>В разработке</span></div></li>
+              <li><div class="row" tabindex="0"><span class="t">Драйверы и примеры для ESP32</span><span class="tags">ESP32, ESP-IDF, C, C++. Репозитории: 4</span><span class="s">Учебные примеры для ESP32 на ESP-IDF: кнопка, датчик температуры, дисплей, SD-карта.</span><span class="st"><i></i>В разработке</span></div></li>
+              <li><a class="row" href="https://github.com/kenopk/ECSimulator"><span class="t">Электронный симулятор схем на Qt</span><span class="tags">C++, Qt, Симуляция</span><span class="s">Симулятор электронных схем на C++ и Qt.</span><span class="st"><i></i>В разработке</span></a></li>
+            </ul>
+            <a class="all" href="#">Все проекты <span>11</span></a>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div class="controls" data-for="art-projects">
+    <button class="btn-demo" data-act="condense">Конденсация стекла</button>
+    <button class="btn-demo" data-act="wind">Заголовок на ветру</button>
+    <button class="btn-demo" data-act="row">Строка в потоке</button>
+  </div>
+
+  <!-- ===== Экран 3: контакты ===== -->
+  <div class="art-caption"><h2>Контакты, 1440 × 900</h2><span>рассвет над горизонтом, рельс слева, крупные ссылки</span></div>
+  <div class="frame" data-w="1440" data-h="900">
+    <div class="art art--desk" id="art-contacts" data-scene="contacts">
+      <canvas class="gl" aria-hidden="true"></canvas>
+      <div class="ui">
+        <section class="rail rail--left glass" aria-labelledby="c-h">
+          <div class="contacts">
+            <h2 class="sec-h" id="c-h" data-split>Контакты</h2>
+            <p class="lead">Пишите на почту или в Telegram. Код лежит на GitHub и GitFlic.</p>
+            <ul class="clist">
+              <li class="big"><span class="k">Почта</span><a href="mailto:terskovsasha06@gmail.com">terskovsasha06@gmail.com</a></li>
+              <li class="big"><span class="k">Telegram</span><a href="https://t.me/kenopk">@kenopk</a></li>
+              <li class="cols">
+                <span class="mid"><span class="k">GitHub</span><a href="https://github.com/kenopk">github.com/kenopk</a></span>
+                <span class="mid"><span class="k">GitFlic</span><a href="https://gitflic.ru/user/kenopk">gitflic.ru/user/kenopk</a></span>
+              </li>
+            </ul>
+            <div class="foot"><span>© 2026 Александр Терсков</span><a href="#">Авторы и лицензии</a><a href="#">Наверх</a></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div class="controls" data-for="art-contacts">
+    <label>Рассвет <input type="range" min="0" max="1" step="0.01" value="0.9" data-param="dawn"></label>
+    <button class="btn-demo" data-act="dawn">Ночь → рассвет</button>
+  </div>
+
+  <!-- ===== Телефон ===== -->
+  <div class="art-caption"><h2>Телефон, 390 × 844</h2><span>герой и начало индекса проектов</span></div>
+  <div class="phone-pair">
+    <div class="frame" data-w="390" data-h="844">
+      <div class="art art--phone" id="art-phone" data-scene="phone">
+        <canvas class="gl" aria-hidden="true"></canvas>
+        <div class="ui">
+          <div class="nav-m"><span class="pill glass">RU <span class="dim">EN</span></span><span class="pill glass">Меню</span></div>
+          <h1 class="hero-name" data-split aria-label="Александр Терсков"><span class="line">Александр</span><span class="line">Терсков</span></h1>
+          <div class="hero-copy">
+            <p class="role">Embedded-разработчик и проектировщик печатных плат</p>
+            <p class="dir">Дроны и микроконтроллеры: от схемы и трассировки печатной платы до прошивки.</p>
+          </div>
+          <div class="chips" aria-label="Характеристики модели">
+            <div class="chip glass" style="--i:0;left:22px;top:704px"><span class="k">Размах крыла</span><span class="v">[УТОЧНИТЬ]</span></div>
+            <div class="chip glass" style="--i:1;left:199px;top:704px"><span class="k">Подъёмные винты</span><span class="v">[УТОЧНИТЬ]</span></div>
+            <div class="chip glass" style="--i:2;left:22px;top:770px"><span class="k">Маршевый винт</span><span class="v">[УТОЧНИТЬ]</span></div>
+            <div class="chip glass" style="--i:3;left:199px;top:770px"><span class="k">Полётный контроллер</span><span class="v">[УТОЧНИТЬ]</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="frame" data-w="390" data-h="844">
+      <div class="art art--phone" id="art-phone-p" data-scene="phone-projects">
+        <canvas class="gl" aria-hidden="true"></canvas>
+        <div class="ui">
+          <section class="projects-m glass" style="--glass-a:.64;--glass-blur:20px;top:300px;border-radius:28px 28px 0 0" aria-label="Проекты">
+            <h2 class="sec-h" data-split>Проекты</h2>
+            <ul class="index">
+              <li><div class="row"><span class="t">Полётный контроллер на основе схемотехники Pixhawk</span><span class="st"><i></i>В разработке</span></div></li>
+              <li><div class="row"><span class="t">Вход по отпечатку пальца</span><span class="st"><i></i>В разработке</span></div></li>
+              <li><div class="row"><span class="t">Доступ по карте</span><span class="st"><i></i>В разработке</span></div></li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+<!-- Исходник: board.js (ES-модуль, импортирует vendor/three.module.js). Собран в один скрипт: ../tools/vite.board.config.mjs -->
+<script src="bundle/board.bundle.js" defer></script>
+</body>
+</html>

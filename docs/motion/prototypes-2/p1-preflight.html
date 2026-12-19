@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ru" data-bg="a">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v2 · p1 · Предполётная проверка → взлёт сцены → имя на скорости → HUD</title>
+<!--
+  Прототип ДВИЖЕНИЯ (system-v2.md: S1, S2, S3-эскиз, S6, S8). Без сети: GSAP 3.15.1 из ./vendor (Standard License, комментарии лицензии сохранены).
+  Загрузка имитируется: события FONTS/SCENE/MODEL/BACKGROUND приходят в случайные моменты (на сайте — реальные события).
+  Дрон — плоский силуэт-заглушка самолётной схемы (VTOL), на сайте это 3D-сцена.
+-->
+<link rel="stylesheet" href="proto.css">
+<style>
+  .pre { position: fixed; inset: 0; z-index: 20; display: grid; grid-template-rows: 1fr auto; padding: 8vh 7vw 9vh; }
+  .pre .glass__bg { background: var(--glass-strong); -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); border-radius: 0; }
+  .pre__list { align-self: center; font: 13px/2 var(--mono); letter-spacing: 0.08em; color: var(--muted); list-style: none; margin: 0; padding: 0; }
+  .pre__list li { display: flex; gap: 18px; opacity: 0; }
+  .pre__list b { color: var(--ink); font-weight: 400; min-width: 12ch; }
+  .pre__list em { font-style: normal; color: var(--accent); }
+  .pre__foot { display: grid; gap: 12px; }
+  .pre__meta { display: flex; justify-content: space-between; font: 12px var(--mono); letter-spacing: 0.1em; color: var(--muted); }
+  .pre__meta .odo { color: var(--ink); }
+  .ruler { display: flex; justify-content: space-between; height: 14px; align-items: stretch; position: relative; }
+  .ruler i { width: 2px; background: var(--ink); opacity: 0.22; transform-origin: 50% 50%; }
+  .ruler i.on { opacity: 1; }
+  .horizon-line { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--ink); transform: scaleX(0); }
+
+  .hero { position: relative; z-index: 5; min-height: 100vh; padding: 20vh 7vw 0; }
+  .name-wrap { position: relative; display: inline-block; }
+  .name { font: 600 clamp(48px, 8.4vw, 132px)/0.95 var(--sans); letter-spacing: -0.02em; margin: 0; }
+  .streak { position: absolute; left: 0; right: 0; top: 0.05em; height: 0.9em; font-size: clamp(48px, 8.4vw, 132px); pointer-events: none; opacity: 0;
+    background: linear-gradient(90deg, transparent 0%, var(--streak) 45%, var(--streak) 55%, transparent 100%); mix-blend-mode: overlay; filter: blur(6px); }
+  html[data-bg="b"] .streak { mix-blend-mode: screen; }
+  .role { font: 400 clamp(18px, 1.7vw, 24px)/1.35 var(--sans); margin: 22px 0 6px; max-width: 34ch; }
+  .tag { font: 13px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .drone { position: fixed; z-index: 4; width: min(68vw, 980px); right: -4vw; top: 30vh; pointer-events: none; color: var(--ink); }
+  .drone svg { width: 100%; height: auto; display: block; }
+  .chip { position: fixed; z-index: 6; }
+  .chip.glass { padding: 10px 14px; border-radius: 12px; font: 11px/1.5 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+  .chip .glass__bg { border-radius: 12px; }
+  .chip b { display: block; font: 15px var(--mono); color: var(--ink); letter-spacing: 0.02em; text-transform: none; }
+  .br { position: absolute; inset: -6px; pointer-events: none; }
+  .br i { position: absolute; width: 10px; height: 10px; border: 1px solid var(--ink); }
+  .br i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; } .br i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+  .br i:nth-child(3) { right: 0; bottom: 0; border-left: 0; border-top: 0; } .br i:nth-child(4) { left: 0; bottom: 0; border-right: 0; border-top: 0; }
+  .spacer { height: 140vh; }
+</style>
+</head>
+<body>
+<div class="atmo" id="atmo"><div class="atmo__scale"><div class="atmo__glow"></div><div class="atmo__fog"></div><div class="atmo__grid"></div><div class="atmo__flow"></div><div class="atmo__horizon" id="horizon"></div></div></div>
+
+<nav class="bar" aria-label="Управление прототипом">
+  <span>Анимации:</span><button data-set-mode="full">полные</button><button data-set-mode="soft">мягкие</button>
+  <span class="sep"></span><span>Фон:</span><button data-set-bg="a">А светлый</button><button data-set-bg="b">Б тёмный</button>
+  <span class="sep"></span><button id="replay" data-magnetic><span data-magnetic-inner>↻ Повторить</span></button>
+</nav>
+<div class="hint" role="status"><span>Анимации уменьшены по настройке системы.</span><button data-hint-full>Включить полные</button><button class="x" aria-label="Закрыть">✕</button></div>
+
+<div class="pre glass" id="pre" aria-hidden="true">
+  <div class="glass__bg"></div>
+  <ul class="pre__list" id="list">
+    <li data-ev="FONTS"><b>FONTS</b><span>шрифты</span><em>ОК</em></li>
+    <li data-ev="SCENE"><b>SCENE</b><span>сцена WebGL</span><em>ОК</em></li>
+    <li data-ev="MODEL"><b>MODEL</b><span>модель VTOL</span><em>ОК</em></li>
+    <li data-ev="BACKGROUND"><b>BACKGROUND</b><span>фон</span><em>ОК</em></li>
+  </ul>
+  <div class="pre__foot">
+    <div class="pre__meta"><span>ПРЕДПОЛЁТНАЯ ПРОВЕРКА</span><span><span id="cnt"></span> %</span></div>
+    <div class="ruler" id="ruler"><span class="horizon-line" id="hline"></span></div>
+  </div>
+</div>
+
+<div class="drone" id="drone" aria-hidden="true">
+  <!-- силуэт-заглушка: квадроплан VTOL (крыло, хвостовые балки, 4 подъёмных винта, толкающий винт) -->
+  <svg viewBox="0 0 800 340" fill="none" stroke="currentColor" stroke-width="2">
+    <path d="M40 150 L760 150 L740 178 L60 178 Z" fill="currentColor" fill-opacity="0.08"/>
+    <path d="M330 120 Q400 92 470 120 L480 210 Q400 232 320 210 Z" fill="currentColor" fill-opacity="0.12"/>
+    <path d="M250 164 L250 300 M550 164 L550 300 M240 300 L560 300"/>
+    <path d="M300 300 L300 270 L500 270 L500 300" />
+    <g id="props"><ellipse cx="250" cy="110" rx="80" ry="7"/><ellipse cx="250" cy="300" rx="80" ry="7"/><ellipse cx="550" cy="110" rx="80" ry="7"/><ellipse cx="550" cy="300" rx="80" ry="7"/></g>
+    <path d="M250 110 L250 164 M550 110 L550 164"/>
+    <path d="M400 232 L400 250 M370 252 L430 252"/>
+  </svg>
+</div>
+<div class="chip glass" id="chip1" style="left:58vw;top:24vh"><div class="glass__bg"></div><div class="br"><i></i><i></i><i></i><i></i></div>Размах<b>[УТОЧНИТЬ]</b></div>
+<div class="chip glass" id="chip2" style="left:84vw;top:66vh"><div class="glass__bg"></div><div class="br"><i></i><i></i><i></i><i></i></div>Схема<b>[УТОЧНИТЬ]</b></div>
+
+<main class="hero">
+  <div class="name-wrap"><h1 class="name" id="name">Александр Терсков</h1><span class="streak" id="streak"></span></div>
+  <p class="role" id="role">Embedded-разработчик и проектировщик печатных плат. Дроны и микроконтроллеры: от схемы до прошивки.</p>
+  <p class="tag" id="tag">от 0 до 100</p>
+</main>
+<div class="spacer"></div>
+
+<div class="hud hud--l" id="hudL"><span>Секция <span id="sec"></span>/06</span><span class="hud__bar"><i id="prog"></i></span></div>
+<div class="hud hud--r" id="hudR"><span>Санкт-Петербург · 59.94 N 30.31 E · <span id="clock"></span></span></div>
+<p class="note">S1 → S2 → S3 → S6 → S8. Прокрутите вниз: дрон уходит вдаль, чипы гаснут первыми. «Мягкие» — режим при системной настройке «уменьшить движение».</p>
+
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/SplitText.min.js"></script><script src="vendor/CustomEase.min.js"></script>
+<script src="proto.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const ruler = $('#ruler');
+for (let i = 0; i < 96; i++) ruler.insertBefore(document.createElement('i'), $('#hline'));
+const ticks = [...ruler.querySelectorAll('i')];
+const cnt = P.odometer($('#cnt'), 3);
+const sec = P.odometer($('#sec'), 2);
+const atmo = $('#atmo');
+P.flow(atmo);
+P.cursor();
+const clock = () => { $('#clock').textContent = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' }).format(new Date()); };
+clock(); setInterval(clock, 60000);
+
+let master, exitTl, idleTw;
+function run() {
+  [master, exitTl, idleTw].forEach((a) => a && a.kill());
+  P.revertAll();
+  window.scrollTo(0, 0);
+  const pre = $('#pre');
+  gsap.set(pre, { clearProps: 'all' }); pre.style.display = 'grid';
+  gsap.set('#list li', { opacity: 0, y: 4 }); ticks.forEach((t) => { t.classList.remove('on'); gsap.set(t, { clearProps: 'transform' }); });
+  gsap.set('#hline', { scaleX: 0, opacity: 1 }); gsap.set(['#name', '#role', '#tag', '#hudL', '#hudR', '#chip1', '#chip2'], { opacity: 0 });
+  gsap.set('#drone', { xPercent: 60, yPercent: -70, scale: 0.35, rotation: -8, opacity: 1 });
+  gsap.set('.atmo__scale', { scale: 1.06 });
+  cnt.to(0, { instant: true }); sec.to(0, { instant: true }); gsap.set('#prog', { scaleX: 0 });
+
+  /* S1: события загрузки в случайные моменты 0,2–1,9 с; прогресс = доля событий + плавный «досчёт» */
+  const evs = ['FONTS', 'SCENE', 'MODEL', 'BACKGROUND'].map((n) => ({ n, t: 0.2 + Math.random() * 1.7 })).sort((a, b) => a.t - b.t);
+  const prog = { v: 0 };
+  master = gsap.timeline();
+  evs.forEach((e, i) => {
+    master.call(() => {
+      gsap.to(`#list li[data-ev="${e.n}"]`, { opacity: 1, y: 0, duration: 0.16, ease: 'tap' });
+      gsap.to(prog, { v: ((i + 1) / evs.length) * 100, duration: 0.45, ease: 'lift', onUpdate: () => {
+        const lit = Math.round((prog.v / 100) * ticks.length); ticks.forEach((t, k) => t.classList.toggle('on', k < lit));
+      } });
+      cnt.to(Math.round(((i + 1) / evs.length) * 100), { duration: P.soft ? 0 : 0.6 });
+    }, null, e.t);
+  });
+  const end = Math.max(0.6, evs[evs.length - 1].t + 0.6) + 0.12;
+  master.add(() => exitPre(), end);
+}
+
+function exitPre() {
+  const pre = $('#pre');
+  const tl = (exitTl = gsap.timeline({ onComplete: () => { pre.style.display = 'none'; } }));
+  if (P.soft) {
+    tl.to(pre, { opacity: 0, duration: 0.3 }).set('.atmo__scale', { scale: 1 }, 0);
+    tl.add(heroIntro(), 0.1);
+    return;
+  }
+  // линейка схлопывается от центра к краям → линия-горизонт → панель уходит вверх
+  tl.to(ticks, { scaleY: 0, duration: 0.35, ease: 'fold', stagger: { each: 0.2 / 48, from: 'center' } }, 0)
+    .to('#hline', { scaleX: 1, duration: 0.6, ease: 'thrust' }, 0.15)
+    .to(pre, { clipPath: 'inset(0 0 100% 0)', duration: 0.8, ease: 'glide' }, 0.5)
+    .to('.atmo__scale', { scale: 1, duration: 1.6, ease: 'arrive' }, 0.5)
+    .fromTo('#horizon', { scaleX: 0.6, opacity: 0 }, { scaleX: 1, opacity: 1, duration: 0.6, ease: 'thrust' }, 0.6);
+  tl.add(heroIntro(), 0.5);
+}
+
+function heroIntro() {
+  const tl = gsap.timeline();
+  if (P.soft) {
+    tl.set('#drone', { xPercent: 0, yPercent: 0, scale: 1, rotation: 0, opacity: 0 })
+      .to('#drone', { opacity: 1, duration: 0.2 }, 0)
+      .add(P.nameSpeed($('#name')), 0.1).set('#name', { opacity: 1 }, 0.1)
+      .fromTo(['#role', '#tag'], { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.3, stagger: 0.08 }, 0.3)
+      .to(['#chip1', '#chip2', '#hudL', '#hudR'], { opacity: 1, duration: 0.3 }, 0.5)
+      .call(() => sec.to(1, { instant: true }), null, 0.5);
+    return tl;
+  }
+  // S3: подлёт крупно справа сверху, тормоз с задиранием носа, подхват
+  tl.to('#drone', { xPercent: 0, yPercent: 0, scale: 1, duration: 2.4, ease: 'arrive' }, 0.4)
+    .to('#drone', { rotation: 3, duration: 0.45, ease: 'tap' }, 1.9)
+    .to('#drone', { rotation: 0, duration: 0.9, ease: 'settle' }, 2.35)
+    // S2: имя на скорости + трасса
+    .set('#name', { opacity: 1 }, 0.9)
+    .add(P.nameSpeed($('#name'), $('#streak')), 0.9)
+    // S6: скан строки роли и метки
+    .set(['#role', '#tag'], { opacity: 1 }, 1.6)
+    .add(P.scanReveal($('#role')), 1.6)
+    .add(P.scanReveal($('#tag'), { duration: 0.5 }), 1.85)
+    // S4: захват чипов
+    .add(lockOn('#chip1'), 2.6).add(lockOn('#chip2'), 2.69)
+    // S8: HUD прочерчивается
+    .fromTo(['#hudL', '#hudR'], { opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0% 0 0)', duration: 0.6, ease: 'draw', stagger: 0.1 }, 3.0)
+    .call(() => sec.to(1), null, 3.0)
+    // висение: медленная орбита
+    .add(() => { idleTw = gsap.fromTo('#drone', { y: 0, x: 0 }, { y: 6, x: 4, duration: 4.5, ease: 'drift', yoyo: true, repeat: -1 }); }, 2.8);
+  return tl;
+}
+
+function lockOn(sel) {
+  const el = $(sel), br = el.querySelector('.br');
+  return gsap.timeline()
+    .fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.01 })
+    .fromTo(br, { scale: 1.35, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.42, ease: 'thrust' }, 0)
+    .fromTo(el.querySelector('.glass__bg'), { opacity: 0 }, { opacity: 1, duration: 0.32, ease: 'thrust' }, 0.08)
+    .fromTo(el, { clipPath: 'inset(-20px 100% -20px -20px)' }, { clipPath: 'inset(-20px -20px -20px -20px)', duration: 0.3, ease: 'thrust' }, 0.12);
+}
+
+/* Отлёт при прокрутке (scrub по hero), чипы уходят первыми */
+ScrollTrigger.create({ id: 'dep', trigger: '.hero', start: 'top top', end: '60% top', scrub: 0.8,
+  animation: gsap.timeline()
+    .to(['#chip2', '#chip1'], { opacity: 0, scale: 1.2, duration: 0.15, stagger: 0.05, ease: 'fold' }, 0)
+    .to('#drone', { scale: 0.3, xPercent: -40, yPercent: -60, rotation: -4, ease: 'glide', duration: 1 }, 0) });
+ScrollTrigger.create({ start: 0, end: 'max', onUpdate: (s) => gsap.set('#prog', { scaleX: s.progress }) });
+
+$('#replay').addEventListener('click', run);
+P.onMode(run);
+run();
+</script>
+</body>
+</html>

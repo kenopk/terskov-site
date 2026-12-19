@@ -1,0 +1,345 @@
+{
+  "name": {
+    "full": {
+      "ru": "Терсков Александр Ильич",
+      "en": "Aleksandr Terskov"
+    },
+    "short": {
+      "ru": "Александр Терсков",
+      "en": "Aleksandr Terskov"
+    }
+  },
+  "role": {
+    "ru": "Embedded-разработчик и проектировщик печатных плат",
+    "en": "Embedded developer and PCB designer"
+  },
+  "direction": {
+    "ru": "Дроны и микроконтроллеры: от схемы и трассировки печатной платы до прошивки.",
+    "en": "Drones and microcontrollers, from the schematic and PCB layout to the firmware."
+  },
+  "zeroToHundred": {
+    "ru": "Делаю устройства своими руками, «от 0 до 100».",
+    "en": "I build devices with my own hands, start to finish."
+  },
+  "zeroToHundredShort": {
+    "ru": "от 0 до 100",
+    "en": "0 to 100"
+  },
+  "russianComponents": {
+    "ru": "Около 70% компонентов на моих платах российского производства.",
+    "en": "About 70% of the components on my boards are made in Russia."
+  },
+  "intro": {
+    "ru": "Проектирую печатные платы и пишу для них прошивки на C, C++ и ассемблере. Работаю с ESP32 и STM32. В колледже заведую учебной мастерской и преподаю.",
+    "en": "I design printed circuit boards and write their firmware in C, C++ and assembly. I work with ESP32 and STM32. At the college I run the training workshop and teach."
+  },
+  "meta": {
+    "title": {
+      "ru": "Александр Терсков · embedded-разработчик и проектировщик печатных плат",
+      "en": "Aleksandr Terskov · Embedded developer and PCB designer"
+    },
+    "description": {
+      "ru": "Embedded-разработчик и проектировщик печатных плат: дроны и микроконтроллеры, ESP32 и STM32, от схемы до прошивки. Около 70% компонентов на платах российские.",
+      "en": "Embedded developer and PCB designer: drones and microcontrollers, ESP32 and STM32, from schematic to firmware. About 70% of my board parts are Russian-made."
+    },
+    "favicon": "assets/images/favicon.svg",
+    "ogImage": null
+  },
+  "domain": null,
+  "resume": null,
+  "background": {
+    "author": "Charles O'Rear",
+    "rightsHolder": "Microsoft",
+    "license": {
+      "ru": "Обои Windows XP «Bliss», автор фотографии Charles O'Rear. Права принадлежат Microsoft, фотография защищена авторским правом и используется без лицензии.",
+      "en": "The Windows XP wallpaper “Bliss”, photographed by Charles O'Rear. Microsoft owns the rights. The photo is protected by copyright and is used here without a license."
+    },
+    "source": "https://en.wikipedia.org/wiki/Bliss_(image)",
+    "intrinsic": {
+      "width": 4510,
+      "height": 2537
+    },
+    "widths": [960, 1280, 1920, 2560, 3840],
+    "sizes": "(max-width: 767px) and (max-aspect-ratio: 16/9) 178vh, (max-aspect-ratio: 203/100) 203vh, 100vw",
+    "layers": {
+      "field": {
+        "pattern": "assets/images/field-{w}.{ext}",
+        "formats": ["avif", "webp", "jpg"]
+      },
+      "sky": {
+        "pattern": "assets/images/sky-{w}.{ext}",
+        "formats": ["avif", "webp"]
+      },
+      "hill": {
+        "pattern": "assets/images/hill-{w}.{ext}",
+        "formats": ["webp", "avif"]
+      }
+    },
+    "portrait": {
+      "media": "(max-aspect-ratio: 1/1)",
+      "intrinsic": {
+        "width": 2720,
+        "height": 3627
+      },
+      "widths": [960, 1280, 1920, 2560],
+      "sizes": "(max-width: 767px) and (max-aspect-ratio: 3/4) 75vh, (min-width: 768px) and (max-aspect-ratio: 86/100) 86vh, 100vw",
+      "layers": {
+        "field": {
+          "pattern": "assets/images/field-portrait-{w}.{ext}",
+          "formats": ["avif", "webp", "jpg"]
+        },
+        "sky": {
+          "pattern": "assets/images/sky-portrait-{w}.{ext}",
+          "formats": ["avif", "webp"]
+        },
+        "hill": {
+          "pattern": "assets/images/hill-portrait-{w}.{ext}",
+          "formats": ["webp", "avif"]
+        }
+      }
+    }
+  },
+  "layout": {
+    "order": ["hero", "ru70", "projects", "skills", "experience", "contacts"],
+    "textSide": {
+      "hero": "left",
+      "ru70": "left",
+      "projects": "right",
+      "skills": "left",
+      "experience": "right",
+      "contacts": "left"
+    },
+    "featuredLimit": 7
+  },
+  "sections": {
+    "skills": {
+      "heading": {
+        "ru": "Навыки",
+        "en": "Skills"
+      },
+      "items": [
+        {
+          "label": {
+            "ru": "Языки",
+            "en": "Languages"
+          },
+          "text": {
+            "ru": "C, C++, ассемблер.",
+            "en": "C, C++, assembly."
+          }
+        },
+        {
+          "label": {
+            "ru": "Платформы",
+            "en": "Platforms"
+          },
+          "text": {
+            "ru": "ESP32, STM32.",
+            "en": "ESP32, STM32."
+          }
+        },
+        {
+          "label": {
+            "ru": "Печатные платы",
+            "en": "PCB design"
+          },
+          "text": {
+            "ru": "Проектирую в EasyEDA, осваиваю Altium Designer.",
+            "en": "I design in EasyEDA and I am learning Altium Designer."
+          }
+        },
+        {
+          "label": {
+            "ru": "Корпуса и робоплатформы",
+            "en": "Enclosures and robot platforms"
+          },
+          "text": {
+            "ru": "Проектирую корпуса и робоплатформы. Моделирую в разных 3D-средах, в том числе в КОМПАС-3D; печатаю корпуса и детали на 3D-принтере.",
+            "en": "I design enclosures and robot platforms. I model in several 3D tools, including KOMPAS-3D, and print enclosures and parts on a 3D printer."
+          }
+        },
+        {
+          "label": {
+            "ru": "Пайка",
+            "en": "Soldering"
+          },
+          "text": {
+            "ru": "Выводной и SMD-монтаж, монтаж и демонтаж элементов на платах. Знаю стандарты IPC-A-600 и IPC-A-610.",
+            "en": "Through-hole and SMD soldering, mounting and removing components on boards. I know the IPC-A-600 and IPC-A-610 standards."
+          }
+        },
+        {
+          "label": {
+            "ru": "Инструменты",
+            "en": "Tools"
+          },
+          "text": {
+            "ru": "VS Code, Visual Studio, ESP-IDF.",
+            "en": "VS Code, Visual Studio, ESP-IDF."
+          }
+        }
+      ]
+    },
+    "experience": {
+      "heading": {
+        "ru": "Опыт",
+        "en": "Experience"
+      },
+      "present": {
+        "ru": "по настоящее время",
+        "en": "present"
+      },
+      "items": [
+        {
+          "org": {
+            "ru": "СПб ГБПОУ «Петровский колледж»",
+            "en": "Petrovsky College, Saint Petersburg"
+          },
+          "position": {
+            "ru": "Заведующий учебной мастерской, преподаватель",
+            "en": "Head of the training workshop, teacher"
+          },
+          "period": {
+            "ru": "март 2026 – по настоящее время",
+            "en": "March 2026 – present"
+          },
+          "start": "2026-03",
+          "end": null,
+          "points": [
+            {
+              "ru": "Преподаю основы алгоритмизации и программирования на C/C++ и техническое обслуживание ПК.",
+              "en": "I teach the fundamentals of algorithms and programming in C/C++, and PC maintenance."
+            },
+            {
+              "ru": "Веду дополнительные курсы: пайка, монтаж и демонтаж элементов на платах; проектирование корпусов в разных средах 3D-моделирования; проектирование робоплатформ.",
+              "en": "I run extra courses: soldering, mounting and removing components on boards; enclosure design in several 3D modeling tools; robot platform design."
+            },
+            {
+              "ru": "Готовлю студентов к чемпионату «Профессионалы» по 3D-моделированию.",
+              "en": "I prepare students for the “Professionals” championship in 3D modeling."
+            },
+            {
+              "ru": "Осматриваю технику в мастерской и слежу, чтобы с ней правильно обращались.",
+              "en": "I inspect the workshop equipment and make sure it is handled properly."
+            },
+            {
+              "ru": "Отвечаю за материально-техническое обеспечение мастерской, в том числе за организацию закупок.",
+              "en": "I am responsible for the workshop's equipment and supplies, including organizing procurement."
+            },
+            {
+              "ru": "Ищу партнёров для колледжа, привлекаю финансовые и материальные средства.",
+              "en": "I look for partners for the college and bring in funding and material resources."
+            }
+          ]
+        },
+        {
+          "org": {
+            "ru": "СПб ГБПОУ «Петровский колледж»",
+            "en": "Petrovsky College, Saint Petersburg"
+          },
+          "position": {
+            "ru": "Техник",
+            "en": "Technician"
+          },
+          "period": {
+            "ru": "январь 2024 – март 2026",
+            "en": "January 2024 – March 2026"
+          },
+          "start": "2024-01",
+          "end": "2026-03",
+          "points": [
+            {
+              "ru": "Первая линия поддержки: типовые неисправности ПК и периферии.",
+              "en": "First-line support: common PC and peripheral faults."
+            }
+          ]
+        }
+      ]
+    },
+    "education": {
+      "heading": {
+        "ru": "Образование",
+        "en": "Education"
+      },
+      "items": [
+        {
+          "org": {
+            "ru": "СПб ГБПОУ «Петровский колледж»",
+            "en": "Petrovsky College, Saint Petersburg"
+          },
+          "specialty": {
+            "ru": "09.02.01 «Компьютерные системы и комплексы»",
+            "en": "09.02.01 Computer Systems and Complexes"
+          },
+          "qualification": {
+            "ru": "Квалификация: техник по компьютерным системам и комплексам",
+            "en": "Qualification: computer systems and complexes technician"
+          },
+          "period": {
+            "ru": "окончил летом 2026 года",
+            "en": "graduated in summer 2026"
+          },
+          "end": "2026"
+        },
+        {
+          "org": {
+            "ru": "Дополнительное образование",
+            "en": "Further training"
+          },
+          "text": {
+            "ru": "Дополнительное профессиональное образование и повышение квалификации по программированию, 3D-моделированию и проектированию печатных плат.",
+            "en": "Continuing professional education and advanced training in programming, 3D modeling and PCB design."
+          }
+        }
+      ]
+    },
+    "contacts": {
+      "heading": {
+        "ru": "Контакты",
+        "en": "Contacts"
+      },
+      "lead": {
+        "ru": "Пишите на почту или в Telegram. Код лежит на GitHub и GitFlic.",
+        "en": "Write to me by email or on Telegram. My code is on GitHub and GitFlic."
+      },
+      "items": [
+        {
+          "id": "email",
+          "label": {
+            "ru": "Почта",
+            "en": "Email"
+          },
+          "value": "terskovsasha06@gmail.com",
+          "url": "mailto:terskovsasha06@gmail.com"
+        },
+        {
+          "id": "telegram",
+          "label": {
+            "ru": "Telegram",
+            "en": "Telegram"
+          },
+          "value": "@kenopk",
+          "url": "https://t.me/kenopk"
+        },
+        {
+          "id": "github",
+          "label": {
+            "ru": "GitHub",
+            "en": "GitHub"
+          },
+          "value": "github.com/kenopk",
+          "url": "https://github.com/kenopk"
+        },
+        {
+          "id": "gitflic",
+          "label": {
+            "ru": "GitFlic",
+            "en": "GitFlic"
+          },
+          "value": "gitflic.ru/user/kenopk",
+          "url": "https://gitflic.ru/user/kenopk"
+        }
+      ]
+    }
+  }
+}

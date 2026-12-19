@@ -1,0 +1,867 @@
+{
+  "_about": "Тексты сайта, вариант Б. Каждый текстовый узел: {ru, en}. Поля, начинающиеся с «_», служебные и на сайт не выводятся. Нейтральные поля (slug, status, tags, links, featured, order, url, value, kind, label у ссылок-репозиториев) не переводятся. Пояснения и спорные места: notes.md.",
+  "site": {
+    "name": {
+      "full": {
+        "ru": "Терсков Александр Ильич",
+        "en": "Aleksandr Terskov"
+      },
+      "short": {
+        "ru": "Александр Терсков",
+        "en": "Aleksandr Terskov"
+      }
+    },
+    "role": {
+      "ru": "Embedded-разработчик и проектировщик печатных плат",
+      "en": "Embedded developer and PCB designer"
+    },
+    "direction": {
+      "ru": "Дроны и микроконтроллеры: от схемы и трассировки печатной платы до прошивки.",
+      "en": "Drones and microcontrollers, from the schematic and PCB layout to the firmware."
+    },
+    "zeroToHundred": {
+      "ru": "Делаю устройства своими руками, «от 0 до 100».",
+      "en": "I build devices with my own hands, start to finish."
+    },
+    "zeroToHundredShort": {
+      "ru": "от 0 до 100",
+      "en": "0 to 100"
+    },
+    "russianComponents": {
+      "ru": "Около 70% компонентов на моих платах российского производства.",
+      "en": "About 70% of the components on my boards are made in Russia."
+    },
+    "intro": {
+      "ru": "Проектирую печатные платы и пишу для них прошивки на C, C++ и ассемблере. Работаю с ESP32 и STM32. В колледже заведую учебной мастерской и преподаю.",
+      "en": "I design printed circuit boards and write their firmware in C, C++ and assembly. I work with ESP32 and STM32. At the college I run the training workshop and teach."
+    },
+    "meta": {
+      "title": {
+        "ru": "Александр Терсков · embedded-разработчик и проектировщик печатных плат",
+        "en": "Aleksandr Terskov · Embedded developer and PCB designer"
+      },
+      "description": {
+        "ru": "Embedded-разработчик и проектировщик печатных плат: дроны и микроконтроллеры, ESP32 и STM32, от схемы до прошивки. Около 70% компонентов на платах российские.",
+        "en": "Embedded developer and PCB designer: drones and microcontrollers, ESP32 and STM32, from schematic to firmware. About 70% of my board parts are Russian-made."
+      }
+    }
+  },
+  "ui": {
+    "nav": {
+      "label": {
+        "ru": "Основная навигация",
+        "en": "Main navigation"
+      },
+      "skipToContent": {
+        "ru": "Перейти к содержанию",
+        "en": "Skip to content"
+      },
+      "about": {
+        "ru": "Обо мне",
+        "en": "About"
+      },
+      "skills": {
+        "ru": "Навыки",
+        "en": "Skills"
+      },
+      "experience": {
+        "ru": "Опыт",
+        "en": "Experience"
+      },
+      "education": {
+        "ru": "Образование",
+        "en": "Education"
+      },
+      "projects": {
+        "ru": "Проекты",
+        "en": "Projects"
+      },
+      "contacts": {
+        "ru": "Контакты",
+        "en": "Contacts"
+      },
+      "menuOpen": {
+        "ru": "Меню",
+        "en": "Menu"
+      },
+      "menuClose": {
+        "ru": "Закрыть меню",
+        "en": "Close menu"
+      }
+    },
+    "buttons": {
+      "allProjects": {
+        "ru": "Все проекты",
+        "en": "All projects"
+      },
+      "openRepo": {
+        "ru": "Открыть репозиторий",
+        "en": "Open repository"
+      },
+      "reposCount": {
+        "ru": "Репозитории: {n}",
+        "en": "Repositories: {n}"
+      },
+      "downloadCv": {
+        "ru": "Скачать резюме (PDF)",
+        "en": "Download CV (PDF)"
+      },
+      "backToTop": {
+        "ru": "Наверх",
+        "en": "Back to top"
+      },
+      "backHome": {
+        "ru": "На главную",
+        "en": "Back to home"
+      },
+      "opensInNewTab": {
+        "ru": "откроется в новой вкладке",
+        "en": "opens in a new tab"
+      }
+    },
+    "langSwitch": {
+      "label": {
+        "ru": "Язык",
+        "en": "Language"
+      },
+      "current": {
+        "ru": "RU",
+        "en": "EN"
+      },
+      "other": {
+        "ru": "EN",
+        "en": "RU"
+      },
+      "ariaToOther": {
+        "ru": "Переключить на английский",
+        "en": "Switch to Russian"
+      }
+    },
+    "projectList": {
+      "heading": {
+        "ru": "Проекты",
+        "en": "Projects"
+      },
+      "allHeading": {
+        "ru": "Все проекты",
+        "en": "All projects"
+      },
+      "colTitle": {
+        "ru": "Проект",
+        "en": "Project"
+      },
+      "colStatus": {
+        "ru": "Статус",
+        "en": "Status"
+      },
+      "colTags": {
+        "ru": "Теги",
+        "en": "Tags"
+      },
+      "repoSoon": {
+        "ru": "Репозиторий скоро",
+        "en": "Repository coming soon"
+      }
+    },
+    "status": {
+      "idea": {
+        "ru": "Идея",
+        "en": "Idea"
+      },
+      "in-progress": {
+        "ru": "В разработке",
+        "en": "In progress"
+      },
+      "done": {
+        "ru": "Завершён",
+        "en": "Finished"
+      }
+    },
+    "scene": {
+      "modelTemporary": {
+        "ru": "Модель временная",
+        "en": "Temporary model"
+      },
+      "modelTemporaryLong": {
+        "ru": "Модель дрона временная, позже её заменит мой дрон.",
+        "en": "This drone model is temporary. I will replace it with my own drone later."
+      },
+      "calloutsHeading": {
+        "ru": "Характеристики модели",
+        "en": "Model specs"
+      },
+      "fallbackNote": {
+        "ru": "Упрощённая сцена: крупная анимация отключена.",
+        "en": "Simplified scene: large animations are off."
+      },
+      "_preloaderNote": "Черновик строк прелоадера-лога UART; формат и порядок за motion-дизайнером.",
+      "preloader": {
+        "line1": {
+          "ru": "uart0: 115200 8N1",
+          "en": "uart0: 115200 8N1"
+        },
+        "line2": {
+          "ru": "загрузка фона",
+          "en": "loading background"
+        },
+        "line3": {
+          "ru": "загрузка модели дрона",
+          "en": "loading drone model"
+        },
+        "line4": {
+          "ru": "старт сцены",
+          "en": "starting scene"
+        }
+      }
+    },
+    "footer": {
+      "copyright": {
+        "ru": "© {year} Александр Терсков",
+        "en": "© {year} Aleksandr Terskov"
+      },
+      "credits": {
+        "ru": "Авторы и лицензии",
+        "en": "Credits and licenses"
+      },
+      "photoNote": {
+        "ru": "Фон: фотография «Bliss», Charles O'Rear, © Microsoft.",
+        "en": "Background: “Bliss” photo by Charles O'Rear, © Microsoft."
+      }
+    }
+  },
+  "pages": {
+    "notFound": {
+      "metaTitle": {
+        "ru": "Страница не найдена · Александр Терсков",
+        "en": "Page not found · Aleksandr Terskov"
+      },
+      "code": {
+        "ru": "404",
+        "en": "404"
+      },
+      "title": {
+        "ru": "Страница не найдена",
+        "en": "Page not found"
+      },
+      "text": {
+        "ru": "По этому адресу ничего нет. Проверьте ссылку или вернитесь на главную.",
+        "en": "There is nothing at this address. Check the link or go back to the home page."
+      }
+    },
+    "credits": {
+      "metaTitle": {
+        "ru": "Авторы и лицензии · Александр Терсков",
+        "en": "Credits and licenses · Aleksandr Terskov"
+      },
+      "title": {
+        "ru": "Авторы и лицензии",
+        "en": "Credits and licenses"
+      },
+      "photoHeading": {
+        "ru": "Фотография фона",
+        "en": "Background photo"
+      },
+      "photoText": {
+        "ru": "Обои Windows XP «Bliss», автор фотографии Charles O'Rear. Права принадлежат Microsoft, фотография защищена авторским правом и используется без лицензии.",
+        "en": "The Windows XP wallpaper “Bliss”, photographed by Charles O'Rear. Microsoft owns the rights. The photo is protected by copyright and is used here without a license."
+      },
+      "modelHeading": {
+        "ru": "3D-модель дрона",
+        "en": "Drone 3D model"
+      },
+      "fontsHeading": {
+        "ru": "Шрифты",
+        "en": "Fonts"
+      },
+      "librariesHeading": {
+        "ru": "Библиотеки",
+        "en": "Libraries"
+      },
+      "_todo": [
+        "Автор, лицензия и ссылка модели, шрифтов и библиотек подставляются из docs/licenses.md после выбора ресурсов (3D-дизайнер, концептолог). Имена авторов и названия лицензий не переводятся."
+      ]
+    }
+  },
+  "sections": {
+    "skills": {
+      "heading": {
+        "ru": "Навыки",
+        "en": "Skills"
+      },
+      "items": [
+        {
+          "label": {
+            "ru": "Языки",
+            "en": "Languages"
+          },
+          "text": {
+            "ru": "C, C++, ассемблер.",
+            "en": "C, C++, assembly."
+          }
+        },
+        {
+          "label": {
+            "ru": "Платформы",
+            "en": "Platforms"
+          },
+          "text": {
+            "ru": "ESP32, STM32.",
+            "en": "ESP32, STM32."
+          }
+        },
+        {
+          "label": {
+            "ru": "Печатные платы",
+            "en": "PCB design"
+          },
+          "text": {
+            "ru": "Проектирую в EasyEDA, осваиваю Altium Designer.",
+            "en": "I design in EasyEDA and I am learning Altium Designer."
+          }
+        },
+        {
+          "label": {
+            "ru": "Корпуса и робоплатформы",
+            "en": "Enclosures and robot platforms"
+          },
+          "text": {
+            "ru": "Проектирую корпуса и робоплатформы. Моделирую в разных 3D-средах, в том числе в КОМПАС-3D; печатаю корпуса и детали на 3D-принтере.",
+            "en": "I design enclosures and robot platforms. I model in several 3D tools, including KOMPAS-3D, and print enclosures and parts on a 3D printer."
+          }
+        },
+        {
+          "label": {
+            "ru": "Пайка",
+            "en": "Soldering"
+          },
+          "text": {
+            "ru": "Выводной и SMD-монтаж, монтаж и демонтаж элементов на платах. Знаю стандарты IPC-A-600 и IPC-A-610.",
+            "en": "Through-hole and SMD soldering, mounting and removing components on boards. I know the IPC-A-600 and IPC-A-610 standards."
+          }
+        },
+        {
+          "label": {
+            "ru": "Инструменты",
+            "en": "Tools"
+          },
+          "text": {
+            "ru": "VS Code, Visual Studio, ESP-IDF.",
+            "en": "VS Code, Visual Studio, ESP-IDF."
+          }
+        }
+      ]
+    },
+    "experience": {
+      "heading": {
+        "ru": "Опыт",
+        "en": "Experience"
+      },
+      "present": {
+        "ru": "по настоящее время",
+        "en": "present"
+      },
+      "items": [
+        {
+          "org": {
+            "ru": "СПб ГБПОУ «Петровский колледж»",
+            "en": "Petrovsky College, Saint Petersburg"
+          },
+          "position": {
+            "ru": "Заведующий учебной мастерской, преподаватель",
+            "en": "Head of the training workshop, teacher"
+          },
+          "period": {
+            "ru": "март 2026 – по настоящее время",
+            "en": "March 2026 – present"
+          },
+          "start": "2026-03",
+          "end": null,
+          "points": [
+            {
+              "ru": "Преподаю основы алгоритмизации и программирования на C/C++ и техническое обслуживание ПК.",
+              "en": "I teach the fundamentals of algorithms and programming in C/C++, and PC maintenance."
+            },
+            {
+              "ru": "Веду дополнительные курсы: пайка, монтаж и демонтаж элементов на платах; проектирование корпусов в разных средах 3D-моделирования; проектирование робоплатформ.",
+              "en": "I run extra courses: soldering, mounting and removing components on boards; enclosure design in several 3D modeling tools; robot platform design."
+            },
+            {
+              "ru": "Готовлю студентов к чемпионату «Профессионалы» по 3D-моделированию.",
+              "en": "I prepare students for the “Professionals” championship in 3D modeling."
+            },
+            {
+              "ru": "Осматриваю технику в мастерской и слежу, чтобы с ней правильно обращались.",
+              "en": "I inspect the workshop equipment and make sure it is handled properly."
+            },
+            {
+              "ru": "Отвечаю за материально-техническое обеспечение мастерской, в том числе за организацию закупок.",
+              "en": "I am responsible for the workshop's equipment and supplies, including organizing procurement."
+            },
+            {
+              "ru": "Ищу партнёров для колледжа, привлекаю финансовые и материальные средства.",
+              "en": "I look for partners for the college and bring in funding and material resources."
+            }
+          ]
+        },
+        {
+          "org": {
+            "ru": "СПб ГБПОУ «Петровский колледж»",
+            "en": "Petrovsky College, Saint Petersburg"
+          },
+          "position": {
+            "ru": "Техник",
+            "en": "Technician"
+          },
+          "period": {
+            "ru": "январь 2024 – март 2026",
+            "en": "January 2024 – March 2026"
+          },
+          "start": "2024-01",
+          "end": "2026-03",
+          "points": [
+            {
+              "ru": "Первая линия поддержки: типовые неисправности ПК и периферии.",
+              "en": "First-line support: common PC and peripheral faults."
+            }
+          ]
+        }
+      ]
+    },
+    "education": {
+      "heading": {
+        "ru": "Образование",
+        "en": "Education"
+      },
+      "items": [
+        {
+          "org": {
+            "ru": "СПб ГБПОУ «Петровский колледж»",
+            "en": "Petrovsky College, Saint Petersburg"
+          },
+          "specialty": {
+            "ru": "09.02.01 «Компьютерные системы и комплексы»",
+            "en": "09.02.01 Computer Systems and Complexes"
+          },
+          "qualification": {
+            "ru": "Квалификация: техник по компьютерным системам и комплексам",
+            "en": "Qualification: computer systems and complexes technician"
+          },
+          "period": {
+            "ru": "окончил летом 2026 года",
+            "en": "graduated in summer 2026"
+          },
+          "end": "2026"
+        },
+        {
+          "org": {
+            "ru": "Дополнительное образование",
+            "en": "Further training"
+          },
+          "text": {
+            "ru": "Дополнительное профессиональное образование и повышение квалификации по программированию, 3D-моделированию и проектированию печатных плат.",
+            "en": "Continuing professional education and advanced training in programming, 3D modeling and PCB design."
+          }
+        }
+      ]
+    },
+    "contacts": {
+      "heading": {
+        "ru": "Контакты",
+        "en": "Contacts"
+      },
+      "lead": {
+        "ru": "Пишите на почту или в Telegram. Код лежит на GitHub и GitFlic.",
+        "en": "Write to me by email or on Telegram. My code is on GitHub and GitFlic."
+      },
+      "items": [
+        {
+          "id": "email",
+          "label": {
+            "ru": "Почта",
+            "en": "Email"
+          },
+          "value": "terskovsasha06@gmail.com",
+          "url": "mailto:terskovsasha06@gmail.com"
+        },
+        {
+          "id": "telegram",
+          "label": {
+            "ru": "Telegram",
+            "en": "Telegram"
+          },
+          "value": "@kenopk",
+          "url": "https://t.me/kenopk"
+        },
+        {
+          "id": "github",
+          "label": {
+            "ru": "GitHub",
+            "en": "GitHub"
+          },
+          "value": "github.com/kenopk",
+          "url": "https://github.com/kenopk"
+        },
+        {
+          "id": "gitflic",
+          "label": {
+            "ru": "GitFlic",
+            "en": "GitFlic"
+          },
+          "value": "gitflic.ru/user/kenopk",
+          "url": "https://gitflic.ru/user/kenopk"
+        }
+      ]
+    }
+  },
+  "tags": {
+    "c": {
+      "ru": "C",
+      "en": "C"
+    },
+    "cpp": {
+      "ru": "C++",
+      "en": "C++"
+    },
+    "esp32": {
+      "ru": "ESP32",
+      "en": "ESP32"
+    },
+    "esp-idf": {
+      "ru": "ESP-IDF",
+      "en": "ESP-IDF"
+    },
+    "qt": {
+      "ru": "Qt",
+      "en": "Qt"
+    },
+    "uart": {
+      "ru": "UART",
+      "en": "UART"
+    },
+    "spi": {
+      "ru": "SPI",
+      "en": "SPI"
+    },
+    "rfid": {
+      "ru": "RFID",
+      "en": "RFID"
+    },
+    "imu": {
+      "ru": "IMU",
+      "en": "IMU"
+    },
+    "ipc-a-610": {
+      "ru": "IPC-A-610",
+      "en": "IPC-A-610"
+    },
+    "pcb": {
+      "ru": "Печатная плата",
+      "en": "PCB"
+    },
+    "drones": {
+      "ru": "Дроны",
+      "en": "Drones"
+    },
+    "russian-mcu": {
+      "ru": "Российский МК",
+      "en": "Russian MCU"
+    },
+    "firmware": {
+      "ru": "Прошивка",
+      "en": "Firmware"
+    },
+    "driver": {
+      "ru": "Драйвер",
+      "en": "Driver"
+    },
+    "simulation": {
+      "ru": "Симуляция",
+      "en": "Simulation"
+    },
+    "teaching": {
+      "ru": "Обучение",
+      "en": "Teaching"
+    },
+    "soldering": {
+      "ru": "Пайка",
+      "en": "Soldering"
+    },
+    "wearable": {
+      "ru": "Носимое",
+      "en": "Wearable"
+    }
+  },
+  "projects": [
+    {
+      "slug": "flight-controller-pixhawk",
+      "order": 10,
+      "featured": true,
+      "title": {
+        "ru": "Полётный контроллер на основе схемотехники Pixhawk",
+        "en": "Flight controller based on Pixhawk schematics"
+      },
+      "summary": {
+        "ru": "Свой полётный контроллер для дрона. За основу беру схемотехнику Pixhawk. Плата в разработке.",
+        "en": "My own flight controller for a drone, based on the Pixhawk schematics. The board is in development."
+      },
+      "status": "in-progress",
+      "tags": [
+        "pcb",
+        "drones"
+      ],
+      "links": [],
+      "_todo": [
+        "что уже сделано (схема, трассировка): нет данных"
+      ]
+    },
+    {
+      "slug": "ter-1",
+      "order": 20,
+      "featured": true,
+      "title": {
+        "ru": "ter-1",
+        "en": "ter-1"
+      },
+      "summary": {
+        "ru": "Отладочная плата на российском микроконтроллере Миландр. В разработке.",
+        "en": "A development board based on a Russian Milandr microcontroller. In development."
+      },
+      "status": "in-progress",
+      "tags": [
+        "pcb",
+        "russian-mcu"
+      ],
+      "links": [],
+      "_todo": [
+        "называть ли модель МК Миландр: см. notes.md, вопрос 2"
+      ]
+    },
+    {
+      "slug": "card-access",
+      "order": 30,
+      "featured": true,
+      "title": {
+        "ru": "Доступ по карте",
+        "en": "Card access"
+      },
+      "summary": {
+        "ru": "Пишу на C++ драйвер RFID-считывателя для ESP32 на ESP-IDF: SPI, регистры, антенна, запрос карты и чтение UID.",
+        "en": "I am writing an RFID reader driver for ESP32 in C++ on ESP-IDF: SPI, registers, antenna, card request and UID reading."
+      },
+      "status": "in-progress",
+      "tags": [
+        "esp32",
+        "esp-idf",
+        "cpp",
+        "rfid",
+        "driver"
+      ],
+      "links": [
+        {
+          "label": "rfid_door",
+          "url": "https://github.com/kenopk/rfid_door",
+          "kind": "repo"
+        }
+      ]
+    },
+    {
+      "slug": "fingerprint-login",
+      "order": 40,
+      "featured": true,
+      "title": {
+        "ru": "Вход по отпечатку пальца",
+        "en": "Fingerprint login"
+      },
+      "summary": {
+        "ru": "Пишу на C обмен по UART с модулем отпечатков пальцев: инициализация, приём и передача данных, смена скорости.",
+        "en": "I am writing UART communication with a fingerprint module in C: initialization, sending and receiving data, baud rate changes."
+      },
+      "status": "in-progress",
+      "tags": [
+        "c",
+        "uart",
+        "driver"
+      ],
+      "links": [
+        {
+          "label": "fingerprint_module_C1B92150",
+          "url": "https://github.com/kenopk/fingerprint_module_C1B92150",
+          "kind": "repo"
+        }
+      ],
+      "_todo": [
+        "платформа (ESP32?) в репозитории исследователем не зафиксирована, поэтому в тексте не указана"
+      ]
+    },
+    {
+      "slug": "bsync-k1921vg015",
+      "order": 50,
+      "featured": true,
+      "title": {
+        "ru": "Прошивка модуля BSync на российском МК К1921ВГ015",
+        "en": "BSync module firmware on the Russian K1921VG015 MCU"
+      },
+      "summary": {
+        "ru": "Работаю над прошивкой модуля на российском микроконтроллере.",
+        "en": "I am working on firmware for a module based on a Russian microcontroller."
+      },
+      "status": "in-progress",
+      "tags": [
+        "russian-mcu",
+        "firmware"
+      ],
+      "links": [],
+      "_todo": [
+        "«прошивка» = пишу свою прошивку или прошиваю модуль (загрузка в МК)? Текст написан нейтрально, уточнить у владельца"
+      ]
+    },
+    {
+      "slug": "ecsimulator",
+      "order": 60,
+      "featured": true,
+      "title": {
+        "ru": "Электронный симулятор схем на Qt",
+        "en": "Electronic circuit simulator in Qt"
+      },
+      "summary": {
+        "ru": "Симулятор электронных схем на C++ и Qt.",
+        "en": "An electronic circuit simulator written in C++ with Qt."
+      },
+      "status": "in-progress",
+      "tags": [
+        "cpp",
+        "qt",
+        "simulation"
+      ],
+      "links": [
+        {
+          "label": "ECSimulator",
+          "url": "https://github.com/kenopk/ECSimulator",
+          "kind": "repo"
+        }
+      ],
+      "_todo": [
+        "что умеет симулятор: содержимое репозитория не проверено, подробности не пишу"
+      ]
+    },
+    {
+      "slug": "soldering-guide-ipc-a-610d",
+      "order": 70,
+      "featured": true,
+      "title": {
+        "ru": "Методичка и лабораторная работа по пайке",
+        "en": "Soldering guide and lab work"
+      },
+      "summary": {
+        "ru": "Методичка и лабораторная работа по пайке на основе стандарта IPC-A-610D.",
+        "en": "A study guide and a lab assignment on soldering, based on the IPC-A-610D standard."
+      },
+      "status": "in-progress",
+      "tags": [
+        "soldering",
+        "ipc-a-610",
+        "teaching"
+      ],
+      "links": []
+    },
+    {
+      "slug": "esp32-examples",
+      "order": 80,
+      "featured": false,
+      "title": {
+        "ru": "Драйверы и примеры для ESP32",
+        "en": "ESP32 drivers and examples"
+      },
+      "summary": {
+        "ru": "Учебные примеры для ESP32 на ESP-IDF: кнопка, датчик температуры, дисплей, SD-карта.",
+        "en": "Learning examples for ESP32 on ESP-IDF: a button, a temperature sensor, a display and an SD card."
+      },
+      "status": "in-progress",
+      "tags": [
+        "esp32",
+        "esp-idf",
+        "c",
+        "cpp"
+      ],
+      "links": [
+        {
+          "label": "ESP-idf_button",
+          "url": "https://github.com/kenopk/ESP-idf_button",
+          "kind": "repo"
+        },
+        {
+          "label": "ESP-IDF_dht11",
+          "url": "https://github.com/kenopk/ESP-IDF_dht11",
+          "kind": "repo"
+        },
+        {
+          "label": "SSD1306_display",
+          "url": "https://github.com/kenopk/SSD1306_display",
+          "kind": "repo"
+        },
+        {
+          "label": "sd_card_reader",
+          "url": "https://github.com/kenopk/sd_card_reader",
+          "kind": "repo"
+        }
+      ]
+    },
+    {
+      "slug": "imu-driver-esp32",
+      "order": 90,
+      "featured": false,
+      "title": {
+        "ru": "Драйвер IMU для ESP32",
+        "en": "IMU driver for ESP32"
+      },
+      "summary": {
+        "ru": "Драйвер инерциального модуля (IMU) для ESP32.",
+        "en": "A driver for an inertial measurement unit (IMU) on ESP32."
+      },
+      "status": "in-progress",
+      "tags": [
+        "esp32",
+        "imu",
+        "driver"
+      ],
+      "links": []
+    },
+    {
+      "slug": "pcb-business-card",
+      "order": 100,
+      "featured": false,
+      "title": {
+        "ru": "Плата-визитка программиста",
+        "en": "Programmer's PCB business card"
+      },
+      "summary": {
+        "ru": "Визитка в виде печатной платы. В разработке.",
+        "en": "A business card made as a printed circuit board. In development."
+      },
+      "status": "in-progress",
+      "tags": [
+        "pcb"
+      ],
+      "links": []
+    },
+    {
+      "slug": "rfid-watch-strap",
+      "order": 110,
+      "featured": false,
+      "title": {
+        "ru": "RFID-чип в ремешке часов",
+        "en": "RFID chip in a watch strap"
+      },
+      "summary": {
+        "ru": "Встраиваю RFID-чип в ремешок часов.",
+        "en": "I am fitting an RFID chip into a watch strap."
+      },
+      "status": "in-progress",
+      "tags": [
+        "rfid",
+        "wearable"
+      ],
+      "links": []
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "title": {
+    "ru": "Доступ по карте",
+    "en": "Card access"
+  },
+  "summary": {
+    "ru": "Пишу на C++ драйвер RFID-считывателя для ESP32 на ESP-IDF: SPI, регистры, антенна, запрос карты и чтение UID.",
+    "en": "I am writing an RFID reader driver for ESP32 in C++ on ESP-IDF: SPI, registers, antenna, card request and UID reading."
+  },
+  "status": "in-progress",
+  "tags": ["esp32", "esp-idf", "cpp", "rfid", "driver"],
+  "links": [
+    {
+      "label": "rfid_door",
+      "url": "https://github.com/kenopk/rfid_door",
+      "kind": "repo"
+    }
+  ],
+  "order": 30,
+  "featured": true
+}

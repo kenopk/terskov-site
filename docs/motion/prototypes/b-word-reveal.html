@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Прототип (б): пословное проявление, ключевой факт, RU/EN</title>
+<!--
+  Прототип движения, не дизайна. Без библиотек и сети, только WAAPI.
+  На сайте разбиение делает GSAP SplitText (type: words, mask: words, aria: auto) с revert() после анимации;
+  здесь — ручное разбиение с той же логикой.
+  Текст-образец собран из фактов ТЗ §2; финальные формулировки — у копирайтера.
+-->
+<style>
+  :root { --bg: #f1f0ec; --ink: #1d1e20; --muted: #6b6c70; --line: #1d1e2033; --accent: #b3261e;
+          --sans: "Arial Narrow", "Helvetica Neue", Arial, sans-serif; --serif: Georgia, "Times New Roman", serif;
+          --mono: "Menlo", "Consolas", "DejaVu Sans Mono", monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--serif); }
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+         padding: 10px 6vw; background: var(--bg); border-bottom: 1px solid var(--line); font: 13px var(--mono); }
+  .bar button, .bar select { font: inherit; padding: 4px 10px; border: 1px solid var(--ink); background: #fff; cursor: pointer; }
+  .lang { position: relative; display: inline-flex; border: 1px solid var(--ink); }
+  .lang button { border: 0; background: transparent; position: relative; z-index: 1; width: 44px; }
+  .lang .ind { position: absolute; top: 0; left: 0; width: 44px; height: 100%; background: var(--ink); }
+  .lang button[aria-pressed="true"] { color: var(--bg); }
+  section { padding: 12vh 6vw; max-width: 1100px; }
+  .meta { display: flex; gap: 14px; align-items: center; font: 13px var(--mono); color: var(--muted); }
+  .rule { flex: 1; height: 1px; background: var(--ink); transform-origin: left center; }
+  h1 { font: 700 clamp(44px, 7vw, 96px)/0.98 var(--sans); text-transform: uppercase; letter-spacing: -0.01em; margin: 28px 0 24px; max-width: 14ch; }
+  p.lead { font-size: clamp(18px, 1.6vw, 22px); line-height: 1.55; max-width: 52ch; margin: 0; }
+  /* маска слова: запас снизу под нижние выносные элементы */
+  .w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+  .w > span, .pw { display: inline-block; will-change: transform; }
+  .keyfact { font: 600 clamp(32px, 4.6vw, 64px)/1.08 var(--sans); max-width: 18ch; margin: 0; }
+  .spacer { height: 70vh; }
+  .note { font: 12px/1.5 var(--mono); color: var(--muted); max-width: 70ch; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button id="replay">Повторить появление</button>
+  <label>кривая <select id="curve"><option value="lift">lift (наша)</option><option value="ease">ease (стандартная, для сравнения)</option></select></label>
+  <label><input type="checkbox" id="rm"> reduced-motion</label>
+  <span class="lang" role="group" aria-label="Язык"><span class="ind" id="ind"></span><button id="ru" aria-pressed="true">RU</button><button id="en" aria-pressed="false">EN</button></span>
+  <span id="live" class="sr-only" aria-live="polite"></span>
+</div>
+
+<section id="s1">
+  <div class="meta"><span id="num" data-k="label"></span><span class="rule" id="rule"></span></div>
+  <h1 id="h" data-k="h"></h1>
+  <p class="lead" id="p" data-k="p"></p>
+</section>
+
+<section>
+  <p class="note">Ниже — ключевой факт с привязкой к прокрутке (scrub 0,6): слова набирают тон от 0,22 до 1 по мере прокрутки. Только opacity.</p>
+  <div class="spacer"></div>
+  <p class="keyfact" id="kf" data-k="kf"></p>
+  <div class="spacer"></div>
+  <div class="spacer"></div>
+</section>
+
+<script>
+const T = {
+  ease: { lift: "cubic-bezier(0.2, 0.86, 0.26, 1)", fold: "cubic-bezier(0.64, 0, 0.78, 0.2)", draw: "cubic-bezier(0.62, 0.04, 0.26, 1)",
+          glide: "cubic-bezier(0.52, 0.02, 0.18, 1)", ease: "ease" },
+  heading: { dur: 900, stagger: 55, maxTotal: 500, fromY: "105%" },
+  paragraph: { dur: 700, total: 500, fromY: "0.45em", afterHeading: 180 },
+  label: { dur: 600 }, rule: { dur: 1000 },
+  lang: { outDur: 220, inDur: 500, inTotal: 350, shift: "6px", indDur: 450 },
+  keyFact: { from: 0.22, scrub: 0.6 }
+};
+const TEXT = {
+  ru: { label: "01 · обо мне",
+        h: "Около 70 % компонентов на моих платах — российские",
+        p: "Проектирую печатные платы в EasyEDA, осваиваю Altium Designer. Пишу на C, C++ и ассемблере под ESP32 и STM32. Корпуса моделирую в КОМПАС-3D и печатаю на 3D-принтере.",
+        kf: "Около 70 % компонентов на моих платах — российского производства." },
+  en: { label: "01 · about",
+        h: "About 70% of the components on my boards are Russian-made",
+        p: "I design PCBs in EasyEDA and am learning Altium Designer. I write C, C++ and assembly for ESP32 and STM32. I model enclosures in KOMPAS-3D and print them on a 3D printer.",
+        kf: "About 70% of the components on my boards are made in Russia." }
+};
+let lang = "ru", running = [];
+const $ = (s) => document.querySelector(s);
+const rm = () => $("#rm").checked || matchMedia("(prefers-reduced-motion: reduce)").matches;
+const curve = () => T.ease[$("#curve").value];
+const words = (t) => t.split(/\s+/).filter(Boolean);
+
+// Разбиение: aria-label на родителе, фрагменты aria-hidden (как SplitText aria:"auto")
+function split(el, masked) {
+  const text = el.dataset.text;
+  el.setAttribute("aria-label", text);
+  el.innerHTML = words(text).map((w) => masked
+    ? `<span class="w" aria-hidden="true"><span>${w}</span></span>`
+    : `<span class="pw" aria-hidden="true">${w}</span>`).join(" ");
+  return [...el.querySelectorAll(masked ? ".w > span" : ".pw")];
+}
+function revert(el) { el.removeAttribute("aria-label"); el.textContent = el.dataset.text; }
+function fill() { for (const el of document.querySelectorAll("[data-k]")) { el.dataset.text = TEXT[lang][el.dataset.k]; el.textContent = el.dataset.text; } }
+const A = (el, kf, o) => { const a = el.animate(kf, { fill: "both", ...o }); running.push(a); return a; };
+
+async function reveal() {
+  running.forEach((a) => a.cancel()); running = [];
+  const h = $("#h"), p = $("#p"), num = $("#num"), rule = $("#rule");
+  if (rm()) {
+    [num, h, p].forEach((el) => { revert(el); A(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "linear" }); });
+    rule.style.transform = "none"; return;
+  }
+  A(num, [{ opacity: 0 }, { opacity: 1 }], { duration: T.label.dur, easing: curve() });
+  A(rule, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: T.rule.dur, easing: T.ease.draw });
+  const hw = split(h, true);
+  const hs = hw.length > 1 ? Math.min(T.heading.stagger, T.heading.maxTotal / (hw.length - 1)) : 0;
+  const ha = hw.map((w, i) => A(w, [{ transform: `translateY(${T.heading.fromY})` }, { transform: "none" }], { duration: T.heading.dur, delay: i * hs, easing: curve() }));
+  const pw = split(p, false);
+  const ps = pw.length > 1 ? T.paragraph.total / (pw.length - 1) : 0;
+  const pa = pw.map((w, i) => A(w, [{ opacity: 0, transform: `translateY(${T.paragraph.fromY})` }, { opacity: 1, transform: "none" }],
+                                     { duration: T.paragraph.dur, delay: T.paragraph.afterHeading + i * ps, easing: curve() }));
+  try { await Promise.all([...ha, ...pa].map((a) => a.finished)); } catch { return; }
+  revert(h); revert(p); // вернуть обычный текст: выделение, перевод, меньше узлов
+}
+
+function moveIndicator(animate) {
+  const btn = $("#" + lang), ind = $("#ind");
+  const x = btn.offsetLeft;
+  if (animate && !rm()) ind.animate([{ transform: getComputedStyle(ind).transform }, { transform: `translateX(${x}px)` }], { duration: T.lang.indDur, easing: T.ease.glide, fill: "forwards" });
+  else ind.style.transform = `translateX(${x}px)`;
+  ind.style.transform = `translateX(${x}px)`;
+}
+
+async function setLang(next) {
+  if (next === lang) return;
+  running.forEach((a) => a.finish()); // незаконченное появление доводим до конца
+  const vis = [...document.querySelectorAll("[data-k]")].filter((el) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
+  lang = next;
+  document.documentElement.lang = lang;
+  $("#ru").setAttribute("aria-pressed", lang === "ru"); $("#en").setAttribute("aria-pressed", lang === "en");
+  moveIndicator(true);
+  if (rm()) { fill(); kfSetup(); announce(); return; }
+  await Promise.all(vis.map((el) => el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateY(-${T.lang.shift})` }],
+                                               { duration: T.lang.outDur, easing: T.ease.fold, fill: "forwards" }).finished));
+  fill(); kfSetup();
+  vis.forEach((el) => {
+    el.getAnimations().forEach((a) => a.cancel());
+    if (el.id === "kf") return; // ключевой факт управляется прокруткой
+    const ws = split(el, false);
+    const s = ws.length > 1 ? T.lang.inTotal / (ws.length - 1) : 0;
+    const as = ws.map((w, i) => w.animate([{ opacity: 0, transform: `translateY(${T.lang.shift})` }, { opacity: 1, transform: "none" }],
+                                          { duration: T.lang.inDur, delay: i * s, easing: T.ease.lift, fill: "both" }));
+    Promise.all(as.map((a) => a.finished)).then(() => revert(el), () => {});
+  });
+  announce();
+}
+function announce() { $("#live").textContent = lang === "ru" ? "Язык: русский" : "Язык: English"; }
+
+// Ключевой факт: scrub по прокрутке (на сайте — ScrollTrigger start "top 75%", end "bottom 45%", scrub 0.6)
+let kfWords = [], kfTarget = 0, kfCur = 0, kfRaf = 0, kfLast = 0;
+function kfSetup() { const el = $("#kf"); kfWords = split(el, false); kfApply(kfCur); }
+function kfProgress() {
+  const r = $("#kf").getBoundingClientRect(), H = innerHeight;
+  const start = H * 0.75, end = H * 0.45; // верх элемента на 75 % → низ элемента на 45 %
+  const total = (r.height + start - end);
+  return Math.min(1, Math.max(0, (start - r.top) / total));
+}
+function kfApply(p) {
+  const n = kfWords.length;
+  kfWords.forEach((w, i) => { const local = Math.min(1, Math.max(0, p * n - i)); w.style.opacity = rm() ? 1 : T.keyFact.from + (1 - T.keyFact.from) * local; });
+}
+function kfTick(now) {
+  const dt = Math.min(0.05, (now - (kfLast || now)) / 1000); kfLast = now;
+  const k = 1 - Math.exp(-dt / (T.keyFact.scrub / 4)); // догоняем цель примерно за scrub секунд
+  kfCur += (kfTarget - kfCur) * k;
+  kfApply(kfCur);
+  if (Math.abs(kfTarget - kfCur) > 0.001) kfRaf = requestAnimationFrame(kfTick); else { kfRaf = 0; kfLast = 0; }
+}
+addEventListener("scroll", () => { kfTarget = kfProgress(); if (!kfRaf) kfRaf = requestAnimationFrame(kfTick); }, { passive: true });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelAnimationFrame(kfRaf); kfRaf = 0; } });
+
+$("#replay").onclick = reveal;
+$("#curve").onchange = reveal;
+$("#rm").onchange = () => { reveal(); kfApply(kfCur); };
+$("#ru").onclick = () => setLang("ru");
+$("#en").onclick = () => setLang("en");
+fill(); kfSetup(); moveIndicator(false);
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(reveal); // разбиение — после загрузки шрифтов
+</script>
+</body>
+</html>

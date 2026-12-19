@@ -1,0 +1,446 @@
+/**
+ * Схемы контента (Zod 4). Единственный источник правды о том, какие поля
+ * допустимы в content/*.json и content/projects/<slug>/project.json.
+ * Тексты интерфейса и страниц живут в content/, здесь — только структура.
+ *
+ * Формат текстов — как у копирайтера (docs/copy/copy.json): каждый текстовый
+ * узел — пара { ru, en }. Ключи, начинающиеся с «_», служебные: схема их
+ * пропускает (`looseNotes`), на сайт они не выводятся.
+ */
+import { z } from 'zod';
+
+/** Маркер «данных нет — уточнить у владельца» (ТЗ §16). */
+export const TODO_MARK = '[УТОЧНИТЬ]';
+/** Все маркеры незавершённого текста; находятся проверкой и показываются как предупреждения. */
+export const DRAFT_MARKERS = ['[УТОЧНИТЬ]', '[ЗАПОЛНИТЬ', '[ЧЕРНОВИК]'] as const;
+export const hasDraftMarker = (s: string) => DRAFT_MARKERS.some((m) => s.includes(m));
+
+export const LANGS = ['ru', 'en'] as const;
+export type Lang = (typeof LANGS)[number];
+
+const text = z.string().trim().min(1, 'пустая строка');
+
+/** Пара «русский + английский»; оба языка обязательны (ТЗ §8, §9). */
+export const i18nText = z.strictObject({ ru: text, en: text });
+export type I18nText = z.infer<typeof i18nText>;
+
+const i18nTextMax = (max: number) =>
+  z.strictObject({
+    ru: text.max(max, `не длиннее ${max} символов`),
+    en: text.max(max, `не длиннее ${max} символов`),
+  });
+
+/**
+ * strictObject, который пропускает служебные ключи «_…» (заметки людей).
+ * Любой другой незнакомый ключ — ошибка (опечатка в имени поля).
+ */
+function strictWithNotes<T extends z.ZodRawShape>(shape: T) {
+  return z.preprocess((v) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+    return Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('_')));
+  }, z.strictObject(shape));
+}
+
+const httpsUrl = z.url({ protocol: /^https$/, error: 'нужен адрес вида https://…' });
+
+/** Путь к файлу внутри репозитория, от корня: «assets/images/…». */
+const repoPath = z
+  .string()
+  .regex(/^assets\/[A-Za-z0-9._\-/{}]+$/, 'путь от корня репозитория, начинается с assets/');
+
+/* ------------------------------------------------------------------ */
+/* project.json                                                        */
+/* ------------------------------------------------------------------ */
+
+export const PROJECT_STATUSES = ['idea', 'in-progress', 'done'] as const;
+export const LINK_KINDS = ['repo', 'demo', 'docs'] as const;
+
+/** Диапазон лет «2025–2026» (короткое тире, как в типографике копирайтера). */
+export const YEAR_RANGE_RE = /^(20\d{2})–(20\d{2})$/;
+
+/**
+ * year — необязательное служебное поле: владелец решил год на сайте не показывать,
+ * только статус (ответы на КТ1, 2026-12-19). Поле можно не указывать или указать null;
+ * если указано — число (2000–2100), диапазон "2025–2026" или "[УТОЧНИТЬ]". На сайт не выводится.
+ */
+export const projectYear = z
+  .union(
+    [
+      z.number().int().min(2000).max(2100),
+      z
+        .string()
+        .regex(YEAR_RANGE_RE)
+        .refine((s) => {
+          const m = YEAR_RANGE_RE.exec(s);
+          return !!m && Number(m[1]) < Number(m[2]);
+        }),
+      z.literal(TODO_MARK),
+    ],
+    { error: `число (2026), диапазон через короткое тире ("2025–2026"), "${TODO_MARK}" или null` },
+  )
+  .nullable()
+  .optional();
+
+export const projectLink = z.strictObject({
+  label: text,
+  url: httpsUrl,
+  kind: z.enum(LINK_KINDS, { error: `одно из: ${LINK_KINDS.join(', ')}` }),
+});
+
+/** Тег — ключ словаря content/tags.json (латиница, цифры, дефис). Неизвестный ключ — предупреждение. */
+const tagKey = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9-]*$/, 'ключ тега из content/tags.json: латиница, цифры, дефис')
+  .max(32, 'тег не длиннее 32 символов');
+
+export const projectSchema = strictWithNotes({
+  title: i18nText,
+  summary: i18nTextMax(160),
+  year: projectYear,
+  status: z.enum(PROJECT_STATUSES, { error: `одно из: ${PROJECT_STATUSES.join(', ')}` }),
+  tags: z.array(tagKey).max(8, 'не больше 8 тегов'),
+  links: z.array(projectLink),
+  order: z.number({ error: 'число' }).finite(),
+  featured: z.boolean({ error: 'true или false' }),
+  cover: repoPath.optional(),
+});
+export type ProjectData = z.infer<typeof projectSchema>;
+export type ProjectLink = z.infer<typeof projectLink>;
+
+/** content/tags.json: { "esp-idf": { "ru": "ESP-IDF", "en": "ESP-IDF" }, … } */
+export const tagsSchema = z.record(tagKey, i18nText);
+export type TagsData = z.infer<typeof tagsSchema>;
+
+/* ------------------------------------------------------------------ */
+/* site.json                                                           */
+/* ------------------------------------------------------------------ */
+
+/** Секции главной (порядок — site.json → layout.order; id совпадают с drone.config.json). */
+export const SECTION_IDS = [
+  'hero',
+  'ru70',
+  'projects',
+  'skills',
+  'experience',
+  'contacts',
+] as const;
+export type SectionId = (typeof SECTION_IDS)[number];
+
+const sectionId = z.enum(SECTION_IDS, { error: `одно из: ${SECTION_IDS.join(', ')}` });
+const textSide = z.enum(['left', 'right', 'center'], { error: 'left, right или center' });
+
+/** Ссылка контакта: https://…, mailto:… или заготовка с маркером [ЗАПОЛНИТЬ…] (выводится текстом). */
+const contactUrl = z
+  .string()
+  .refine(
+    (s) => hasDraftMarker(s) || /^(https:\/\/|mailto:)\S+$/.test(s),
+    'https://…, mailto:… или заготовка с [ЗАПОЛНИТЬ: …]',
+  );
+
+const photoLayer = z.strictObject({
+  /** Шаблон пути: {w} — ширина, {ext} — формат. */
+  pattern: repoPath.refine(
+    (s) => s.includes('{w}') && s.includes('{ext}'),
+    'шаблон должен содержать {w} и {ext}',
+  ),
+  /** Форматы по убыванию предпочтения; последний — запасной для <img>. */
+  formats: z.array(z.enum(['avif', 'webp', 'jpg', 'png'])).min(1),
+});
+
+const photoLayers = z.strictObject({
+  /** Цельный кадр: запасной <img> без WebP/AVIF и статичный кадр. */
+  field: photoLayer,
+  /** Небо (ниже горизонта залито цветом неба). */
+  sky: photoLayer,
+  /** Холм с прозрачностью выше горизонта. */
+  hill: photoLayer,
+});
+
+const intrinsicSize = z.strictObject({ width: z.number().int(), height: z.number().int() });
+
+/**
+ * Набор версий фото для своего кадра (например, портретный 3:4): подключается
+ * в <picture> как <source media> раньше основного набора.
+ */
+const photoSet = z.strictObject({
+  /** Медиазапрос, при котором браузер берёт этот набор: "(max-aspect-ratio: 1/1)". */
+  media: text,
+  intrinsic: intrinsicSize,
+  widths: z.array(z.number().int().positive()).min(1),
+  /** Атрибут sizes для этого набора (ширина картинки при object-fit: cover). */
+  sizes: text,
+  layers: photoLayers,
+});
+
+export const siteSchema = strictWithNotes({
+  name: z.strictObject({ full: i18nText, short: i18nText }),
+  role: i18nText,
+  direction: i18nText,
+  zeroToHundred: i18nText,
+  zeroToHundredShort: i18nText,
+  russianComponents: i18nText,
+  intro: i18nText,
+  meta: z.strictObject({
+    title: i18nText,
+    description: i18nTextMax(160),
+    favicon: repoPath.nullable(),
+    ogImage: repoPath.nullable(),
+  }),
+  /**
+   * Свой домен без https:// и пути, например "terskovalexanderilich.com"; null — GitHub Pages.
+   * При заданном домене сборка берёт SITE_URL = https://<домен>/ и кладёт dist/CNAME
+   * (scripts/site-url.mjs, docs/architecture/README.md «Свой домен»).
+   */
+  domain: z
+    .string()
+    .regex(
+      /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/,
+      'домен без https:// и пути, строчными: terskovalexanderilich.com',
+    )
+    .nullable(),
+  /** PDF-резюме по языкам; null — ссылки на PDF не выводятся (файла ещё нет). */
+  resume: z.strictObject({ ru: repoPath, en: repoPath }).nullable(),
+  background: z.strictObject({
+    author: text,
+    rightsHolder: text,
+    /** Лицензия/права фото (ТЗ §6). */
+    license: i18nText,
+    source: httpsUrl,
+    /** Размер основного кадра (16:9, кроп оригинала). */
+    intrinsic: intrinsicSize,
+    /** Ширины подготовленных версий; больше intrinsic.width не растягиваем. */
+    widths: z.array(z.number().int().positive()).min(1),
+    /** Атрибут sizes основного набора (и imagesizes у preload). */
+    sizes: text.default('100vw'),
+    layers: photoLayers,
+    /** Портретный кадр (3:4): телефоны и планшеты в портрете. */
+    portrait: photoSet.optional(),
+  }),
+  layout: z.strictObject({
+    /** Порядок секций главной страницы; каждая секция не более одного раза. */
+    order: z
+      .array(sectionId)
+      .min(1)
+      .refine((a) => new Set(a).size === a.length, 'секции не должны повторяться'),
+    /** С какой стороны текст секции; дрон уходит в противоположную (ТЗ §6). */
+    textSide: z.partialRecord(sectionId, textSide),
+    /** Сколько проектов показывать на главной (featured, по order). */
+    featuredLimit: z.number().int().min(1).max(20),
+  }),
+  sections: z.strictObject({
+    skills: z.strictObject({
+      heading: i18nText,
+      items: z.array(z.strictObject({ label: i18nText, text: i18nText })).min(1),
+    }),
+    experience: z.strictObject({
+      heading: i18nText,
+      present: i18nText,
+      items: z.array(
+        z.strictObject({
+          org: i18nText,
+          position: i18nText,
+          period: i18nText,
+          start: z.string().regex(/^\d{4}-\d{2}$/, 'ГГГГ-ММ'),
+          end: z
+            .string()
+            .regex(/^\d{4}-\d{2}$/, 'ГГГГ-ММ')
+            .nullable(),
+          points: z.array(i18nText),
+        }),
+      ),
+    }),
+    education: z.strictObject({
+      heading: i18nText,
+      items: z.array(
+        z.strictObject({
+          org: i18nText,
+          specialty: i18nText.optional(),
+          qualification: i18nText.optional(),
+          period: i18nText.optional(),
+          end: z.string().optional(),
+          text: i18nText.optional(),
+        }),
+      ),
+    }),
+    contacts: z.strictObject({
+      heading: i18nText,
+      lead: i18nText,
+      items: z.array(
+        z.strictObject({
+          id: z.enum(['email', 'telegram', 'github', 'gitflic', 'other']),
+          label: i18nText,
+          /** Видимый текст: адрес, ник. Пока данных нет — "[ЗАПОЛНИТЬ: …]". */
+          value: text,
+          url: contactUrl.optional(),
+        }),
+      ),
+    }),
+  }),
+});
+export type SiteData = z.infer<typeof siteSchema>;
+
+/* ------------------------------------------------------------------ */
+/* ui.json — словарь интерфейса (пары ru/en)                            */
+/* ------------------------------------------------------------------ */
+
+const pairs = <K extends string>(keys: readonly K[]) =>
+  strictWithNotes(Object.fromEntries(keys.map((k) => [k, i18nText])) as Record<K, typeof i18nText>);
+
+export const uiSchema = strictWithNotes({
+  nav: pairs([
+    'label',
+    'skipToContent',
+    'about',
+    'skills',
+    'experience',
+    'education',
+    'projects',
+    'contacts',
+    'menuOpen',
+    'menuClose',
+  ]),
+  buttons: pairs([
+    'allProjects',
+    'openRepo',
+    'reposCount',
+    'downloadCv',
+    'backToTop',
+    'backHome',
+    'opensInNewTab',
+  ]),
+  langSwitch: strictWithNotes({
+    label: i18nText,
+    current: i18nText,
+    other: i18nText,
+    ariaToOther: i18nText,
+    /** Самоназвания языков: «Русский», «English» (не переводятся). */
+    names: z.strictObject({ ru: text, en: text }),
+  }),
+  projectList: strictWithNotes({
+    heading: i18nText,
+    allHeading: i18nText,
+    colTitle: i18nText,
+    colStatus: i18nText,
+    colTags: i18nText,
+    repoSoon: i18nText,
+    linkKind: pairs(LINK_KINDS),
+  }),
+  status: pairs(PROJECT_STATUSES),
+  scene: pairs(['modelTemporary', 'modelTemporaryLong', 'calloutsHeading', 'fallbackNote']),
+  preloader: pairs([
+    'status',
+    'boot1',
+    'boot2',
+    'boot',
+    'fonts',
+    'content',
+    'bg',
+    'bgEnv',
+    'gl',
+    'glNo',
+    'model',
+    'modelLate',
+    'motion',
+    'motionSystem',
+    'motionUser',
+    'ready',
+  ]),
+  motion: pairs(['label', 'hint', 'hintAction', 'hintClose']),
+  footer: pairs(['copyright', 'credits', 'photoNote', 'envNote']),
+  pages: strictWithNotes({
+    notFound: pairs(['metaTitle', 'code', 'title', 'text']),
+    credits: pairs([
+      'metaTitle',
+      'metaDescription',
+      'title',
+      'photoHeading',
+      'photoText',
+      'envHeading',
+      'envText',
+      'modelHeading',
+      'fontsHeading',
+      'librariesHeading',
+      'author',
+      'license',
+      'source',
+    ]),
+    projects: pairs(['metaDescription']),
+    root: pairs(['title']),
+  }),
+});
+export type UiData = z.infer<typeof uiSchema>;
+
+/* ------------------------------------------------------------------ */
+/* credits.json — «Авторы и лицензии»                                   */
+/* ------------------------------------------------------------------ */
+
+const textOrI18n = z.union([text, i18nText]);
+
+export const creditsSchema = strictWithNotes({
+  /** Текст о фото фона на странице «Авторы и лицензии»; нет — site.json → background.license. */
+  photo: i18nText.optional(),
+  items: z.array(
+    z.strictObject({
+      kind: z.enum(['model', 'font', 'library', 'other']),
+      title: textOrI18n,
+      author: textOrI18n,
+      license: textOrI18n,
+      /** Источник; у собственной работы может не быть. */
+      url: httpsUrl.optional(),
+      note: i18nText.optional(),
+    }),
+  ),
+});
+export type CreditsData = z.infer<typeof creditsSchema>;
+
+/* ------------------------------------------------------------------ */
+/* drone.config.json — только поля, которые читает страница              */
+/* (файл ведёт 3D-дизайнер; остальное читает сцена)                     */
+/* ------------------------------------------------------------------ */
+
+export const droneForPageSchema = z.object({
+  temporaryLabel: i18nText.optional(),
+  model: z.object({ src: repoPath }).optional(),
+  callouts: z
+    .object({
+      items: z.array(
+        z.object({
+          id: z.string().regex(/^[a-z0-9-]+$/, 'латиница, цифры, дефис'),
+          label: i18nText,
+          value: i18nText,
+          source: z.string().nullable().optional(),
+          side: z.string().optional(),
+        }),
+      ),
+      /** Подложка чипа: альфа 0…1 (полупрозрачная, без blur — ТЗ §4). */
+      style: z.object({ opacity: z.number().min(0).max(1).optional() }).optional(),
+    })
+    .optional(),
+  /**
+   * Атрибуция модели. title/author/license — строка или пара {ru, en};
+   * source необязателен: у собственной модели внешнего источника нет (заявка 3D).
+   */
+  credits: z
+    .object({
+      title: textOrI18n,
+      author: textOrI18n,
+      source: httpsUrl.optional(),
+      license: textOrI18n,
+      licenseUrl: httpsUrl.optional(),
+      changes: i18nText.optional(),
+    })
+    .optional(),
+  /**
+   * Фон WebGL (блок environment, читает src/scene/environment/presets.ts).
+   * Странице нужен только для CSS-фолбэка в пререндере (--env-*), поэтому без схемы.
+   */
+  environment: z.unknown().optional(),
+  fallback: z
+    .object({
+      still: z
+        .object({ src: repoPath, alt: i18nText.optional(), widthVw: z.number().optional() })
+        .optional(),
+    })
+    .optional(),
+});
+export type DroneForPage = z.infer<typeof droneForPageSchema>;

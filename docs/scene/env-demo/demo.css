@@ -1,0 +1,103 @@
+@font-face {
+  font-family: 'Commissioner';
+  src: url('../../../assets/fonts/commissioner/Commissioner-VF.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --z-sky: 0;
+  --z-scene: 3;
+  --ink: var(--env-ink, #f4f6f8);
+  color-scheme: dark light;
+}
+* { box-sizing: border-box; }
+html {
+  background: var(--env-bg, #0a1426);
+  background-attachment: fixed;
+}
+body {
+  margin: 0;
+  font-family: 'Commissioner', sans-serif;
+  color: var(--ink);
+}
+.scene-root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-scene);
+  pointer-events: none;
+}
+.bar {
+  position: fixed;
+  z-index: 10;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(10, 20, 38, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: #f4f6f8;
+  font-size: 14px;
+}
+.bar__title { padding: 0 8px; opacity: 0.7; }
+.bar button {
+  font: inherit;
+  color: inherit;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+}
+.bar button[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.9);
+  color: #15203a;
+}
+.bar button:focus-visible { outline: 2px solid #cc1f5a; outline-offset: 2px; }
+.bar__stats {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+  padding: 0 8px;
+}
+main { position: relative; z-index: 2; }
+.sec {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 120px 6vw 80px;
+}
+.sec--right { align-items: flex-end; }
+.sec--hero { justify-content: flex-end; padding-bottom: 14vh; }
+.name {
+  margin: 0;
+  font-weight: 250;
+  font-size: clamp(56px, 9vw, 148px);
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+}
+.lead { max-width: 34em; font-size: 18px; line-height: 1.5; opacity: 0.85; }
+.glass {
+  max-width: 460px;
+  padding: 28px 32px;
+  border-radius: 20px;
+  background: var(--env-plate, rgba(255, 255, 255, 0.08));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(22px) saturate(1.2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
+}
+.glass h2 { margin: 0 0 8px; font-weight: 400; font-size: 26px; letter-spacing: -0.02em; }
+.glass p { margin: 0; line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) {
+  .bar button { transition: none; }
+}

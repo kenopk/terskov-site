@@ -1,0 +1,15 @@
+{
+  "title": {
+    "ru": "Методичка и лабораторная работа по пайке",
+    "en": "Soldering guide and lab work"
+  },
+  "summary": {
+    "ru": "Методичка и лабораторная работа по пайке на основе стандарта IPC-A-610D.",
+    "en": "A study guide and a lab assignment on soldering, based on the IPC-A-610D standard."
+  },
+  "status": "in-progress",
+  "tags": ["soldering", "ipc-a-610", "teaching"],
+  "links": [],
+  "order": 110,
+  "featured": false
+}

@@ -1,0 +1,15 @@
+{
+  "title": {
+    "ru": "[ЗАПОЛНИТЬ] Название проекта",
+    "en": "[ЗАПОЛНИТЬ] Project title"
+  },
+  "summary": {
+    "ru": "[ЗАПОЛНИТЬ] Одно-два предложения, не длиннее 160 символов.",
+    "en": "[ЗАПОЛНИТЬ] One or two sentences, up to 160 characters."
+  },
+  "status": "in-progress",
+  "tags": ["esp32"],
+  "links": [],
+  "order": 200,
+  "featured": false
+}

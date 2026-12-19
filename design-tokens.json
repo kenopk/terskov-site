@@ -1,0 +1,497 @@
+{
+  "$schema-note": "Дизайн-токены варианта Б, концепция «Предварительная спецификация». Источник истины для CSS-переменных. Роль 3 (концептолог). v0.3.0 — правки после КТ2 (2026-12-19): шрифт Commissioner вместо Onest + Martian Mono, полупрозрачные плашки (glass) без blur, имя над холмом, зона дрона в герое, листы без зазоров. Обоснование и замеры: docs/design/concept.md «Правки после КТ2», docs/design/kt2/.",
+  "version": "0.3.0",
+  "color": {
+    "paper": {
+      "value": "#EEF1F3",
+      "role": "нейтральный 1: фон страницы (телефон ниже героя), основа полупрозрачных плашек glass, текст на ink"
+    },
+    "ink": {
+      "value": "#15203A",
+      "role": "нейтральный 2: весь текст на плашках glass и на фото (имя, только в sky-safe полосе), линии"
+    },
+    "accent": {
+      "value": "#CC1F5A",
+      "role": "единственный акцент «сигнал». Как ТЕКСТ — только на непрозрачной paper (4,73:1). На glass — только декоративно, рядом с текстом, который несёт смысл: метка статуса 7×7 рядом со словом «в разработке», подчёркивание при наведении. Кольцо фокуса — ink (color.derived.focus-on-paper), не accent (accent на glass над тёмным дроном 2,40:1)"
+    },
+    "derived": {
+      "ink-muted": {
+        "value": "#333D54",
+        "was": "#565F72",
+        "from": "ink 86% поверх paper",
+        "role": "вторичный текст. После КТ2 затемнён: на glass 0,72 худший пиксель 4,84:1 (прежний #565F72 — 2,86:1). На paper 9,56:1. Иерархию держат кегль и вес, не серость"
+      },
+      "paper-muted": {
+        "value": "#ADB2BC",
+        "from": "paper 70% поверх ink",
+        "role": "вторичный текст на ink (7,60:1)"
+      },
+      "rule": {
+        "value": "rgb(21 32 58 / 0.18)",
+        "was": "#CBD0D5",
+        "role": "волосяные разделители; полупрозрачный ink одинаково выглядит на paper (≈ #CBD0D5) и на glass"
+      },
+      "focus-on-paper": {
+        "value": "#15203A",
+        "was": "#CC1F5A",
+        "note": "кольцо фокуса на paper и glass — ink (на glass худший 7,21:1; accent там 2,40:1)"
+      },
+      "focus-on-ink": {
+        "value": "#EEF1F3"
+      },
+      "selection-bg": {
+        "value": "#15203A"
+      },
+      "selection-fg": {
+        "value": "#EEF1F3"
+      },
+      "focus-on-glass": {
+        "value": "#15203A",
+        "note": "кольцо 2px ink + отступ 3px; на glass худший 7,21:1"
+      },
+      "glass": {
+        "value": "rgb(238 241 243 / 0.72)",
+        "role": "полупрозрачная плашка: листы, плашка героя, чипы характеристик"
+      },
+      "glass-header": {
+        "value": "rgb(238 241 243 / 0.9)",
+        "role": "плашки шапки (под ними прокручивается текст)"
+      }
+    },
+    "contrast": {
+      "ink/paper": 14.24,
+      "ink-muted/paper": 5.65,
+      "paper-muted/ink": 7.6,
+      "accent/paper": 4.73,
+      "accent/ink (non-text only)": 3.01,
+      "ink on glass 0.72, worst pixel of photo (all frames/widths/formats, 6 viewport cases)": 7.21,
+      "ink on glass 0.72 over black (drone under plate)": 7.21,
+      "accent on glass 0.72, worst (decorative only)": 2.4,
+      "ink on glass 0.90 header over a line of ink text": 11.74,
+      "ink name on photo (Commissioner 140 oblique, glyph pixels, 1920 JPEG, 10 viewports)": 5.39,
+      "ink-muted(#333D54)/paper": 9.56,
+      "ink-muted(#333D54) on glass 0.72, worst": 4.84
+    },
+    "glass": {
+      "note": "Полупрозрачные плашки вместо белых листов (замечание владельца КТ2 №5). Только цвет с альфой, без backdrop-filter и без тени (запрет ТЗ §4). Смешение в sRGB: C = a·paper + (1−a)·фон. Замер по всем пикселям фото и по чёрному (дрон под плашкой): docs/design/tools/plates.py, вывод docs/design/kt2/plates-contrast.txt",
+      "plate": {
+        "value": "rgb(238 241 243 / 0.72)",
+        "alpha": 0.72,
+        "use": "листы секций, плашка героя, чипы характеристик дрона",
+        "token": "--color-glass"
+      },
+      "header": {
+        "value": "rgb(238 241 243 / 0.9)",
+        "alpha": 0.9,
+        "use": "две плашки шапки: под ними прокручивается текст листов, при 0,72 строки просвечивают и шумят",
+        "token": "--color-glass-header"
+      },
+      "minAlpha": {
+        "ink 4.5": 0.57,
+        "ink-muted #333D54 4.5": 0.7,
+        "old ink-muted #565F72 4.5": 0.9,
+        "accent non-text 3.0": 0.81
+      },
+      "overlap": "плашки glass не перекрывают друг друга (двойная альфа даёт полосу другого тона): листы стыкуются встык, зазор 0, нахлёст 0"
+    }
+  },
+  "font": {
+    "family": {
+      "sans": {
+        "value": "'Commissioner', 'Golos Text', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
+        "file": "assets/fonts/commissioner/Commissioner-VF.woff2",
+        "axes": {
+          "wght": [
+            100,
+            900
+          ],
+          "slnt": [
+            -12,
+            0
+          ]
+        },
+        "fontFace": "@font-face { font-family: 'Commissioner'; src: url(Commissioner-VF.woff2) format('woff2'); font-weight: 100 900; font-style: oblique 0deg 12deg; font-display: swap; }",
+        "note": "Commissioner (Kostas Bartsokas), OFL 1.1, google/fonts ofl/commissioner/METADATA.pb: subsets cyrillic, cyrillic-ext, latin, latin-ext, greek. Оси FLAR и VOLM зафиксированы в 0 (инстансер fontTools), подмножество: латиница, латиница-доп., кириллица, кириллица-доп., пунктуация, стрелки, ₽ №. 123 КБ. Наклон — font-style: oblique 12deg (= slnt −12), не font-variation-settings"
+      },
+      "mono": {
+        "value": "'Commissioner', 'Golos Text', 'Segoe UI', Arial, sans-serif",
+        "deprecated": "Martian Mono больше не нужен: колонки года нет, статус и значения — Commissioner с font-variant-numeric: tabular-nums. Переменная --font-mono оставлена как синоним sans, чтобы CSS не ломался; full-stack заменит её на --font-sans. Папки assets/fonts/martian-mono и assets/fonts/onest удалить после того, как full-stack уберёт их @font-face (заявка)"
+      }
+    },
+    "pdf-ttf": {
+      "sans": [
+        "assets/fonts/commissioner/ttf/Commissioner-Thin-Oblique.ttf",
+        "assets/fonts/commissioner/ttf/Commissioner-ExtraLight-Oblique.ttf",
+        "assets/fonts/commissioner/ttf/Commissioner-Light.ttf",
+        "assets/fonts/commissioner/ttf/Commissioner-Regular.ttf",
+        "assets/fonts/commissioner/ttf/Commissioner-Medium.ttf"
+      ]
+    },
+    "display": "swap",
+    "preload": [
+      "assets/fonts/commissioner/Commissioner-VF.woff2"
+    ]
+  },
+  "type": {
+    "note": "Один шрифт — Commissioner. Наклон (oblique 12deg) — только у имени и h2: «скорость» живёт в крупном, текст прямой. Fluid: min при 360px, max при 1920px. weight — ось wght.",
+    "name": {
+      "size": "min(clamp(3rem, 1.2rem + 8vw, 10.5rem), 15.5svh)",
+      "size-phone": "clamp(3rem, 14vw, 4rem)",
+      "weight": 140,
+      "weight-phone": 220,
+      "style": "oblique 12deg",
+      "lineHeight": 0.92,
+      "lineHeight-phone": 1.0,
+      "tracking": "-0.015em",
+      "family": "sans",
+      "use": "имя на первом экране: одна строка от 1024px, ниже — две строки. Слой имени ВЫШЕ холма (z name 2 > hill 1): выносные «р», «д» видны целиком"
+    },
+    "h2": {
+      "size": "clamp(2.25rem, 1.55rem + 3.1vw, 5rem)",
+      "weight": 220,
+      "style": "oblique 12deg",
+      "lineHeight": 1.0,
+      "tracking": "-0.015em",
+      "family": "sans",
+      "use": "заголовок секции"
+    },
+    "h3": {
+      "size": "clamp(1.375rem, 1.17rem + 0.9vw, 2.125rem)",
+      "weight": 380,
+      "style": "normal",
+      "lineHeight": 1.12,
+      "tracking": "-0.01em",
+      "family": "sans",
+      "use": "название проекта, подзаголовок"
+    },
+    "role": {
+      "size": "clamp(1.1875rem, 1.07rem + 0.5vw, 1.5rem)",
+      "weight": 520,
+      "lineHeight": 1.36,
+      "tracking": "-0.005em",
+      "family": "sans",
+      "use": "первая строка плашки героя"
+    },
+    "lead": {
+      "size": "clamp(1.1875rem, 1.07rem + 0.5vw, 1.5rem)",
+      "weight": 400,
+      "lineHeight": 1.36,
+      "tracking": "-0.005em",
+      "family": "sans",
+      "measure": "52ch"
+    },
+    "body": {
+      "size": "clamp(1rem, 0.96rem + 0.18vw, 1.125rem)",
+      "weight": 400,
+      "lineHeight": 1.56,
+      "tracking": "0",
+      "family": "sans",
+      "measure": "62ch"
+    },
+    "small": {
+      "size": "0.875rem",
+      "weight": 460,
+      "lineHeight": 1.45,
+      "tracking": "0.004em",
+      "family": "sans",
+      "measure": "56ch"
+    },
+    "ui": {
+      "size": "0.9375rem",
+      "weight": 500,
+      "lineHeight": 1.2,
+      "tracking": "0.005em",
+      "family": "sans",
+      "use": "навигация, кнопки, переключатель языка"
+    },
+    "data": {
+      "size": "0.8125rem",
+      "weight": 500,
+      "lineHeight": 1.4,
+      "tracking": "0.01em",
+      "family": "sans",
+      "fontFeatures": "'tnum' 1",
+      "use": "статус, подписи чипов. Без капса, без моно"
+    },
+    "data-strong": {
+      "size": "0.9375rem",
+      "weight": 560,
+      "lineHeight": 1.3,
+      "tracking": "0.005em",
+      "family": "sans",
+      "fontFeatures": "'tnum' 1",
+      "use": "значение в чипе характеристики"
+    }
+  },
+  "optical": {
+    "note": "Отступы чернил Commissioner измерены рендером при 1000 ед. (wght 140/220, slnt −12). Для наклонного начертания по сетке выравниваем низ основного штриха. Ключи прежние, чтобы имена CSS-переменных не менялись.",
+    "name-start-А": "0.017em",
+    "h2-start-П-Н-Р": "-0.05em",
+    "h2-start-round-О-С": "-0.075em",
+    "hang-quote-«": "-0.55em",
+    "arrow-↗-optical-raise": "-0.06em"
+  },
+  "space": {
+    "note": "База 4px. Именованные шаги; fluid — для вертикального ритма секций.",
+    "0": "0",
+    "1": "4px",
+    "2": "8px",
+    "3": "12px",
+    "4": "16px",
+    "5": "24px",
+    "6": "32px",
+    "7": "48px",
+    "8": "64px",
+    "9": "96px",
+    "10": "128px",
+    "11": "192px",
+    "12": "256px",
+    "fluid": {
+      "row-y": "clamp(20px, 1.2rem + 0.9vw, 36px)",
+      "block-gap": "clamp(32px, 1.5rem + 2.5vw, 72px)",
+      "section-y": "clamp(96px, 3rem + 10vw, 256px)",
+      "plate-pad": "clamp(20px, 1rem + 1.4vw, 40px)"
+    }
+  },
+  "grid": {
+    "columns": {
+      "base": 4,
+      "md": 8,
+      "lg": 12
+    },
+    "margin": "clamp(20px, 4.5vw, 88px)",
+    "gutter": "clamp(16px, 1.8vw, 32px)",
+    "maxWidth": "1760px",
+    "axis": "Ось «вывода»: граница 4-й и 5-й колонки (lg). Текст секции стартует с неё, когда дрон слева, и заканчивается на ней (кол. 1–8 зеркально), когда дрон справа."
+  },
+  "radius": {
+    "none": "0",
+    "plate": "2px",
+    "control": "2px",
+    "focus": "3px",
+    "mark": "1px"
+  },
+  "line": {
+    "hairline": "1px solid rgb(21 32 58 / 0.18)",
+    "rule": "1px solid #15203A",
+    "hover-underline": "2px solid #CC1F5A",
+    "focus": "2px solid currentFocus, offset 3px",
+    "note": "hairline на glass — ink с альфой 0,18 (color.derived.rule), а не непрозрачный #CBD0D5. Линий-выносок (leader) больше нет; size.callout-dot и z.callouts оставлены до правки CSS (не используются в новой схеме)"
+  },
+  "photo": {
+    "source": {
+      "file": "assets/images/field-source.jpg",
+      "size": [
+        4510,
+        3627
+      ],
+      "note": "оригинал владельца, не менять и не удалять; field-source-1920.jpg — прежний кадр, не основной"
+    },
+    "layers": {
+      "field": "assets/images/field-{960,1280,1920,2560,3840}.{avif,webp,jpg}",
+      "sky": "assets/images/sky-{960,1280,1920,2560,3840}.{avif,webp}",
+      "hill": "assets/images/hill-{960,1280,1920,2560,3840}.{webp,avif}"
+    },
+    "layersPortrait": {
+      "field": "assets/images/field-portrait-{960,1280,1920,2560}.{avif,webp,jpg}",
+      "sky": "assets/images/sky-portrait-{960,1280,1920,2560}.{avif,webp}",
+      "hill": "assets/images/hill-portrait-{960,1280,1920,2560}.{webp,avif}"
+    },
+    "horizon": "assets/images/horizon.json",
+    "frames": {
+      "landscape": {
+        "use": "все экраны, кроме портретных (ширина ≥ высоты); тот же кадр, что был утверждён на КТ1",
+        "cropPx": [
+          0,
+          545,
+          4510,
+          3082
+        ],
+        "aspectHW": 0.56253,
+        "frameH": "max(var(--stage-h), 56.25vw)",
+        "objectPosition": "50% 50%",
+        "nameBaseline": 0.5278,
+        "crestTop": 0.5392,
+        "sizes": "(max-width: 767px) and (max-aspect-ratio: 16/9) 178vh, (max-aspect-ratio: 203/100) 203vh, 100vw",
+        "nameBaselineShiftBelow1024": "-0.24em"
+      },
+      "portrait": {
+        "use": "телефоны и планшеты в портрете: media (max-aspect-ratio: 1/1); вся высота оригинала, вершина холма на ~1/3 ширины видимой части",
+        "media": "(max-aspect-ratio: 1/1)",
+        "cropPx": [
+          227,
+          0,
+          2947,
+          3627
+        ],
+        "aspectHW": 1.33346,
+        "frameH": "max(var(--stage-h), 133.35vw)",
+        "objectPosition": "50% 50%",
+        "nameBaseline": 0.5194,
+        "crestTop": 0.5274,
+        "sizes": "(max-width: 767px) and (max-aspect-ratio: 3/4) 75vh, (min-width: 768px) and (max-aspect-ratio: 86/100) 86vh, 100vw",
+        "nameBaselineShiftBelow1024": "-0.24em"
+      },
+      "fallbackWithoutPortraitSet": {
+        "phoneObjectPosition": "30% 50%",
+        "phoneSizes": "178vh",
+        "note": "если портретный набор не подключён: те же файлы 16:9, контраст тоже проверен (concept.md §6)"
+      }
+    },
+    "skySafeBand": {
+      "large-text": [
+        0.4166,
+        0.5278
+      ],
+      "large-text-portrait": [
+        0.4417,
+        0.5194
+      ],
+      "small-text-x-range-landscape": [
+        0.042,
+        0.52
+      ],
+      "unit": "доля высоты/ширины соответствующего кадра (frames)"
+    },
+    "sun": {
+      "direction": "слева сверху, чуть со стороны камеры (подтверждено по оригиналу 4510×3627)",
+      "threeLightPositionHint": [
+        -1.0,
+        1.25,
+        0.55
+      ],
+      "confidence": "оценка по яркости, ±15°"
+    },
+    "nameNote": "Ниже 1024px имя в две строки, базовая линия поднята на 0,24em от nameBaseline: выносные остаются на небе (иначе «р» над тёмным склоном 3,2:1)"
+  },
+  "z": {
+    "sky": 0,
+    "hill": 1,
+    "name": 2,
+    "scene": 3,
+    "chips": 4,
+    "content": 5,
+    "header": 10,
+    "cursor": 20,
+    "preloader": 30,
+    "skip-link": 40,
+    "callouts": 4
+  },
+  "breakpoint": {
+    "sm": "480px",
+    "md": "768px",
+    "lg": "1024px",
+    "xl": "1440px",
+    "xxl": "1920px"
+  },
+  "size": {
+    "header-plate-h": "44px",
+    "touch-target-min": "44px",
+    "index-row-min-h": "clamp(72px, 3.5rem + 2vw, 104px)",
+    "status-mark": "7px",
+    "chip-pad": "10px 14px",
+    "chip-gap": "8px",
+    "chip-to-drone": "24px",
+    "hero-plate-gap": "24px",
+    "callout-dot": "7px",
+    "hero-plate-gap-compact": "16px"
+  },
+  "hero": {
+    "note": "Композиция первого экрана после КТ2. Доли — от окна (vw/vh). Макеты: docs/design/kt2/hero-*.webp, отчёт hero-mock-report.json",
+    "name": {
+      "baseline": "var(--name-baseline); ниже 1024px − 0.24em",
+      "notCovered": "имя не перекрывают ни плашка, ни дрон, ни чипы: всё остальное держится вне габарита имени + 16px"
+    },
+    "plate": {
+      "top": "calc(var(--name-baseline) + 0.22 * var(--type-name-size) + 24px)",
+      "columns-lg": "1–7",
+      "padding": "28px; при max-height 820px — 22px",
+      "bottom-limit": "≤ 100vh − 32px (проверено 1280×800…2560×1440)"
+    },
+    "droneZone": {
+      "desktop": {
+        "x": [
+          0.42,
+          0.955
+        ],
+        "y": [
+          "шапка + 24px ≈ 0.09",
+          "верх имени − 24px ≈ 0.42"
+        ],
+        "droneBBox": {
+          "width": "0.30vw (до 0.34)",
+          "height": "≤ 0.26vh",
+          "center": [
+            0.74,
+            0.26
+          ],
+          "ndc": [
+            0.48,
+            0.48
+          ]
+        }
+      },
+      "tablet-768": {
+        "x": [
+          0.42,
+          0.955
+        ],
+        "y": [
+          0.09,
+          0.37
+        ],
+        "droneBBox": {
+          "width": "0.30vw",
+          "center": [
+            0.74,
+            0.23
+          ]
+        }
+      },
+      "phone": {
+        "x": [
+          0.05,
+          0.95
+        ],
+        "y": [
+          0.09,
+          0.37
+        ],
+        "droneBBox": {
+          "width": "0.80vw",
+          "height": "≤ 0.19vh",
+          "center": [
+            0.5,
+            0.18
+          ],
+          "ndc": [
+            0.0,
+            0.64
+          ]
+        }
+      }
+    },
+    "chips": {
+      "count": {
+        "desktop": 4,
+        "phone": 2
+      },
+      "placement-desktop": "столбик слева от габарита дрона: правый край = bbox.left − 24px, по вертикали по центру bbox, зазор 8px; не выходит из зоны дрона",
+      "placement-phone": "ряд по центру под дроном, зазор 8px",
+      "show": "появляются, когда дрон «вблизи» (масштаб ≥ 0,8 от героя): opacity 0→1 за 240 мс, сдвиг 6px, по очереди через 60 мс; исчезают при отлёте",
+      "noLines": true,
+      "temporaryLabel": "«модель временная» — последней строкой в последнем чипе, ink-soft"
+    }
+  },
+  "layout": {
+    "note": "Ритм секций без «проплешин» (замечание КТ2 №6). Проплешина — горизонтальная полоса во всю ширину окна выше 8vh, где нет ни плашки, ни текста, ни дрона. Не допускается ни в одном положении прокрутки.",
+    "sectionGap": "0 (все .section + .section)",
+    "sheets": "каждая секция после героя — лист glass; стороны чередуются по site.json layout.textSide (ru70 L, projects R, skills L, experience R, contacts L); ru70 и контакты тоже на листе, не на голом небе",
+    "sheetInnerPad": "var(--space-9) сверху и снизу (96px) — ритм внутри листа, не между листами",
+    "seam": "низ листа = верх следующего, зазор 0, нахлёст 0",
+    "window": "фото без плашки — только в окне сбоку от листа (кол. 1–4 или 9–12), там дрон",
+    "heroToFirstSheet": "первый лист начинается сразу после героя (100vh); полоса между плашкой героя и листом ≤ 64px",
+    "tablet-768-1023": "листы 6 из 8 колонок, стороны чередуются, окно 2 колонки (предложение); если дрон не помещается — листы во всю ширину, дрон между листами не показывать",
+    "phone": "фото только в герое, ниже — paper; листы glass поверх paper = paper"
+  }
+}

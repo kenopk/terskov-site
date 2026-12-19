@@ -1,0 +1,96 @@
+/* Общие стили прототипов движения v2. Это прототип ДВИЖЕНИЯ, не дизайна:
+   цвета, шрифты и стекло — заглушки до решения дизайнеров А/Б (docs/team/board.md).
+   Без сети: системные шрифты. */
+:root {
+  --sans: "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono", monospace;
+  --r: 22px;
+}
+html[data-bg="a"] {
+  --sky-top: #b9cde2; --sky-mid: #e6eef6; --sky-low: #f6f3ee; --glow: rgba(255, 255, 255, 0.9);
+  --ink: #0f1a2e; --muted: #4a5568; --line: rgba(15, 26, 46, 0.22);
+  --glass: rgba(255, 255, 255, 0.42); --glass-strong: rgba(255, 255, 255, 0.62); --edge: rgba(255, 255, 255, 0.95);
+  --streak: rgba(255, 255, 255, 0.95); --grid: rgba(15, 26, 46, 0.08); --accent: #cc1f5a; --veil: rgba(246, 243, 238, 1);
+}
+html[data-bg="b"] {
+  --sky-top: #03050c; --sky-mid: #0b1428; --sky-low: #172544; --glow: rgba(120, 170, 255, 0.35);
+  --ink: #eef3fb; --muted: #9fb0c8; --line: rgba(238, 243, 251, 0.22);
+  --glass: rgba(18, 28, 52, 0.42); --glass-strong: rgba(18, 28, 52, 0.66); --edge: rgba(170, 205, 255, 0.85);
+  --streak: rgba(190, 220, 255, 0.95); --grid: rgba(170, 205, 255, 0.07); --accent: #ff4d7e; --veil: rgba(3, 5, 12, 1);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--sans); color: var(--ink); background: var(--sky-mid); overflow-x: hidden; }
+
+/* Фон-«атмосфера» (заглушка любого фона А/Б): градиент, горизонт, сетка, поток */
+.atmo { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 58%, var(--sky-low) 100%); }
+.atmo__scale { position: absolute; inset: 0; transform-origin: 50% 60%; }
+.atmo__glow { position: absolute; left: -10%; right: -10%; height: 40vh; top: calc(var(--hy, 0.62) * 100vh - 20vh);
+  background: radial-gradient(60% 50% at 50% 50%, var(--glow), transparent 70%); }
+.atmo__horizon { position: absolute; left: 0; right: 0; top: calc(var(--hy, 0.62) * 100vh); height: 1px; background: var(--line); }
+.atmo__grid { position: absolute; inset: 0; opacity: var(--grid-o, 0);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 64px 64px; }
+.atmo__tint { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 160, 90, 0.0), rgba(255, 140, 70, 0.28)); opacity: var(--tint, 0); mix-blend-mode: soft-light; }
+.atmo__fog { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, var(--sky-low) 100%); opacity: var(--fog, 0.15); }
+.atmo__flow { position: absolute; inset: 0; }
+.atmo__flow i { position: absolute; height: 1px; width: 18vw; background: linear-gradient(90deg, transparent, var(--streak), transparent); opacity: 0.0; }
+.atmo__front { position: absolute; left: 0; right: 0; height: 40vh; top: 0; opacity: 0;
+  background: linear-gradient(180deg, transparent, var(--glow) 50%, transparent); }
+
+/* Стекло */
+.glass { position: relative; border-radius: var(--r); isolation: isolate; }
+.glass__bg { position: absolute; inset: 0; border-radius: inherit; background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2); backdrop-filter: blur(20px) saturate(1.2); z-index: -2; }
+.glass__edge { position: absolute; inset: 0; border-radius: inherit; padding: 1px; z-index: -1; pointer-events: none;
+  background: conic-gradient(from var(--ea, 0deg), var(--edge) 0deg, transparent 70deg, transparent 290deg, var(--edge) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.glass__edge-draw { position: absolute; inset: 0; border-radius: inherit; padding: 1px; z-index: -1; pointer-events: none;
+  background: conic-gradient(from -90deg, var(--line) 0deg var(--ed, 0deg), transparent var(--ed, 0deg));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.glass__glare { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; z-index: -1; pointer-events: none; }
+.glass__glare::before { content: ""; position: absolute; width: var(--gs, 60%); aspect-ratio: 1;
+  left: calc(var(--gx, 50) * 1%); top: calc(var(--gy, 50) * 1%); transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255, 255, 255, var(--go, 0)), transparent 65%); }
+
+/* Панель управления прототипом */
+.bar { position: fixed; z-index: 50; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; align-items: center;
+  padding: 6px; border-radius: 999px; font: 12px var(--mono); background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid var(--line); }
+.bar button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.bar button[aria-pressed="true"] { background: var(--ink); color: var(--sky-low); border-color: var(--ink); }
+.bar .sep { width: 1px; height: 18px; background: var(--line); }
+.hint { position: fixed; z-index: 60; top: 64px; left: 50%; transform: translateX(-50%); display: none; gap: 12px; align-items: center;
+  padding: 10px 12px 10px 16px; border-radius: 14px; font: 13px var(--sans); background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid var(--line); }
+.hint.is-on { display: flex; }
+.hint button { font: inherit; border-radius: 999px; padding: 6px 12px; border: 1px solid var(--ink); background: var(--ink); color: var(--sky-low); cursor: pointer; }
+.hint .x { background: transparent; color: var(--ink); border-color: transparent; }
+.note { position: fixed; z-index: 40; left: 16px; bottom: 16px; max-width: 360px; font: 11px/1.45 var(--mono); color: var(--muted); }
+
+/* HUD */
+.hud { position: fixed; z-index: 30; bottom: 18px; font: 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); display: flex; gap: 14px; align-items: center; }
+.hud--l { left: 24px; } .hud--r { right: 24px; }
+.hud__bar { width: 120px; height: 1px; background: var(--line); position: relative; }
+.hud__bar i { position: absolute; inset: 0; background: var(--ink); transform-origin: left; transform: scaleX(0); }
+
+/* Одометр */
+.odo { display: inline-flex; overflow: hidden; height: 1em; line-height: 1em; vertical-align: -0.12em; font-variant-numeric: tabular-nums; }
+.odo__col { display: flex; flex-direction: column; position: relative; }
+.odo__col span { height: 1em; display: block; text-align: center; }
+
+/* Скан */
+.scan-line { position: absolute; top: -0.08em; bottom: -0.08em; width: 1px; background: var(--streak); left: 0; opacity: 0; pointer-events: none;
+  box-shadow: 0 0 12px 2px var(--streak), 0 0 24px 6px var(--glow); }
+.ln { position: relative; display: table; -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--p, 112%) - 12%), transparent var(--p, 112%));
+  mask-image: linear-gradient(90deg, #000 calc(var(--p, 112%) - 12%), transparent var(--p, 112%)); }
+
+/* Прицел курсора */
+.ring { position: fixed; z-index: 70; left: 0; top: 0; width: 28px; height: 28px; margin: -14px 0 0 -14px; border: 1px solid var(--ink);
+  border-radius: 999px; pointer-events: none; opacity: 0; }
+html[data-motion="soft"] .ring { display: none; }
+
+@media (max-width: 760px) { .bar { flex-wrap: wrap; justify-content: center; border-radius: 16px; width: calc(100% - 24px); } .note { display: none; } }

@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Направление А «Эшелон» — доска</title>
+<!-- Собрано tools/build_board.py из content/*.json. Руками не править: правки — в tools/board.template.html. -->
+<link rel="preload" href="fonts/Jost-Italic-VF.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Jost-VF.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: 'Jost'; src: url('fonts/Jost-VF.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Jost'; src: url('fonts/Jost-Italic-VF.woff2') format('woff2'); font-weight: 100 900; font-style: italic; font-display: swap; }
+
+:root {
+  /* Палитра «Эшелон» */
+  --ink: #0B1B36;            /* чернила: весь текст */
+  --paper: #F6F9FD;          /* иней: основа стекла, текст на кнопке */
+  --beacon: #E8343F;         /* маяк: только точка-маяк и активная метка, не текст */
+  --zenith: #2C5DB8;         /* кобальт эшелона (небо в зените, высота 0) */
+  --zenith-high: #183C8C;    /* кобальт на высоте (контакты) */
+  --haze: #EAF1F8;           /* дымка у горизонта */
+  --cloud-shade: #A9BBD3;    /* тень облака */
+  --rule: rgb(11 27 54 / .14);
+  /* Стекло */
+  --glass-bg: rgb(246 249 253 / .60);
+  --glass-bg-strong: rgb(246 249 253 / .74);
+  --glass-filter: blur(28px) saturate(1.35) brightness(1.04);
+  --glass-edge: rgb(255 255 255 / .55);
+  --glass-hi: inset 0 1px 0 rgb(255 255 255 / .75);
+  --glass-shadow: 0 24px 56px -28px rgb(16 40 90 / .45);
+  /* Движение */
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-inout: cubic-bezier(.65, 0, .35, 1);
+  --ease-air: cubic-bezier(.2, .8, .2, 1);
+}
+
+* { box-sizing: border-box; }
+html { background: #DCE5F0; color: var(--ink); font-family: 'Jost', sans-serif; -webkit-font-smoothing: antialiased; }
+body { margin: 0; padding: 48px clamp(16px, 4vw, 64px) 96px; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ——— Оболочка доски (не часть сайта) ——— */
+.board-head { max-width: 1440px; margin: 0 auto 40px; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px 48px; align-items: end; }
+.board-head h1 { margin: 0; font: italic 280 clamp(44px, 6vw, 88px)/0.95 'Jost'; letter-spacing: -0.02em; }
+.board-head p { margin: 0; font-size: 17px; line-height: 1.55; max-width: 62ch; }
+.swatches { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 8px 0 0; list-style: none; }
+.swatches li { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 999px; background: rgb(255 255 255 / .6); font-size: 14px; }
+.swatches i { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(11 27 54 / .12); }
+.toolbar { max-width: 1440px; margin: 0 auto 16px; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; font-size: 15px; }
+.toolbar button { font: 500 15px 'Jost'; padding: 10px 20px; border-radius: 999px; border: 1px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; }
+.toolbar button.primary { background: var(--ink); color: var(--paper); }
+.toolbar label { display: inline-flex; align-items: center; gap: 10px; }
+.toolbar input[type=range] { width: 220px; accent-color: var(--ink); }
+.board-frame { max-width: 1440px; margin: 0 auto 56px; }
+.board-cap { margin: 0 0 12px; font: 500 15px/1.4 'Jost'; display: flex; gap: 12px; align-items: baseline; }
+.board-cap b { font: italic 300 22px 'Jost'; }
+.board-note { margin: 12px 0 0; font-size: 15px; line-height: 1.5; max-width: 80ch; }
+.viewport { position: relative; width: calc(var(--w) * 1px * var(--s, 1)); height: calc(var(--h) * 1px * var(--s, 1)); border-radius: 14px; overflow: hidden; box-shadow: 0 30px 80px -40px rgb(16 40 90 / .55); background: var(--haze); }
+.phone-row { display: flex; gap: 48px; align-items: flex-start; flex-wrap: wrap; }
+.phone-row .viewport { border-radius: 28px; }
+.phone-row .board-note { flex: 1 1 320px; margin: 0; }
+
+/* ——— Экран ——— */
+.screen { position: absolute; left: 0; top: 0; width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); overflow: hidden; transform: scale(var(--s, 1)); transform-origin: 0 0; isolation: isolate; }
+.sky-img, .sky-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sky-img { object-fit: cover; }
+.sky-gl { opacity: 0; transition: opacity .8s ease; }
+.sky-gl.is-live { opacity: 1; }
+.no-gl .sky-gl { display: none; }
+
+/* Стекло: размытие фона + «иней» + кромка и блик */
+.glass { position: absolute; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi), var(--glass-shadow); border-radius: 24px; overflow: hidden; }
+.glass::before { content: ''; position: absolute; inset: 0; background: linear-gradient(118deg, rgb(255 255 255 / .16), rgb(255 255 255 / 0) 52%); pointer-events: none; }
+.glass::after { content: ''; position: absolute; inset: -1px; background: linear-gradient(100deg, transparent 38%, rgb(255 255 255 / .42) 50%, transparent 62%); transform: translateX(-130%); pointer-events: none; }
+.glass.sheen::after { animation: sheen 1.1s var(--ease-inout) both; }
+@keyframes sheen { to { transform: translateX(130%); } }
+.glass--strong { background: var(--glass-bg-strong); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: rgb(246 249 253 / .84); }
+}
+.glass > * { position: relative; }
+
+/* Шапка */
+.hdr { left: 64px; right: 64px; top: 24px; height: 56px; border-radius: 16px; display: flex; align-items: center; gap: 36px; padding: 0 24px; z-index: 20; box-shadow: var(--glass-hi); }
+.hdr__name { font-weight: 500; font-size: 17px; text-decoration: none; margin-right: auto; }
+.hdr__nav { display: flex; gap: 30px; }
+.hdr__link { font-size: 16px; font-weight: 450; text-decoration: none; padding: 6px 0; background: linear-gradient(var(--ink), var(--ink)) 0 100% / 0 2px no-repeat; transition: background-size .35s var(--ease-out); }
+.hdr__link:hover, .hdr__link.is-current { background-size: 100% 2px; }
+.lang { display: flex; gap: 12px; font-size: 15px; font-weight: 500; }
+.lang a { text-decoration: none; padding: 6px 0; }
+.lang a.is-current { box-shadow: inset 0 -2px 0 var(--ink); }
+.hdr__motion { font: 500 15px 'Jost'; color: var(--ink); background: none; border: 0; padding: 6px 0; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.hdr__menu { font: 500 15px 'Jost'; color: var(--ink); background: none; border: 0; padding: 6px 0; }
+.hdr--compact { left: 12px; right: 12px; top: 12px; height: 52px; padding: 0 16px; gap: 16px; }
+.hdr--compact .hdr__name { font-size: 16px; }
+.hdr__right { display: flex; gap: 16px; align-items: center; }
+
+/* Маяк: двойная вспышка, как у проблескового огня самолёта */
+.beacon { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--beacon); box-shadow: 0 0 0 0 rgb(232 52 63 / .35); flex: none; }
+.motion .beacon { animation: strobe 2.4s steps(1, end) infinite; }
+@keyframes strobe { 0% { opacity: 1; box-shadow: 0 0 0 5px rgb(232 52 63 / .22); } 4% { opacity: .35; box-shadow: none; } 9% { opacity: 1; box-shadow: 0 0 0 5px rgb(232 52 63 / .22); } 13%, 100% { opacity: .35; box-shadow: none; } }
+
+/* Рейка разделов: «высотомер» справа — капсула стекла, штрихи чернилами (контраст ≥ 3:1 для элементов управления) */
+.rail { position: absolute; right: 22px; top: 52%; margin: 0; padding: 14px 0; width: 28px; list-style: none; display: grid; justify-items: center; gap: 14px; z-index: 15; border-radius: 14px; background: var(--glass-bg-strong); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi); }
+.rail__tick a { position: relative; display: block; width: 28px; height: 18px; }
+.rail__tick a::before { content: ''; position: absolute; left: 8px; right: 8px; top: 8px; height: 2px; background: var(--ink); border-radius: 1px; opacity: .8; }
+.rail__tick.is-current a::before { left: 10px; right: 10px; top: 5px; height: 8px; border-radius: 50%; background: var(--beacon); opacity: 1; box-shadow: 0 0 0 3px rgb(232 52 63 / .2); }
+.rail__tick span { position: absolute; right: 36px; top: 50%; transform: translate(6px, -50%); opacity: 0; white-space: nowrap; font-size: 14px; font-weight: 500; padding: 6px 14px; border-radius: 999px; background: var(--glass-bg-strong); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); border: 1px solid var(--glass-edge); transition: opacity .25s, transform .35s var(--ease-out); pointer-events: none; }
+.rail__tick a:hover span, .rail__tick a:focus-visible span { opacity: 1; transform: translate(0, -50%); }
+
+/* Дрон-заглушка */
+.drone { position: absolute; z-index: 5; pointer-events: none; }
+.drone--hero { inset: 0; }
+.drone__pose { position: absolute; inset: 0; }
+.drone__pose--cruise { opacity: 0; }
+.drone--hero .drone__pose--cruise { transform: scaleX(-1); } /* в герое дрон уходит вправо-вверх, носом по курсу */
+.drone__svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 18px 24px rgb(16 40 90 / .28)); }
+.motion .drone--hero .drone__pose--near { animation: hover-bob 5.2s ease-in-out infinite; }
+@keyframes hover-bob { 50% { transform: translateY(-5px) rotate(-.4deg); } }
+.motion .part-rotor { animation: rotor .11s linear infinite; }
+@keyframes rotor { 50% { opacity: .55; } }
+.beacon--drone { position: absolute; left: 50.6%; top: 33%; width: 6px; height: 6px; }
+.trail { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: visible; }
+.trail path { fill: none; stroke: url(#trailGrad); stroke-width: 3.5; stroke-linecap: round; }
+.temp-note { position: absolute; z-index: 6; font-size: 13px; font-weight: 450; padding: 4px 12px; border-radius: 999px; background: var(--glass-bg-strong); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); border: 1px solid var(--glass-edge); }
+
+/* Чипы характеристик */
+.chips { position: absolute; margin: 0; padding: 0; list-style: none; z-index: 6; }
+.chips--hero { right: 750px; top: 123px; display: grid; grid-auto-rows: 56px; gap: 10px; }
+.chip { position: relative; border-radius: 14px; padding: 8px 18px 0; display: flex; flex-direction: column; box-shadow: var(--glass-hi); }
+.chip__label { font-size: 13px; font-weight: 450; line-height: 1.2; }
+.chip__value { font-size: 16px; font-weight: 520; line-height: 1.4; font-variant-numeric: tabular-nums; }
+
+/* Имя: Jost Italic, волосяной вес — «воздух», наклон — «скорость» */
+.name { position: absolute; left: 58px; top: 451px; margin: 0; z-index: 8; font: italic 280 148px/1 'Jost'; letter-spacing: -0.015em; white-space: nowrap; }
+.name .w { display: inline-block; white-space: nowrap; }
+.name .ch { display: inline-block; will-change: transform; }
+
+/* Плашка героя */
+.hero-plate { left: 64px; top: 652px; width: 760px; height: 216px; padding: 24px 32px 24px; display: flex; flex-direction: column; z-index: 9; }
+.hero-plate__role { margin: 0; font-size: 24px; line-height: 1.3; font-weight: 520; }
+.hero-plate__lead { margin: 6px 0 0; font-size: 19px; line-height: 1.5; max-width: 60ch; }
+.hero-plate__actions { margin-top: auto; display: flex; gap: 16px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 46px; padding: 0 26px; border-radius: 999px; border: 1px solid var(--ink); font: 500 16px 'Jost'; color: var(--ink); text-decoration: none; background: transparent; cursor: pointer; transition: background-color .3s, color .3s; }
+.btn:hover { background: rgb(11 27 54 / .08); }
+.btn--primary { background: var(--ink); color: var(--paper); }
+.btn--primary:hover { background: #1A2E52; }
+.btn--small { height: 40px; padding: 0 20px; font-size: 15px; }
+
+/* Листы */
+.sheet { z-index: 9; }
+.h2 { margin: 0; font: italic 300 72px/1 'Jost'; letter-spacing: -0.02em; }
+.h2--xl { font-size: 96px; }
+.lead { margin: 0; font-size: 21px; line-height: 1.45; max-width: 52ch; }
+.statement { margin: 0; font: 300 44px/1.18 'Jost'; letter-spacing: -0.01em; max-width: 20ch; }
+.ru70__text { position: absolute; left: 40px; bottom: 40px; margin: 0; font-size: 22px; line-height: 1.4; max-width: 60ch; }
+
+/* Индекс проектов */
+.plist { list-style: none; margin: 28px 0 0; padding: 0; border-bottom: 1px solid var(--rule); }
+.prow { border-top: 1px solid var(--rule); position: relative; }
+.prow__head { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 24px; padding: 13px 0 14px; align-items: start; }
+.prow__title { font-size: 24px; line-height: 1.25; font-weight: 450; max-width: 30ch; transition: transform .5s var(--ease-out), font-weight .3s; }
+.prow__status { display: inline-flex; gap: 10px; align-items: center; font-size: 15px; font-weight: 500; padding-top: 5px; }
+.prow__status .beacon { opacity: 0; transition: opacity .3s; }
+.prow__body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .55s var(--ease-out); }
+.prow__body > div { overflow: hidden; }
+.prow__summary { margin: 0; font-size: 17px; line-height: 1.45; max-width: 62ch; }
+.prow__link, .prow__soon { display: inline-flex; gap: 8px; align-items: center; margin: 10px 0 18px; font-size: 16px; font-weight: 540; text-decoration: none; }
+.prow::before { content: ''; position: absolute; inset: -1px -24px; border-radius: 16px; background: rgb(255 255 255 / .5); box-shadow: inset 0 1px 0 rgb(255 255 255 / .8); opacity: 0; transition: opacity .35s; z-index: -1; }
+.prow.is-open::before, .prow:hover::before { opacity: 1; }
+.prow.is-open + .prow, .prow:hover + .prow, .prow.is-open, .prow:hover { border-top-color: transparent; }
+.prow.is-open .prow__title, .prow:hover .prow__title { transform: translateX(12px); }
+.prow.is-open .prow__title { font-weight: 540; }
+.prow.is-open .prow__status .beacon { opacity: 1; }
+.prow.is-open .prow__body { grid-template-rows: 1fr; }
+.prow.is-open .prow__body > div { padding-left: 12px; }
+.ico-out { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* Контакты */
+.clist { list-style: none; margin: 44px 0 0; padding: 0; border-bottom: 1px solid var(--rule); }
+.clist li { border-top: 1px solid var(--rule); }
+.crow { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 24px; padding: 16px 0 18px; text-decoration: none; }
+.crow__label { font-size: 15px; font-weight: 500; grid-column: 1; }
+.crow__value { font-size: 34px; font-weight: 400; line-height: 1.25; grid-column: 1; transition: transform .5s var(--ease-out); }
+.crow .ico-out { grid-column: 2; grid-row: 1 / 3; width: 22px; height: 22px; transition: transform .5s var(--ease-out); }
+.crow:hover .crow__value { transform: translateX(10px); }
+.crow:hover .ico-out { transform: translate(4px, -4px); }
+.sheet-foot { position: absolute; left: 44px; right: 44px; bottom: 24px; display: flex; align-items: center; gap: 40px; font-size: 15px; font-weight: 450; }
+.sheet-foot a { text-decoration: none; }
+.sheet-foot .btn { margin-left: auto; }
+
+/* Облачный «пробой» заставки */
+.whiteout { position: absolute; inset: -10%; z-index: 30; pointer-events: none; opacity: 0; background: radial-gradient(120% 80% at 50% 60%, #FFFFFF 0%, #F3F7FC 45%, #DDE8F5 100%); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+
+/* Телефон */
+.screen--phone .drone { z-index: 5; }
+.screen--phone .chips--hero { right: auto; left: 16px; top: 286px; display: flex; gap: 8px; }
+.screen--phone .chip { height: 48px; padding: 6px 14px 0; border-radius: 12px; }
+.screen--phone .chip__label { font-size: 12px; }
+.screen--phone .chip__value { font-size: 14px; }
+.screen--phone .name { left: 14px; top: 365px; font-size: 66px; line-height: .98; font-weight: 300; white-space: normal; }
+.screen--phone .hero-plate { left: 12px; top: 520px; width: 366px; height: 308px; padding: 20px 18px 18px; border-radius: 20px; }
+.screen--phone .hero-plate__role { font-size: 19px; }
+.screen--phone .hero-plate__lead { font-size: 16px; }
+.screen--phone .hero-plate__actions { flex-direction: column; gap: 10px; }
+.screen--phone .btn { width: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .prow__body, .prow__title, .crow__value, .glass::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="trailGrad" x1="0" y1="0" x2="1" y2="0" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="trailGradR" x1="1" y1="0" x2="0" y2="0" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+</svg>
+
+<header class="board-head">
+  <h1>Направление А<br>«Эшелон»</h1>
+  <p>Сайт — это набор высоты. На первом экране белый VTOL висит рядом, над облачным морем, по которому бежит волна сканирования. Прокрутка — подъём: облака уходят вниз, небо густеет до кобальта, дрон переходит в марш и улетает к горизонту, оставляя след, который тянется через все разделы. Текст лежит на стекле «иней» с размытием. Шрифт — Jost: волосяной курсив для имени и заголовков, прямой для текста.</p>
+  <ul class="swatches" aria-label="Палитра">
+    <li><i style="background:#2C5DB8"></i>Кобальт эшелона #2C5DB8</li>
+    <li><i style="background:#183C8C"></i>Кобальт на высоте #183C8C</li>
+    <li><i style="background:#EAF1F8"></i>Дымка #EAF1F8</li>
+    <li><i style="background:#A9BBD3"></i>Тень облака #A9BBD3</li>
+    <li><i style="background:#F6F9FD"></i>Иней (стекло 60 %) #F6F9FD</li>
+    <li><i style="background:#0B1B36"></i>Чернила #0B1B36</li>
+    <li><i style="background:#E8343F"></i>Маяк #E8343F (не текст)</li>
+  </ul>
+</header>
+
+<div class="toolbar" role="group" aria-label="Управление доской">
+  <button type="button" class="primary" data-act="intro">Проиграть заставку</button>
+  <label>Прокрутка героя <input type="range" min="0" max="1" step="0.001" value="0" data-act="scroll" aria-describedby="scroll-hint"></label>
+  <span id="scroll-hint">дрон отлетает и уходит в марш, характеристики гаснут, небо набирает высоту</span>
+  <label><input type="checkbox" data-act="nogl"> Фолбэк без WebGL</label>
+</div>
+
+<section class="board-frame" aria-label="Экран 1, герой, 1440 на 900">
+  <h2 class="board-cap"><b>Герой</b> 1440×900</h2>
+  <div class="viewport" style="--w:1440;--h:900">
+    <div class="screen screen--hero motion" data-screen="hero" style="--w:1440;--h:900">
+      <img class="sky-img" src="img/sky-hero.webp" alt="">
+      <canvas class="sky-gl" data-alt="0" data-grid="1"></canvas>
+      <svg class="trail trail--hero" viewBox="0 0 1440 900" aria-hidden="true"><path d="M1138.6 165.6 Q759.1 147.6 375.2 219.4" pathLength="1" style="stroke:url(#trailGradR);stroke-dasharray:1;stroke-dashoffset:1"/></svg>
+      <div class="drone-slot" style="position:absolute;z-index:5;left:606.8px;top:87.0px;width:806.4px;height:350.0px"><div class="drone drone--hero" data-drone>
+    <div class="drone__pose drone__pose--near"><svg class="drone__svg" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="-1.6239 -0.8158 3.2959 1.4305">
+<defs>
+<linearGradient id="gBody-hd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#EEF2F7"/><stop offset="1" stop-color="#B9C5D6"/></linearGradient>
+<linearGradient id="gWing-hd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#F1F4F8"/><stop offset="1" stop-color="#C9D3E1"/></linearGradient>
+</defs>
+<path class="part-wing part-fin" d="M0.1902 -0.3638 L0.1913 -0.3770 L0.2963 -0.6703 L0.3565 -0.6893 L0.3553 -0.6761 L0.3115 -0.4080Z" fill="url(#gWing-hd)" stroke="rgba(11,27,54,.16)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-wing part-stab" d="M0.3021 -0.6252 L0.3036 -0.6418 L0.3536 -0.6579 L1.1365 -0.4368 L1.1341 -0.4193 L1.0880 -0.3996Z" fill="url(#gWing-hd)" stroke="rgba(11,27,54,.16)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M-0.0165 -0.3475 L-0.0115 -0.3632 L-0.0002 -0.3723 L0.0437 -0.3877 L0.0582 -0.3878 L0.0720 -0.3787 L0.0814 -0.3630 L0.0839 -0.3449 L0.0788 -0.3292 L0.0675 -0.3202 L0.0237 -0.3043 L0.0092 -0.3044 L-0.0046 -0.3135 L-0.0140 -0.3293Z" fill="#3A4252" stroke="none" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-0.2862 -0.4051 L-0.2786 -0.4208 L-0.2635 -0.4353 L-0.2413 -0.4483 L-0.2127 -0.4595 L-0.1784 -0.4687 L-0.1394 -0.4757 L-0.0964 -0.4804 L-0.0506 -0.4827 L-0.0029 -0.4825 L0.0456 -0.4799 L0.0940 -0.4750 L0.1410 -0.4678 L0.1858 -0.4585 L0.2272 -0.4473 L0.2645 -0.4344 L0.2966 -0.4200 L0.3227 -0.4046 L0.3422 -0.3883 L0.3545 -0.3717 L0.3591 -0.3550 L0.3557 -0.3388 L0.3444 -0.3233 L0.3251 -0.3091 L0.2983 -0.2965 L0.2646 -0.2859 L0.2247 -0.2776 L0.1797 -0.2718 L0.1307 -0.2688 L0.0790 -0.2686 L0.0262 -0.2713 L-0.0264 -0.2768 L-0.0772 -0.2849 L-0.1250 -0.2955 L-0.1683 -0.3081 L-0.2060 -0.3224 L-0.2373 -0.3381 L-0.2613 -0.3546 L-0.2776 -0.3716 L-0.2860 -0.3886Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-wing part-winglet" d="M-1.1327 -0.4576 L-1.1325 -0.4749 L-1.0692 -0.7200 L-0.9906 -0.7392 L-0.9883 -0.5150 L-0.9886 -0.4981Z" fill="url(#gWing-hd)" stroke="rgba(11,27,54,.16)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-rotor part-pusher" d="M0.3962 -0.2469 L0.3969 -0.2737 L0.4013 -0.2994 L0.4091 -0.3234 L0.4203 -0.3452 L0.4346 -0.3641 L0.4517 -0.3798 L0.4712 -0.3918 L0.4926 -0.3998 L0.5154 -0.4036 L0.5391 -0.4029 L0.5630 -0.3979 L0.5866 -0.3886 L0.6092 -0.3752 L0.6303 -0.3581 L0.6493 -0.3376 L0.6657 -0.3143 L0.6792 -0.2887 L0.6892 -0.2616 L0.6957 -0.2337 L0.6983 -0.2056 L0.6972 -0.1781 L0.6922 -0.1519 L0.6836 -0.1277 L0.6716 -0.1060 L0.6565 -0.0874 L0.6387 -0.0723 L0.6187 -0.0612 L0.5970 -0.0541 L0.5741 -0.0513 L0.5507 -0.0528 L0.5272 -0.0585 L0.5042 -0.0683 L0.4824 -0.0819 L0.4621 -0.0990 L0.4438 -0.1191 L0.4281 -0.1418 L0.4152 -0.1665 L0.4054 -0.1927 L0.3990 -0.2197Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-wing part-fin" d="M0.9707 -0.1173 L0.9726 -0.1312 L1.0856 -0.4471 L1.1411 -0.4702 L1.1391 -0.4561 L1.0829 -0.1706Z" fill="url(#gWing-hd)" stroke="rgba(11,27,54,.16)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-dark part-boom" d="M-1.0770 0.0938 L-1.0740 0.0812 L-1.0662 0.0743 L0.2978 -0.4191 L0.3077 -0.4192 L0.3171 -0.4131 L0.3235 -0.4027 L0.3250 -0.3906 L0.3214 -0.3801 L0.3136 -0.3740 L-1.0459 0.1304 L-1.0565 0.1297 L-1.0669 0.1217 L-1.0744 0.1086Z" fill="#3A4252" stroke="none" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-wing part-wing" d="M-1.1327 -0.4559 L-1.1325 -0.4766 L-1.0011 -0.5132 L-0.0039 -0.1243 L-0.0056 -0.1024 L-0.2697 0.0026Z" fill="url(#gWing-hd)" stroke="rgba(11,27,54,.16)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M0.7747 -0.0911 L0.7812 -0.1077 L0.7949 -0.1171 L0.8357 -0.1358 L0.8528 -0.1354 L0.8687 -0.1253 L0.8792 -0.1083 L0.8813 -0.0889 L0.8746 -0.0723 L0.8609 -0.0631 L0.8203 -0.0438 L0.8032 -0.0444 L0.7873 -0.0546 L0.7769 -0.0717Z" fill="#3A4252" stroke="none" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M0.4841 -0.1532 L0.4867 -0.1719 L0.4978 -0.1893 L0.5167 -0.2049 L0.5430 -0.2184 L0.5758 -0.2296 L0.6145 -0.2382 L0.6580 -0.2441 L0.7053 -0.2472 L0.7554 -0.2474 L0.8073 -0.2447 L0.8597 -0.2393 L0.9116 -0.2312 L0.9619 -0.2205 L1.0094 -0.2075 L1.0531 -0.1925 L1.0919 -0.1758 L1.1250 -0.1576 L1.1513 -0.1385 L1.1702 -0.1188 L1.1811 -0.0990 L1.1835 -0.0795 L1.1771 -0.0610 L1.1620 -0.0438 L1.1383 -0.0285 L1.1066 -0.0155 L1.0675 -0.0052 L1.0220 0.0022 L0.9714 0.0062 L0.9169 0.0069 L0.8601 0.0041 L0.8026 -0.0020 L0.7461 -0.0113 L0.6920 -0.0235 L0.6419 -0.0383 L0.5970 -0.0551 L0.5586 -0.0736 L0.5276 -0.0932 L0.5046 -0.1133 L0.4900 -0.1335Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-body part-fuselage" d="M-0.5851 0.2259 L-0.5835 0.2181 L-0.5724 0.1901 L-0.5646 0.1786 L-0.5301 0.1390 L-0.4781 0.0952 L-0.4108 0.0490 L-0.3314 0.0021 L-0.3025 -0.0139 L-0.2117 -0.0611 L-0.1164 -0.1053 L-0.0197 -0.1453 L0.0753 -0.1801 L0.1661 -0.2087 L0.2501 -0.2309 L0.3256 -0.2462 L0.3910 -0.2545 L0.4158 -0.2562 L0.4641 -0.2572 L0.4996 -0.2513 L0.5130 -0.2470 L0.5284 -0.2367 L0.5345 -0.2322 L0.5393 -0.2259 L0.5420 -0.2186 L0.5425 -0.2111 L0.5409 -0.1963 L0.5371 -0.1831 L0.5194 -0.1566 L0.5076 -0.1418 L0.4722 -0.1064 L0.4234 -0.0676 L0.3619 -0.0263 L0.2889 0.0167 L0.2058 0.0601 L0.1725 0.0768 L0.0807 0.1198 L-0.0157 0.1601 L-0.1140 0.1964 L-0.2108 0.2271 L-0.3028 0.2511 L-0.3865 0.2671 L-0.4583 0.2742 L-0.4785 0.2743 L-0.5289 0.2719 L-0.5613 0.2599 L-0.5687 0.2570 L-0.5754 0.2513 L-0.5808 0.2436 L-0.5842 0.2348Z" fill="url(#gBody-hd)" stroke="rgba(11,27,54,.18)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-dark part-boom" d="M-0.2287 0.4432 L-0.2244 0.4299 L-0.2146 0.4229 L1.0686 -0.1823 L1.0802 -0.1821 L1.0909 -0.1755 L1.0979 -0.1642 L1.0993 -0.1513 L1.0946 -0.1402 L1.0852 -0.1340 L-0.1927 0.4842 L-0.2056 0.4829 L-0.2178 0.4738 L-0.2263 0.4593Z" fill="#3A4252" stroke="none" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-body part-canopy" d="M-0.4397 0.0835 L-0.4368 0.0724 L-0.4338 0.0615 L-0.4233 0.0457 L-0.4136 0.0357 L-0.3950 0.0173 L-0.3712 -0.0011 L-0.3429 -0.0187 L-0.3111 -0.0351 L-0.2770 -0.0497 L-0.2414 -0.0622 L-0.2197 -0.0695 L-0.1849 -0.0791 L-0.1514 -0.0858 L-0.1203 -0.0894 L-0.0923 -0.0899 L-0.0753 -0.0891 L-0.0551 -0.0866 L-0.0303 -0.0778 L-0.0217 -0.0720 L-0.0148 -0.0644 L-0.0106 -0.0559 L-0.0095 -0.0477 L-0.0107 -0.0376 L-0.0139 -0.0271 L-0.0223 -0.0123 L-0.0366 0.0035 L-0.0484 0.0149 L-0.0698 0.0327 L-0.0960 0.0503 L-0.1262 0.0670 L-0.1595 0.0823 L-0.1951 0.0958 L-0.2172 0.1027 L-0.2529 0.1136 L-0.2879 0.1215 L-0.3211 0.1263 L-0.3514 0.1277 L-0.3687 0.1264 L-0.3912 0.1246 L-0.4084 0.1193 L-0.4181 0.1156 L-0.4270 0.1093 L-0.4340 0.1012 L-0.4385 0.0922Z" fill="url(#gBody-hd)" stroke="rgba(11,27,54,.18)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M-1.1164 0.0424 L-1.1122 0.0242 L-1.1010 0.0142 L-1.0388 -0.0077 L-1.0237 -0.0070 L-1.0087 0.0043 L-0.9979 0.0232 L-0.9942 0.0445 L-0.9986 0.0625 L-1.0099 0.0724 L-1.0718 0.0950 L-1.0869 0.0941 L-1.1018 0.0826 L-1.1126 0.0637Z" fill="#3A4252" stroke="none" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-1.4473 -0.0032 L-1.4383 -0.0260 L-1.4202 -0.0477 L-1.3934 -0.0678 L-1.3589 -0.0858 L-1.3177 -0.1015 L-1.2706 -0.1145 L-1.2190 -0.1245 L-1.1640 -0.1314 L-1.1067 -0.1351 L-1.0486 -0.1355 L-0.9906 -0.1327 L-0.9342 -0.1266 L-0.8805 -0.1175 L-0.8306 -0.1055 L-0.7857 -0.0907 L-0.7467 -0.0736 L-0.7147 -0.0545 L-0.6904 -0.0337 L-0.6747 -0.0117 L-0.6680 0.0110 L-0.6707 0.0339 L-0.6830 0.0564 L-0.7048 0.0780 L-0.7357 0.0980 L-0.7752 0.1160 L-0.8224 0.1313 L-0.8760 0.1435 L-0.9349 0.1523 L-0.9972 0.1572 L-1.0614 0.1583 L-1.1255 0.1553 L-1.1878 0.1484 L-1.2465 0.1377 L-1.3000 0.1237 L-1.3467 0.1067 L-1.3855 0.0873 L-1.4154 0.0660 L-1.4359 0.0434 L-1.4465 0.0201Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-wing part-wing" d="M-0.0782 0.0732 L-0.0766 0.0501 L0.1842 -0.0592 L1.4022 0.3065 L1.3982 0.3311 L1.2905 0.3985Z" fill="url(#gWing-hd)" stroke="rgba(11,27,54,.16)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-wing part-winglet" d="M1.2908 0.3964 L1.2940 0.3754 L1.4320 0.0816 L1.4955 0.0453 L1.4920 0.0664 L1.4091 0.3225Z" fill="url(#gWing-hd)" stroke="rgba(11,27,54,.16)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M-0.2654 0.3896 L-0.2593 0.3703 L-0.2451 0.3601 L-0.1855 0.3327 L-0.1671 0.3342 L-0.1494 0.3471 L-0.1372 0.3679 L-0.1338 0.3910 L-0.1401 0.4102 L-0.1544 0.4202 L-0.2137 0.4484 L-0.2321 0.4467 L-0.2497 0.4336 L-0.2619 0.4127Z" fill="#3A4252" stroke="none" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-0.6201 0.3429 L-0.6175 0.3149 L-0.6048 0.2882 L-0.5823 0.2634 L-0.5510 0.2411 L-0.5117 0.2216 L-0.4655 0.2054 L-0.4135 0.1927 L-0.3569 0.1838 L-0.2970 0.1787 L-0.2351 0.1777 L-0.1724 0.1806 L-0.1103 0.1874 L-0.0500 0.1980 L0.0071 0.2122 L0.0599 0.2297 L0.1072 0.2501 L0.1477 0.2732 L0.1805 0.2983 L0.2048 0.3250 L0.2196 0.3527 L0.2244 0.3808 L0.2188 0.4086 L0.2027 0.4353 L0.1763 0.4603 L0.1399 0.4828 L0.0943 0.5022 L0.0407 0.5179 L-0.0197 0.5293 L-0.0852 0.5361 L-0.1539 0.5380 L-0.2240 0.5350 L-0.2933 0.5271 L-0.3599 0.5145 L-0.4219 0.4977 L-0.4776 0.4772 L-0.5255 0.4536 L-0.5644 0.4276 L-0.5934 0.4000 L-0.6121 0.3715Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0118" stroke-linejoin="round"/>
+</svg></div>
+    <div class="drone__pose drone__pose--cruise"><svg class="drone__svg" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="-1.6412 -0.5883 3.1870 0.8055">
+<defs>
+<linearGradient id="gBody-cd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#EEF2F7"/><stop offset="1" stop-color="#B9C5D6"/></linearGradient>
+<linearGradient id="gWing-cd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#F1F4F8"/><stop offset="1" stop-color="#C9D3E1"/></linearGradient>
+</defs>
+<path class="part-wing part-winglet" d="M0.3615 -0.3204 L0.4441 -0.5377 L0.5399 -0.5451 L0.5415 -0.5284 L0.5376 -0.3151 L0.3631 -0.3039Z" fill="url(#gWing-cd)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M-0.6635 -0.0863 L-0.6634 -0.1047 L-0.6589 -0.1196 L-0.6513 -0.1271 L-0.5878 -0.1307 L-0.5792 -0.1287 L-0.5718 -0.1178 L-0.5676 -0.1009 L-0.5677 -0.0825 L-0.5720 -0.0676 L-0.5795 -0.0600 L-0.6429 -0.0567 L-0.6517 -0.0585 L-0.6592 -0.0693Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-0.9417 -0.0921 L-0.9355 -0.0984 L-0.9216 -0.1053 L-0.9006 -0.1128 L-0.8731 -0.1205 L-0.8399 -0.1283 L-0.8018 -0.1361 L-0.7597 -0.1436 L-0.7146 -0.1508 L-0.6675 -0.1573 L-0.6194 -0.1632 L-0.5713 -0.1683 L-0.5244 -0.1724 L-0.4795 -0.1756 L-0.4377 -0.1776 L-0.4000 -0.1785 L-0.3671 -0.1782 L-0.3400 -0.1767 L-0.3193 -0.1741 L-0.3057 -0.1703 L-0.2996 -0.1655 L-0.3013 -0.1596 L-0.3110 -0.1530 L-0.3285 -0.1456 L-0.3536 -0.1377 L-0.3858 -0.1295 L-0.4243 -0.1212 L-0.4682 -0.1130 L-0.5163 -0.1051 L-0.5673 -0.0978 L-0.6199 -0.0913 L-0.6725 -0.0858 L-0.7237 -0.0813 L-0.7720 -0.0781 L-0.8161 -0.0763 L-0.8549 -0.0757 L-0.8874 -0.0766 L-0.9127 -0.0787 L-0.9304 -0.0821 L-0.9401 -0.0866Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-wing" d="M-0.2136 -0.0669 L0.3613 -0.3221 L0.5198 -0.3325 L0.5217 -0.3124 L0.1686 -0.0632 L-0.2111 -0.0440Z" fill="url(#gWing-cd)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-boom" d="M-0.6205 -0.0496 L-0.6174 -0.0601 L-0.6121 -0.0654 L1.3453 -0.1699 L1.3484 -0.1682 L1.3512 -0.1596 L1.3530 -0.1464 L1.3534 -0.1320 L1.3521 -0.1204 L1.3497 -0.1145 L-0.6063 -0.0161 L-0.6123 -0.0173 L-0.6175 -0.0249 L-0.6205 -0.0367Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M0.7805 -0.1855 L0.7831 -0.2017 L0.7879 -0.2096 L0.8633 -0.2139 L0.8688 -0.2115 L0.8737 -0.1994 L0.8768 -0.1809 L0.8771 -0.1610 L0.8747 -0.1448 L0.8701 -0.1368 L0.7948 -0.1328 L0.7891 -0.1350 L0.7840 -0.1470 L0.7808 -0.1655Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M0.4755 -0.1782 L0.4799 -0.1852 L0.4926 -0.1927 L0.5130 -0.2005 L0.5407 -0.2085 L0.5748 -0.2166 L0.6145 -0.2244 L0.6589 -0.2318 L0.7069 -0.2388 L0.7576 -0.2451 L0.8098 -0.2506 L0.8624 -0.2552 L0.9144 -0.2588 L0.9645 -0.2613 L1.0118 -0.2626 L1.0550 -0.2628 L1.0933 -0.2617 L1.1256 -0.2594 L1.1510 -0.2559 L1.1688 -0.2513 L1.1784 -0.2456 L1.1794 -0.2390 L1.1715 -0.2316 L1.1548 -0.2236 L1.1294 -0.2152 L1.0959 -0.2066 L1.0552 -0.1980 L1.0081 -0.1897 L0.9561 -0.1820 L0.9005 -0.1749 L0.8428 -0.1689 L0.7848 -0.1639 L0.7281 -0.1602 L0.6742 -0.1579 L0.6247 -0.1569 L0.5808 -0.1574 L0.5436 -0.1592 L0.5140 -0.1623 L0.4926 -0.1666 L0.4797 -0.1719Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-body part-canopy" d="M-0.5913 -0.0503 L-0.5904 -0.0542 L-0.5887 -0.0575 L-0.5818 -0.0666 L-0.5773 -0.0710 L-0.5606 -0.0821 L-0.5368 -0.0926 L-0.5272 -0.0959 L-0.4952 -0.1062 L-0.4578 -0.1151 L-0.4164 -0.1225 L-0.3719 -0.1281 L-0.3258 -0.1318 L-0.2794 -0.1334 L-0.2342 -0.1328 L-0.1915 -0.1300 L-0.1527 -0.1252 L-0.1190 -0.1184 L-0.1104 -0.1163 L-0.0849 -0.1082 L-0.0667 -0.0987 L-0.0627 -0.0949 L-0.0544 -0.0861 L-0.0528 -0.0829 L-0.0520 -0.0790 L-0.0520 -0.0748 L-0.0527 -0.0707 L-0.0542 -0.0673 L-0.0662 -0.0534 L-0.0843 -0.0421 L-0.0909 -0.0393 L-0.1182 -0.0279 L-0.1518 -0.0175 L-0.1905 -0.0086 L-0.2332 -0.0014 L-0.2785 0.0039 L-0.3249 0.0072 L-0.3711 0.0084 L-0.4157 0.0074 L-0.4573 0.0043 L-0.4947 -0.0007 L-0.5061 -0.0028 L-0.5365 -0.0093 L-0.5604 -0.0175 L-0.5772 -0.0270 L-0.5817 -0.0306 L-0.5887 -0.0393 L-0.5904 -0.0423 L-0.5913 -0.0461Z" fill="url(#gBody-cd)" stroke="rgba(11,27,54,.18)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-fin" d="M1.1188 -0.1578 L1.2503 -0.4836 L1.3704 -0.4921 L1.3717 -0.4761 L1.3565 -0.1546 L1.1201 -0.1422Z" fill="url(#gWing-cd)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-body part-fuselage" d="M-0.7493 0.0313 L-0.7481 0.0236 L-0.7456 0.0174 L-0.7421 0.0132 L-0.7123 -0.0097 L-0.6602 -0.0325 L-0.6488 -0.0366 L-0.5723 -0.0599 L-0.4769 -0.0818 L-0.3647 -0.1016 L-0.2386 -0.1186 L-0.1020 -0.1325 L0.0415 -0.1426 L0.1876 -0.1487 L0.3318 -0.1502 L0.4696 -0.1473 L0.5962 -0.1397 L0.7072 -0.1276 L0.7986 -0.1115 L0.8668 -0.0917 L0.9092 -0.0689 L0.9118 -0.0673 L0.9242 -0.0439 L0.9156 -0.0237 L0.9136 -0.0192 L0.9112 -0.0176 L0.8754 0.0060 L0.8706 0.0091 L0.8041 0.0353 L0.7142 0.0601 L0.6043 0.0827 L0.4785 0.1023 L0.3413 0.1184 L0.1972 0.1305 L0.0510 0.1384 L-0.0929 0.1419 L-0.2302 0.1411 L-0.3571 0.1360 L-0.4703 0.1269 L-0.5669 0.1142 L-0.6446 0.0982 L-0.6564 0.0945 L-0.7097 0.0769 L-0.7408 0.0570 L-0.7445 0.0531 L-0.7474 0.0469 L-0.7490 0.0394Z" fill="url(#gBody-cd)" stroke="rgba(11,27,54,.18)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M-1.1506 0.0799 L-1.1503 0.0588 L-1.1445 0.0416 L-1.1345 0.0327 L-1.0644 0.0293 L-1.0533 0.0311 L-1.0438 0.0432 L-1.0385 0.0622 L-1.0388 0.0831 L-1.0445 0.1004 L-1.0541 0.1095 L-1.1242 0.1125 L-1.1355 0.1109 L-1.1452 0.0989Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-1.4705 0.0811 L-1.4681 0.0735 L-1.4567 0.0650 L-1.4368 0.0558 L-1.4091 0.0461 L-1.3743 0.0362 L-1.3335 0.0264 L-1.2876 0.0167 L-1.2377 0.0075 L-1.1850 -0.0011 L-1.1306 -0.0089 L-1.0757 -0.0157 L-1.0213 -0.0214 L-0.9688 -0.0259 L-0.9191 -0.0291 L-0.8734 -0.0309 L-0.8326 -0.0313 L-0.7978 -0.0301 L-0.7698 -0.0275 L-0.7494 -0.0234 L-0.7372 -0.0180 L-0.7337 -0.0112 L-0.7392 -0.0033 L-0.7538 0.0056 L-0.7773 0.0152 L-0.8093 0.0254 L-0.8491 0.0359 L-0.8959 0.0464 L-0.9485 0.0566 L-1.0054 0.0663 L-1.0651 0.0751 L-1.1260 0.0828 L-1.1862 0.0891 L-1.2441 0.0939 L-1.2981 0.0971 L-1.3465 0.0986 L-1.3882 0.0983 L-1.4221 0.0963 L-1.4474 0.0927 L-1.4636 0.0875Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-pusher" d="M0.8980 -0.0781 L0.8986 -0.1113 L0.9007 -0.1426 L0.9040 -0.1714 L0.9087 -0.1968 L0.9145 -0.2183 L0.9212 -0.2354 L0.9288 -0.2476 L0.9369 -0.2546 L0.9454 -0.2565 L0.9541 -0.2532 L0.9627 -0.2448 L0.9710 -0.2317 L0.9789 -0.2141 L0.9862 -0.1926 L0.9927 -0.1677 L0.9983 -0.1400 L1.0027 -0.1101 L1.0061 -0.0787 L1.0082 -0.0466 L1.0090 -0.0144 L1.0086 0.0170 L1.0068 0.0471 L1.0038 0.0750 L0.9997 0.1002 L0.9944 0.1220 L0.9881 0.1399 L0.9809 0.1534 L0.9731 0.1621 L0.9647 0.1658 L0.9561 0.1643 L0.9473 0.1576 L0.9387 0.1457 L0.9304 0.1290 L0.9227 0.1078 L0.9157 0.0826 L0.9097 0.0540 L0.9048 0.0228 L0.9012 -0.0102 L0.8989 -0.0442Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-stab" d="M1.0235 -0.3146 L1.2732 -0.4471 L1.3734 -0.4540 L1.3750 -0.4339 L1.1399 -0.2986 L1.0255 -0.2916Z" fill="url(#gWing-cd)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-boom" d="M-1.1014 0.1362 L-1.1012 0.1215 L-1.0972 0.1093 L-1.0903 0.1030 L1.1077 0.0057 L1.1118 0.0072 L1.1155 0.0169 L1.1178 0.0320 L1.1181 0.0487 L1.1164 0.0624 L1.1131 0.0695 L-1.0831 0.1589 L-1.0909 0.1578 L-1.0976 0.1495Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-wing" d="M-0.8467 0.1449 L-0.3098 -0.0287 L0.0799 -0.0482 L0.0824 -0.0240 L-0.6235 0.1655 L-0.8431 0.1741Z" fill="url(#gWing-cd)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M0.4636 -0.0175 L0.4672 -0.0364 L0.4736 -0.0460 L0.5590 -0.0501 L0.5662 -0.0478 L0.5727 -0.0343 L0.5765 -0.0133 L0.5768 0.0098 L0.5735 0.0287 L0.5674 0.0385 L0.4821 0.0422 L0.4746 0.0402 L0.4679 0.0268 L0.4639 0.0057Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M0.1146 -0.0102 L0.1228 -0.0197 L0.1403 -0.0297 L0.1666 -0.0399 L0.2007 -0.0503 L0.2419 -0.0604 L0.2890 -0.0701 L0.3410 -0.0793 L0.3968 -0.0876 L0.4552 -0.0950 L0.5149 -0.1013 L0.5747 -0.1064 L0.6334 -0.1101 L0.6897 -0.1123 L0.7424 -0.1131 L0.7904 -0.1124 L0.8324 -0.1101 L0.8675 -0.1062 L0.8945 -0.1009 L0.9128 -0.0942 L0.9216 -0.0863 L0.9204 -0.0772 L0.9090 -0.0672 L0.8875 -0.0566 L0.8561 -0.0456 L0.8155 -0.0345 L0.7667 -0.0237 L0.7109 -0.0133 L0.6496 -0.0038 L0.5845 0.0046 L0.5176 0.0117 L0.4508 0.0171 L0.3859 0.0209 L0.3249 0.0228 L0.2694 0.0229 L0.2209 0.0212 L0.1806 0.0178 L0.1494 0.0127 L0.1278 0.0062 L0.1162 -0.0015Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-fin" d="M0.8496 0.0171 L0.9971 -0.3570 L1.1343 -0.3659 L1.1359 -0.3473 L1.1207 0.0234 L0.8512 0.0351Z" fill="url(#gWing-cd)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-winglet" d="M-0.8464 0.1474 L-0.7704 -0.1606 L-0.6361 -0.1686 L-0.6331 -0.1435 L-0.6015 0.1621 L-0.8434 0.1716Z" fill="url(#gWing-cd)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+</svg></div>
+    <i class="beacon beacon--drone" aria-hidden="true"></i>
+  </div></div>
+      <ul class="chips chips--hero" aria-label="Характеристики модели"><li class="chip glass"><span class="chip__label" data-ru="Размах крыла" data-en="Wingspan">Размах крыла</span><span class="chip__value" data-ru="[УТОЧНИТЬ]" data-en="[УТОЧНИТЬ]">[УТОЧНИТЬ]</span></li><li class="chip glass"><span class="chip__label" data-ru="Подъёмные винты" data-en="Lift rotors">Подъёмные винты</span><span class="chip__value" data-ru="[УТОЧНИТЬ]" data-en="[УТОЧНИТЬ]">[УТОЧНИТЬ]</span></li><li class="chip glass"><span class="chip__label" data-ru="Маршевый винт" data-en="Cruise propeller">Маршевый винт</span><span class="chip__value" data-ru="[УТОЧНИТЬ]" data-en="[УТОЧНИТЬ]">[УТОЧНИТЬ]</span></li><li class="chip glass"><span class="chip__label" data-ru="Полётный контроллер" data-en="Flight controller">Полётный контроллер</span><span class="chip__value" data-ru="[УТОЧНИТЬ]" data-en="[УТОЧНИТЬ]">[УТОЧНИТЬ]</span></li></ul><span class="temp-note" data-ru="Модель временная" data-en="Temporary model" style="right:750px;top:392px">Модель временная</span>
+  <h1 class="name" data-ru="Александр Терсков" data-en="Aleksandr Terskov" aria-label="Александр Терсков"><span class="name__ru" aria-hidden="true"><span class="w"><span class="ch">А</span><span class="ch">л</span><span class="ch">е</span><span class="ch">к</span><span class="ch">с</span><span class="ch">а</span><span class="ch">н</span><span class="ch">д</span><span class="ch">р</span></span> <span class="w"><span class="ch">Т</span><span class="ch">е</span><span class="ch">р</span><span class="ch">с</span><span class="ch">к</span><span class="ch">о</span><span class="ch">в</span></span></span></h1>
+  <div class="hero-plate glass">
+    <p class="hero-plate__role" data-ru="Embedded-разработчик и проектировщик печатных плат" data-en="Embedded developer and PCB designer">Embedded-разработчик и проектировщик печатных плат</p>
+    <p class="hero-plate__lead" data-ru="Дроны и микроконтроллеры: от схемы и трассировки печатной платы до прошивки. Делаю устройства своими руками, «от 0 до 100»." data-en="Drones and microcontrollers, from the schematic and PCB layout to the firmware. I build devices with my own hands, start to finish.">Дроны и микроконтроллеры: от схемы и трассировки печатной платы до прошивки. Делаю устройства своими руками, «от 0 до 100».</p>
+    <div class="hero-plate__actions"><a class="btn btn--primary" data-ru="Проекты" data-en="Projects" href="#">Проекты</a><a class="btn" data-ru="Скачать резюме (PDF)" data-en="Download CV (PDF)" href="#">Скачать резюме (PDF)</a></div>
+  </div>
+      <div class="glass sheet sheet--ru70" style="left:64px;top:900px;width:760px;height:420px;padding:40px"><p class="statement" data-ru="Около 70% компонентов на моих платах российского производства." data-en="About 70% of the components on my boards are made in Russia.">Около 70% компонентов на моих платах российского производства.</p></div>
+      <header class="hdr glass glass--strong"><a class="hdr__name" data-ru="Александр Терсков" data-en="Aleksandr Terskov" href="#">Александр Терсков</a>
+  <nav class="hdr__nav" aria-label="Основная навигация"><a class="hdr__link" data-ru="Проекты" data-en="Projects" href="#">Проекты</a><a class="hdr__link" data-ru="Навыки" data-en="Skills" href="#">Навыки</a><a class="hdr__link" data-ru="Опыт" data-en="Experience" href="#">Опыт</a><a class="hdr__link" data-ru="Контакты" data-en="Contacts" href="#">Контакты</a></nav>
+  <span class="lang"><a href="#" class="is-current" data-lang="ru">RU</a><a href="#" data-lang="en">EN</a></span>
+  <button type="button" class="hdr__motion" aria-pressed="true"><i class="beacon" aria-hidden="true"></i>Анимации</button>
+</header>
+      <ol class="rail" aria-label="Разделы страницы"><li class="rail__tick is-current"><a href="#" data-ru="Обо мне" data-en="About"><span>Обо мне</span></a></li><li class="rail__tick"><a href="#" data-ru="Проекты" data-en="Projects"><span>Проекты</span></a></li><li class="rail__tick"><a href="#" data-ru="Навыки" data-en="Skills"><span>Навыки</span></a></li><li class="rail__tick"><a href="#" data-ru="Опыт" data-en="Experience"><span>Опыт</span></a></li><li class="rail__tick"><a href="#" data-ru="Контакты" data-en="Contacts"><span>Контакты</span></a></li></ol>
+      <div class="whiteout" aria-hidden="true"></div>
+    </div>
+  </div>
+  <p class="board-note">Имя — над всем, кроме шапки: дрон, чипы и плашка его не касаются (по замеру: 49 px до дрона, 40 px до плашки). Дрон занимает половину ширины и висит над горизонтом, на кобальте, где белое читается лучше всего. Чипы появляются, когда дрон близко; значения — [УТОЧНИТЬ] по решению владельца. Внизу по облакам бежит волна «лидара» — точки сетки вспыхивают и гаснут.</p>
+</section>
+
+<section class="board-frame" aria-label="Экран 2, проекты, 1440 на 900">
+  <h2 class="board-cap"><b>Проекты</b> 1440×900, высота 50 %</h2>
+  <div class="viewport" style="--w:1440;--h:900">
+    <div class="screen motion" data-screen="projects" style="--w:1440;--h:900">
+      <img class="sky-img" src="img/sky-projects.webp" alt="">
+      <canvas class="sky-gl" data-alt="0.5" data-grid="0"></canvas>
+      <svg class="trail" viewBox="0 0 1440 900" aria-hidden="true"><path d="M361.1 478.3 Q570.9 468.3 777.8 398.4"/></svg>
+      <div class="drone" style="left:204.8px;top:445.9px;width:190.4px;height:48.1px"><svg class="drone__svg" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="-1.6412 -0.5883 3.1870 0.8055">
+<defs>
+<linearGradient id="gBody-pc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#EEF2F7"/><stop offset="1" stop-color="#B9C5D6"/></linearGradient>
+<linearGradient id="gWing-pc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#F1F4F8"/><stop offset="1" stop-color="#C9D3E1"/></linearGradient>
+</defs>
+<path class="part-wing part-winglet" d="M0.3615 -0.3204 L0.4441 -0.5377 L0.5399 -0.5451 L0.5415 -0.5284 L0.5376 -0.3151 L0.3631 -0.3039Z" fill="url(#gWing-pc)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M-0.6635 -0.0863 L-0.6634 -0.1047 L-0.6589 -0.1196 L-0.6513 -0.1271 L-0.5878 -0.1307 L-0.5792 -0.1287 L-0.5718 -0.1178 L-0.5676 -0.1009 L-0.5677 -0.0825 L-0.5720 -0.0676 L-0.5795 -0.0600 L-0.6429 -0.0567 L-0.6517 -0.0585 L-0.6592 -0.0693Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-0.9417 -0.0921 L-0.9355 -0.0984 L-0.9216 -0.1053 L-0.9006 -0.1128 L-0.8731 -0.1205 L-0.8399 -0.1283 L-0.8018 -0.1361 L-0.7597 -0.1436 L-0.7146 -0.1508 L-0.6675 -0.1573 L-0.6194 -0.1632 L-0.5713 -0.1683 L-0.5244 -0.1724 L-0.4795 -0.1756 L-0.4377 -0.1776 L-0.4000 -0.1785 L-0.3671 -0.1782 L-0.3400 -0.1767 L-0.3193 -0.1741 L-0.3057 -0.1703 L-0.2996 -0.1655 L-0.3013 -0.1596 L-0.3110 -0.1530 L-0.3285 -0.1456 L-0.3536 -0.1377 L-0.3858 -0.1295 L-0.4243 -0.1212 L-0.4682 -0.1130 L-0.5163 -0.1051 L-0.5673 -0.0978 L-0.6199 -0.0913 L-0.6725 -0.0858 L-0.7237 -0.0813 L-0.7720 -0.0781 L-0.8161 -0.0763 L-0.8549 -0.0757 L-0.8874 -0.0766 L-0.9127 -0.0787 L-0.9304 -0.0821 L-0.9401 -0.0866Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-wing" d="M-0.2136 -0.0669 L0.3613 -0.3221 L0.5198 -0.3325 L0.5217 -0.3124 L0.1686 -0.0632 L-0.2111 -0.0440Z" fill="url(#gWing-pc)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-boom" d="M-0.6205 -0.0496 L-0.6174 -0.0601 L-0.6121 -0.0654 L1.3453 -0.1699 L1.3484 -0.1682 L1.3512 -0.1596 L1.3530 -0.1464 L1.3534 -0.1320 L1.3521 -0.1204 L1.3497 -0.1145 L-0.6063 -0.0161 L-0.6123 -0.0173 L-0.6175 -0.0249 L-0.6205 -0.0367Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M0.7805 -0.1855 L0.7831 -0.2017 L0.7879 -0.2096 L0.8633 -0.2139 L0.8688 -0.2115 L0.8737 -0.1994 L0.8768 -0.1809 L0.8771 -0.1610 L0.8747 -0.1448 L0.8701 -0.1368 L0.7948 -0.1328 L0.7891 -0.1350 L0.7840 -0.1470 L0.7808 -0.1655Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M0.4755 -0.1782 L0.4799 -0.1852 L0.4926 -0.1927 L0.5130 -0.2005 L0.5407 -0.2085 L0.5748 -0.2166 L0.6145 -0.2244 L0.6589 -0.2318 L0.7069 -0.2388 L0.7576 -0.2451 L0.8098 -0.2506 L0.8624 -0.2552 L0.9144 -0.2588 L0.9645 -0.2613 L1.0118 -0.2626 L1.0550 -0.2628 L1.0933 -0.2617 L1.1256 -0.2594 L1.1510 -0.2559 L1.1688 -0.2513 L1.1784 -0.2456 L1.1794 -0.2390 L1.1715 -0.2316 L1.1548 -0.2236 L1.1294 -0.2152 L1.0959 -0.2066 L1.0552 -0.1980 L1.0081 -0.1897 L0.9561 -0.1820 L0.9005 -0.1749 L0.8428 -0.1689 L0.7848 -0.1639 L0.7281 -0.1602 L0.6742 -0.1579 L0.6247 -0.1569 L0.5808 -0.1574 L0.5436 -0.1592 L0.5140 -0.1623 L0.4926 -0.1666 L0.4797 -0.1719Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-body part-canopy" d="M-0.5913 -0.0503 L-0.5904 -0.0542 L-0.5887 -0.0575 L-0.5818 -0.0666 L-0.5773 -0.0710 L-0.5606 -0.0821 L-0.5368 -0.0926 L-0.5272 -0.0959 L-0.4952 -0.1062 L-0.4578 -0.1151 L-0.4164 -0.1225 L-0.3719 -0.1281 L-0.3258 -0.1318 L-0.2794 -0.1334 L-0.2342 -0.1328 L-0.1915 -0.1300 L-0.1527 -0.1252 L-0.1190 -0.1184 L-0.1104 -0.1163 L-0.0849 -0.1082 L-0.0667 -0.0987 L-0.0627 -0.0949 L-0.0544 -0.0861 L-0.0528 -0.0829 L-0.0520 -0.0790 L-0.0520 -0.0748 L-0.0527 -0.0707 L-0.0542 -0.0673 L-0.0662 -0.0534 L-0.0843 -0.0421 L-0.0909 -0.0393 L-0.1182 -0.0279 L-0.1518 -0.0175 L-0.1905 -0.0086 L-0.2332 -0.0014 L-0.2785 0.0039 L-0.3249 0.0072 L-0.3711 0.0084 L-0.4157 0.0074 L-0.4573 0.0043 L-0.4947 -0.0007 L-0.5061 -0.0028 L-0.5365 -0.0093 L-0.5604 -0.0175 L-0.5772 -0.0270 L-0.5817 -0.0306 L-0.5887 -0.0393 L-0.5904 -0.0423 L-0.5913 -0.0461Z" fill="url(#gBody-pc)" stroke="rgba(11,27,54,.18)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-fin" d="M1.1188 -0.1578 L1.2503 -0.4836 L1.3704 -0.4921 L1.3717 -0.4761 L1.3565 -0.1546 L1.1201 -0.1422Z" fill="url(#gWing-pc)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-body part-fuselage" d="M-0.7493 0.0313 L-0.7481 0.0236 L-0.7456 0.0174 L-0.7421 0.0132 L-0.7123 -0.0097 L-0.6602 -0.0325 L-0.6488 -0.0366 L-0.5723 -0.0599 L-0.4769 -0.0818 L-0.3647 -0.1016 L-0.2386 -0.1186 L-0.1020 -0.1325 L0.0415 -0.1426 L0.1876 -0.1487 L0.3318 -0.1502 L0.4696 -0.1473 L0.5962 -0.1397 L0.7072 -0.1276 L0.7986 -0.1115 L0.8668 -0.0917 L0.9092 -0.0689 L0.9118 -0.0673 L0.9242 -0.0439 L0.9156 -0.0237 L0.9136 -0.0192 L0.9112 -0.0176 L0.8754 0.0060 L0.8706 0.0091 L0.8041 0.0353 L0.7142 0.0601 L0.6043 0.0827 L0.4785 0.1023 L0.3413 0.1184 L0.1972 0.1305 L0.0510 0.1384 L-0.0929 0.1419 L-0.2302 0.1411 L-0.3571 0.1360 L-0.4703 0.1269 L-0.5669 0.1142 L-0.6446 0.0982 L-0.6564 0.0945 L-0.7097 0.0769 L-0.7408 0.0570 L-0.7445 0.0531 L-0.7474 0.0469 L-0.7490 0.0394Z" fill="url(#gBody-pc)" stroke="rgba(11,27,54,.18)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M-1.1506 0.0799 L-1.1503 0.0588 L-1.1445 0.0416 L-1.1345 0.0327 L-1.0644 0.0293 L-1.0533 0.0311 L-1.0438 0.0432 L-1.0385 0.0622 L-1.0388 0.0831 L-1.0445 0.1004 L-1.0541 0.1095 L-1.1242 0.1125 L-1.1355 0.1109 L-1.1452 0.0989Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-1.4705 0.0811 L-1.4681 0.0735 L-1.4567 0.0650 L-1.4368 0.0558 L-1.4091 0.0461 L-1.3743 0.0362 L-1.3335 0.0264 L-1.2876 0.0167 L-1.2377 0.0075 L-1.1850 -0.0011 L-1.1306 -0.0089 L-1.0757 -0.0157 L-1.0213 -0.0214 L-0.9688 -0.0259 L-0.9191 -0.0291 L-0.8734 -0.0309 L-0.8326 -0.0313 L-0.7978 -0.0301 L-0.7698 -0.0275 L-0.7494 -0.0234 L-0.7372 -0.0180 L-0.7337 -0.0112 L-0.7392 -0.0033 L-0.7538 0.0056 L-0.7773 0.0152 L-0.8093 0.0254 L-0.8491 0.0359 L-0.8959 0.0464 L-0.9485 0.0566 L-1.0054 0.0663 L-1.0651 0.0751 L-1.1260 0.0828 L-1.1862 0.0891 L-1.2441 0.0939 L-1.2981 0.0971 L-1.3465 0.0986 L-1.3882 0.0983 L-1.4221 0.0963 L-1.4474 0.0927 L-1.4636 0.0875Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-pusher" d="M0.8980 -0.0781 L0.8986 -0.1113 L0.9007 -0.1426 L0.9040 -0.1714 L0.9087 -0.1968 L0.9145 -0.2183 L0.9212 -0.2354 L0.9288 -0.2476 L0.9369 -0.2546 L0.9454 -0.2565 L0.9541 -0.2532 L0.9627 -0.2448 L0.9710 -0.2317 L0.9789 -0.2141 L0.9862 -0.1926 L0.9927 -0.1677 L0.9983 -0.1400 L1.0027 -0.1101 L1.0061 -0.0787 L1.0082 -0.0466 L1.0090 -0.0144 L1.0086 0.0170 L1.0068 0.0471 L1.0038 0.0750 L0.9997 0.1002 L0.9944 0.1220 L0.9881 0.1399 L0.9809 0.1534 L0.9731 0.1621 L0.9647 0.1658 L0.9561 0.1643 L0.9473 0.1576 L0.9387 0.1457 L0.9304 0.1290 L0.9227 0.1078 L0.9157 0.0826 L0.9097 0.0540 L0.9048 0.0228 L0.9012 -0.0102 L0.8989 -0.0442Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-stab" d="M1.0235 -0.3146 L1.2732 -0.4471 L1.3734 -0.4540 L1.3750 -0.4339 L1.1399 -0.2986 L1.0255 -0.2916Z" fill="url(#gWing-pc)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-boom" d="M-1.1014 0.1362 L-1.1012 0.1215 L-1.0972 0.1093 L-1.0903 0.1030 L1.1077 0.0057 L1.1118 0.0072 L1.1155 0.0169 L1.1178 0.0320 L1.1181 0.0487 L1.1164 0.0624 L1.1131 0.0695 L-1.0831 0.1589 L-1.0909 0.1578 L-1.0976 0.1495Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-wing" d="M-0.8467 0.1449 L-0.3098 -0.0287 L0.0799 -0.0482 L0.0824 -0.0240 L-0.6235 0.1655 L-0.8431 0.1741Z" fill="url(#gWing-pc)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M0.4636 -0.0175 L0.4672 -0.0364 L0.4736 -0.0460 L0.5590 -0.0501 L0.5662 -0.0478 L0.5727 -0.0343 L0.5765 -0.0133 L0.5768 0.0098 L0.5735 0.0287 L0.5674 0.0385 L0.4821 0.0422 L0.4746 0.0402 L0.4679 0.0268 L0.4639 0.0057Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M0.1146 -0.0102 L0.1228 -0.0197 L0.1403 -0.0297 L0.1666 -0.0399 L0.2007 -0.0503 L0.2419 -0.0604 L0.2890 -0.0701 L0.3410 -0.0793 L0.3968 -0.0876 L0.4552 -0.0950 L0.5149 -0.1013 L0.5747 -0.1064 L0.6334 -0.1101 L0.6897 -0.1123 L0.7424 -0.1131 L0.7904 -0.1124 L0.8324 -0.1101 L0.8675 -0.1062 L0.8945 -0.1009 L0.9128 -0.0942 L0.9216 -0.0863 L0.9204 -0.0772 L0.9090 -0.0672 L0.8875 -0.0566 L0.8561 -0.0456 L0.8155 -0.0345 L0.7667 -0.0237 L0.7109 -0.0133 L0.6496 -0.0038 L0.5845 0.0046 L0.5176 0.0117 L0.4508 0.0171 L0.3859 0.0209 L0.3249 0.0228 L0.2694 0.0229 L0.2209 0.0212 L0.1806 0.0178 L0.1494 0.0127 L0.1278 0.0062 L0.1162 -0.0015Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-fin" d="M0.8496 0.0171 L0.9971 -0.3570 L1.1343 -0.3659 L1.1359 -0.3473 L1.1207 0.0234 L0.8512 0.0351Z" fill="url(#gWing-pc)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-winglet" d="M-0.8464 0.1474 L-0.7704 -0.1606 L-0.6361 -0.1686 L-0.6331 -0.1435 L-0.6015 0.1621 L-0.8434 0.1716Z" fill="url(#gWing-pc)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+</svg></div>
+      <div class="glass sheet" style="left:64px;top:-200px;width:760px;height:376px"><p class="ru70__text" data-ru="Около 70% компонентов на моих платах российского производства." data-en="About 70% of the components on my boards are made in Russia.">Около 70% компонентов на моих платах российского производства.</p></div>
+      <div class="glass sheet sheet--projects" style="left:509.3px;top:176px;width:866.7px;height:900px;padding:30px 48px">
+        <h2 class="h2" data-ru="Проекты" data-en="Projects">Проекты</h2>
+        <ul class="plist">
+<li class="prow">
+      <button class="prow__head" type="button" aria-expanded="false"><span class="prow__title" data-ru="Полётный контроллер на основе схемотехники Pixhawk" data-en="Flight controller based on Pixhawk schematics">Полётный контроллер на основе схемотехники Pixhawk</span><span class="prow__status"><i class="beacon" aria-hidden="true"></i><span data-ru="В разработке" data-en="In progress">В разработке</span></span></button>
+      <div class="prow__body"><div><p class="prow__summary" data-ru="Свой полётный контроллер для дрона. За основу беру схемотехнику Pixhawk. Плата в разработке." data-en="My own flight controller for a drone, based on the Pixhawk schematics. The board is in development.">Свой полётный контроллер для дрона. За основу беру схемотехнику Pixhawk. Плата в разработке.</p><span class="prow__soon" data-ru="Репозиторий скоро" data-en="Repository coming soon">Репозиторий скоро</span></div></div>
+    </li>
+<li class="prow">
+      <button class="prow__head" type="button" aria-expanded="false"><span class="prow__title" data-ru="Вход по отпечатку пальца" data-en="Fingerprint login">Вход по отпечатку пальца</span><span class="prow__status"><i class="beacon" aria-hidden="true"></i><span data-ru="В разработке" data-en="In progress">В разработке</span></span></button>
+      <div class="prow__body"><div><p class="prow__summary" data-ru="Пишу на C обмен по UART с модулем отпечатков пальцев: инициализация, приём и передача данных, смена скорости." data-en="I am writing UART communication with a fingerprint module in C: initialization, sending and receiving data, baud rate changes.">Пишу на C обмен по UART с модулем отпечатков пальцев: инициализация, приём и передача данных, смена скорости.</p><a class="prow__link" href="https://github.com/kenopk/fingerprint_module_C1B92150" target="_blank" rel="noopener"><span data-ru="Открыть репозиторий" data-en="Open repository">Открыть репозиторий</span><svg class="ico-out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M5.5 3H13v7.5"/></svg><span class="vh">, откроется в новой вкладке</span></a></div></div>
+    </li>
+<li class="prow is-open">
+      <button class="prow__head" type="button" aria-expanded="true"><span class="prow__title" data-ru="Доступ по карте" data-en="Card access">Доступ по карте</span><span class="prow__status"><i class="beacon" aria-hidden="true"></i><span data-ru="В разработке" data-en="In progress">В разработке</span></span></button>
+      <div class="prow__body"><div><p class="prow__summary" data-ru="Пишу на C++ драйвер RFID-считывателя для ESP32 на ESP-IDF: SPI, регистры, антенна, запрос карты и чтение UID." data-en="I am writing an RFID reader driver for ESP32 in C++ on ESP-IDF: SPI, registers, antenna, card request and UID reading.">Пишу на C++ драйвер RFID-считывателя для ESP32 на ESP-IDF: SPI, регистры, антенна, запрос карты и чтение UID.</p><a class="prow__link" href="https://github.com/kenopk/rfid_door" target="_blank" rel="noopener"><span data-ru="Открыть репозиторий" data-en="Open repository">Открыть репозиторий</span><svg class="ico-out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M5.5 3H13v7.5"/></svg><span class="vh">, откроется в новой вкладке</span></a></div></div>
+    </li>
+<li class="prow">
+      <button class="prow__head" type="button" aria-expanded="false"><span class="prow__title" data-ru="ter-1" data-en="ter-1">ter-1</span><span class="prow__status"><i class="beacon" aria-hidden="true"></i><span data-ru="В разработке" data-en="In progress">В разработке</span></span></button>
+      <div class="prow__body"><div><p class="prow__summary" data-ru="Отладочная плата на российском микроконтроллере Миландр. В разработке." data-en="A development board based on a Russian Milandr microcontroller. In development.">Отладочная плата на российском микроконтроллере Миландр. В разработке.</p><span class="prow__soon" data-ru="Репозиторий скоро" data-en="Repository coming soon">Репозиторий скоро</span></div></div>
+    </li>
+<li class="prow">
+      <button class="prow__head" type="button" aria-expanded="false"><span class="prow__title" data-ru="Прошивка модуля BSync на российском МК К1921ВГ015" data-en="BSync module firmware on the Russian K1921VG015 MCU">Прошивка модуля BSync на российском МК К1921ВГ015</span><span class="prow__status"><i class="beacon" aria-hidden="true"></i><span data-ru="В разработке" data-en="In progress">В разработке</span></span></button>
+      <div class="prow__body"><div><p class="prow__summary" data-ru="Работаю над прошивкой модуля на российском микроконтроллере." data-en="I am working on firmware for a module based on a Russian microcontroller.">Работаю над прошивкой модуля на российском микроконтроллере.</p><span class="prow__soon" data-ru="Репозиторий скоро" data-en="Repository coming soon">Репозиторий скоро</span></div></div>
+    </li>
+<li class="prow">
+      <button class="prow__head" type="button" aria-expanded="false"><span class="prow__title" data-ru="Драйверы и примеры для ESP32" data-en="ESP32 drivers and examples">Драйверы и примеры для ESP32</span><span class="prow__status"><i class="beacon" aria-hidden="true"></i><span data-ru="В разработке" data-en="In progress">В разработке</span></span></button>
+      <div class="prow__body"><div><p class="prow__summary" data-ru="Учебные примеры для ESP32 на ESP-IDF: кнопка, датчик температуры, дисплей, SD-карта." data-en="Learning examples for ESP32 on ESP-IDF: a button, a temperature sensor, a display and an SD card.">Учебные примеры для ESP32 на ESP-IDF: кнопка, датчик температуры, дисплей, SD-карта.</p><a class="prow__link" href="https://github.com/kenopk/ESP-idf_button" target="_blank" rel="noopener"><span data-ru="Открыть репозиторий" data-en="Open repository">Открыть репозиторий</span><svg class="ico-out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M5.5 3H13v7.5"/></svg><span class="vh">, откроется в новой вкладке</span></a></div></div>
+    </li>
+<li class="prow">
+      <button class="prow__head" type="button" aria-expanded="false"><span class="prow__title" data-ru="Электронный симулятор схем на Qt" data-en="Electronic circuit simulator in Qt">Электронный симулятор схем на Qt</span><span class="prow__status"><i class="beacon" aria-hidden="true"></i><span data-ru="В разработке" data-en="In progress">В разработке</span></span></button>
+      <div class="prow__body"><div><p class="prow__summary" data-ru="Симулятор электронных схем на C++ и Qt." data-en="An electronic circuit simulator written in C++ with Qt.">Симулятор электронных схем на C++ и Qt.</p><a class="prow__link" href="https://github.com/kenopk/ECSimulator" target="_blank" rel="noopener"><span data-ru="Открыть репозиторий" data-en="Open repository">Открыть репозиторий</span><svg class="ico-out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M5.5 3H13v7.5"/></svg><span class="vh">, откроется в новой вкладке</span></a></div></div>
+    </li>
+        </ul>
+        <div style="margin-top:20px"><a class="btn" data-ru="Все проекты" data-en="All projects" href="#">Все проекты</a></div>
+      </div>
+      <header class="hdr glass glass--strong"><a class="hdr__name" data-ru="Александр Терсков" data-en="Aleksandr Terskov" href="#">Александр Терсков</a>
+  <nav class="hdr__nav" aria-label="Основная навигация"><a class="hdr__link is-current" data-ru="Проекты" data-en="Projects" href="#">Проекты</a><a class="hdr__link" data-ru="Навыки" data-en="Skills" href="#">Навыки</a><a class="hdr__link" data-ru="Опыт" data-en="Experience" href="#">Опыт</a><a class="hdr__link" data-ru="Контакты" data-en="Contacts" href="#">Контакты</a></nav>
+  <span class="lang"><a href="#" class="is-current" data-lang="ru">RU</a><a href="#" data-lang="en">EN</a></span>
+  <button type="button" class="hdr__motion" aria-pressed="true"><i class="beacon" aria-hidden="true"></i>Анимации</button>
+</header>
+      <ol class="rail" aria-label="Разделы страницы"><li class="rail__tick"><a href="#" data-ru="Обо мне" data-en="About"><span>Обо мне</span></a></li><li class="rail__tick is-current"><a href="#" data-ru="Проекты" data-en="Projects"><span>Проекты</span></a></li><li class="rail__tick"><a href="#" data-ru="Навыки" data-en="Skills"><span>Навыки</span></a></li><li class="rail__tick"><a href="#" data-ru="Опыт" data-en="Experience"><span>Опыт</span></a></li><li class="rail__tick"><a href="#" data-ru="Контакты" data-en="Contacts"><span>Контакты</span></a></li></ol>
+    </div>
+  </div>
+  <p class="board-note">Лист справа, окно слева — там дрон уже в марше и тянет след из-за листа. Строки индекса раскрываются по наведению и нажатию: строка светлеет, название сдвигается вправо, загорается маяк, ниже — описание и ссылка. Статус пишется словами в каждой строке, маяк горит только у раскрытой, чтобы семь точек не мигали разом.</p>
+</section>
+
+<section class="board-frame" aria-label="Экран 3, контакты, 1440 на 900">
+  <h2 class="board-cap"><b>Контакты</b> 1440×900, высота 100 %</h2>
+  <div class="viewport" style="--w:1440;--h:900">
+    <div class="screen motion" data-screen="contacts" style="--w:1440;--h:900">
+      <img class="sky-img" src="img/sky-contacts.webp" alt="">
+      <canvas class="sky-gl" data-alt="1" data-grid="0"></canvas>
+      <svg class="trail" viewBox="0 0 1440 900" aria-hidden="true"><path d="M1077.3 563.1 Q1335.4 594.3 1576.8 764.5" style="stroke-width:2.5"/></svg>
+      <div class="drone drone--far" style="left:1020.8px;top:550.2px;width:78.4px;height:19.6px"><svg class="drone__svg" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="-1.6654 -0.4419 3.1018 0.7772">
+<defs>
+<linearGradient id="gBody-cf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#EEF2F7"/><stop offset="1" stop-color="#B9C5D6"/></linearGradient>
+<linearGradient id="gWing-cf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#F1F4F8"/><stop offset="1" stop-color="#C9D3E1"/></linearGradient>
+</defs>
+<path class="part-dark part-motor" d="M-0.0686 -0.1180 L-0.0646 -0.1354 L-0.0536 -0.1484 L-0.0386 -0.1534 L-0.0041 -0.1505 L0.0110 -0.1463 L0.0220 -0.1339 L0.0260 -0.1167 L0.0220 -0.0992 L0.0110 -0.0861 L-0.0041 -0.0810 L-0.0385 -0.0845 L-0.0536 -0.0886 L-0.0646 -0.1009Z" fill="#3A4252" stroke="none" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-0.3339 -0.1512 L-0.3303 -0.1535 L-0.3192 -0.1558 L-0.3011 -0.1580 L-0.2765 -0.1600 L-0.2460 -0.1617 L-0.2105 -0.1633 L-0.1709 -0.1645 L-0.1279 -0.1654 L-0.0827 -0.1661 L-0.0361 -0.1663 L0.0108 -0.1663 L0.0570 -0.1659 L0.1015 -0.1652 L0.1433 -0.1641 L0.1815 -0.1628 L0.2152 -0.1612 L0.2435 -0.1593 L0.2658 -0.1573 L0.2813 -0.1551 L0.2897 -0.1528 L0.2904 -0.1504 L0.2834 -0.1481 L0.2686 -0.1458 L0.2464 -0.1436 L0.2170 -0.1416 L0.1813 -0.1399 L0.1401 -0.1385 L0.0944 -0.1374 L0.0455 -0.1366 L-0.0053 -0.1363 L-0.0565 -0.1364 L-0.1068 -0.1368 L-0.1546 -0.1377 L-0.1988 -0.1389 L-0.2381 -0.1404 L-0.2716 -0.1423 L-0.2984 -0.1443 L-0.3179 -0.1465 L-0.3298 -0.1488Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-wing part-winglet" d="M1.1058 -0.1600 L1.1060 -0.1778 L1.1990 -0.4003 L1.2703 -0.3991 L1.2701 -0.3807 L1.2339 -0.1518Z" fill="url(#gWing-cf)" stroke="rgba(11,27,54,.16)" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M-0.9060 -0.0926 L-0.9015 -0.1112 L-0.8891 -0.1250 L-0.8720 -0.1305 L-0.8428 -0.1272 L-0.8255 -0.1227 L-0.8128 -0.1094 L-0.8081 -0.0910 L-0.8125 -0.0724 L-0.8250 -0.0584 L-0.8421 -0.0528 L-0.8713 -0.0568 L-0.8885 -0.0612 L-0.9012 -0.0743Z" fill="#3A4252" stroke="none" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-1.1955 -0.1252 L-1.1935 -0.1279 L-1.1833 -0.1306 L-1.1653 -0.1332 L-1.1401 -0.1357 L-1.1085 -0.1379 L-1.0713 -0.1399 L-1.0293 -0.1417 L-0.9837 -0.1431 L-0.9355 -0.1441 L-0.8856 -0.1448 L-0.8352 -0.1452 L-0.7854 -0.1451 L-0.7372 -0.1446 L-0.6917 -0.1438 L-0.6498 -0.1426 L-0.6126 -0.1411 L-0.5808 -0.1393 L-0.5553 -0.1372 L-0.5369 -0.1349 L-0.5259 -0.1323 L-0.5230 -0.1297 L-0.5283 -0.1270 L-0.5419 -0.1243 L-0.5636 -0.1217 L-0.5930 -0.1192 L-0.6296 -0.1170 L-0.6723 -0.1150 L-0.7203 -0.1133 L-0.7722 -0.1121 L-0.8265 -0.1112 L-0.8818 -0.1108 L-0.9366 -0.1109 L-0.9892 -0.1114 L-1.0382 -0.1124 L-1.0823 -0.1138 L-1.1202 -0.1156 L-1.1511 -0.1177 L-1.1742 -0.1200 L-1.1891 -0.1226Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-wing part-wing" d="M-0.0346 -0.0796 L1.1060 -0.1796 L1.2222 -0.1726 L1.2219 -0.1508 L0.1755 -0.0339 L-0.0346 -0.0566Z" fill="url(#gWing-cf)" stroke="rgba(11,27,54,.16)" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-body part-canopy" d="M-0.3252 -0.1073 L-0.3227 -0.1185 L-0.3155 -0.1286 L-0.3117 -0.1331 L-0.2975 -0.1429 L-0.2865 -0.1482 L-0.2657 -0.1548 L-0.2483 -0.1596 L-0.2283 -0.1625 L-0.2062 -0.1635 L-0.1775 -0.1643 L-0.1534 -0.1633 L-0.1294 -0.1603 L-0.1063 -0.1552 L-0.0804 -0.1484 L-0.0609 -0.1420 L-0.0445 -0.1342 L-0.0272 -0.1230 L-0.0172 -0.1156 L-0.0076 -0.1027 L-0.0043 -0.0975 L-0.0018 -0.0858 L-0.0043 -0.0739 L-0.0118 -0.0633 L-0.0171 -0.0589 L-0.0317 -0.0485 L-0.0444 -0.0434 L-0.0657 -0.0364 L-0.0848 -0.0320 L-0.1062 -0.0298 L-0.1339 -0.0287 L-0.1582 -0.0285 L-0.1824 -0.0303 L-0.2059 -0.0341 L-0.2330 -0.0409 L-0.2537 -0.0463 L-0.2716 -0.0530 L-0.2863 -0.0610 L-0.3033 -0.0717 L-0.3115 -0.0789 L-0.3208 -0.0913 L-0.3226 -0.0962Z" fill="url(#gBody-cf)" stroke="rgba(11,27,54,.18)" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-dark part-boom" d="M-0.0425 -0.0647 L-0.0396 -0.0769 L-0.0319 -0.0861 L-0.0214 -0.0897 L1.2185 0.0334 L1.2308 0.0370 L1.2397 0.0481 L1.2428 0.0637 L1.2393 0.0797 L1.2301 0.0917 L1.2177 0.0966 L-0.0214 -0.0412 L-0.0319 -0.0441 L-0.0396 -0.0527Z" fill="#3A4252" stroke="none" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-body part-fuselage" d="M-0.4041 -0.0423 L-0.4016 -0.0573 L-0.3944 -0.0707 L-0.3833 -0.0808 L-0.3655 -0.0950 L-0.3454 -0.1033 L-0.3104 -0.1174 L-0.2649 -0.1285 L-0.2098 -0.1361 L-0.1459 -0.1399 L-0.1043 -0.1411 L-0.0305 -0.1408 L0.0478 -0.1362 L0.1286 -0.1271 L0.2093 -0.1134 L0.2871 -0.0955 L0.3593 -0.0738 L0.3933 -0.0612 L0.4515 -0.0381 L0.4970 -0.0130 L0.5277 0.0133 L0.5403 0.0247 L0.5484 0.0404 L0.5523 0.0535 L0.5537 0.0628 L0.5522 0.0722 L0.5479 0.0806 L0.5399 0.0935 L0.5272 0.1061 L0.4964 0.1213 L0.4737 0.1317 L0.4218 0.1455 L0.3585 0.1542 L0.3221 0.1562 L0.2457 0.1600 L0.1651 0.1588 L0.0831 0.1528 L0.0025 0.1424 L-0.0744 0.1283 L-0.1455 0.1110 L-0.2093 0.0913 L-0.2450 0.0792 L-0.2957 0.0591 L-0.3359 0.0379 L-0.3651 0.0163 L-0.3815 0.0026 L-0.3942 -0.0146 L-0.4015 -0.0274Z" fill="url(#gBody-cf)" stroke="rgba(11,27,54,.18)" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M0.7957 -0.0374 L0.8005 -0.0586 L0.8130 -0.0744 L0.8301 -0.0807 L0.8812 -0.0764 L0.8982 -0.0713 L0.9105 -0.0563 L0.9148 -0.0354 L0.9101 -0.0141 L0.8975 0.0019 L0.8805 0.0083 L0.8294 0.0031 L0.8125 -0.0017 L0.8001 -0.0166Z" fill="#3A4252" stroke="none" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M0.4748 -0.0809 L0.4816 -0.0842 L0.4973 -0.0874 L0.5214 -0.0903 L0.5530 -0.0929 L0.5914 -0.0951 L0.6357 -0.0970 L0.6847 -0.0983 L0.7374 -0.0992 L0.7927 -0.0996 L0.8495 -0.0995 L0.9065 -0.0990 L0.9625 -0.0979 L1.0163 -0.0964 L1.0669 -0.0944 L1.1129 -0.0921 L1.1534 -0.0894 L1.1873 -0.0864 L1.2136 -0.0831 L1.2316 -0.0797 L1.2405 -0.0762 L1.2400 -0.0727 L1.2298 -0.0693 L1.2100 -0.0661 L1.1807 -0.0631 L1.1428 -0.0605 L1.0970 -0.0583 L1.0445 -0.0567 L0.9868 -0.0556 L0.9255 -0.0550 L0.8622 -0.0551 L0.7989 -0.0559 L0.7374 -0.0572 L0.6794 -0.0590 L0.6264 -0.0613 L0.5799 -0.0640 L0.5410 -0.0671 L0.5106 -0.0704 L0.4893 -0.0739 L0.4773 -0.0774Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-wing part-wing" d="M-1.4992 -0.1065 L-0.2379 -0.0727 L-0.0348 -0.0505 L-0.0348 -0.0259 L-1.4274 -0.0687 L-1.4988 -0.0801Z" fill="url(#gWing-cf)" stroke="rgba(11,27,54,.16)" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-dark part-boom" d="M-0.8807 -0.0355 L-0.8776 -0.0486 L-0.8689 -0.0583 L-0.8569 -0.0622 L0.2161 0.0813 L0.2308 0.0852 L0.2415 0.0973 L0.2454 0.1143 L0.2414 0.1317 L0.2306 0.1449 L0.2159 0.1503 L-0.8564 -0.0105 L-0.8685 -0.0135 L-0.8774 -0.0227Z" fill="#3A4252" stroke="none" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-wing part-fin" d="M1.0541 0.0346 L1.0543 0.0171 L1.1716 -0.3311 L1.2602 -0.3284 L1.2600 -0.3101 L1.2257 0.0522Z" fill="url(#gWing-cf)" stroke="rgba(11,27,54,.16)" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-wing part-winglet" d="M-1.4992 -0.1043 L-1.4937 -0.3784 L-1.4502 -0.3765 L-1.4204 -0.0925 L-1.4200 -0.0697 L-1.4988 -0.0823Z" fill="url(#gWing-cf)" stroke="rgba(11,27,54,.16)" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-rotor part-pusher" d="M0.3663 0.0765 L0.3688 0.0403 L0.3761 0.0048 L0.3879 -0.0291 L0.4038 -0.0605 L0.4236 -0.0887 L0.4467 -0.1129 L0.4724 -0.1325 L0.5001 -0.1471 L0.5291 -0.1563 L0.5587 -0.1600 L0.5881 -0.1580 L0.6165 -0.1505 L0.6434 -0.1377 L0.6681 -0.1200 L0.6899 -0.0978 L0.7085 -0.0716 L0.7233 -0.0422 L0.7340 -0.0102 L0.7404 0.0236 L0.7424 0.0585 L0.7399 0.0935 L0.7330 0.1279 L0.7218 0.1608 L0.7066 0.1916 L0.6878 0.2194 L0.6657 0.2435 L0.6409 0.2635 L0.6139 0.2788 L0.5854 0.2889 L0.5562 0.2936 L0.5268 0.2928 L0.4980 0.2865 L0.4705 0.2746 L0.4450 0.2576 L0.4223 0.2358 L0.4028 0.2096 L0.3871 0.1799 L0.3756 0.1472 L0.3686 0.1125Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M-0.1656 0.0009 L-0.1602 -0.0221 L-0.1456 -0.0394 L-0.1257 -0.0462 L-0.0810 -0.0411 L-0.0610 -0.0357 L-0.0463 -0.0195 L-0.0410 0.0032 L-0.0463 0.0263 L-0.0609 0.0437 L-0.0809 0.0507 L-0.1255 0.0447 L-0.1455 0.0395 L-0.1602 0.0234Z" fill="#3A4252" stroke="none" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-0.5168 -0.0423 L-0.5104 -0.0464 L-0.4942 -0.0503 L-0.4689 -0.0541 L-0.4353 -0.0575 L-0.3944 -0.0605 L-0.3471 -0.0631 L-0.2946 -0.0653 L-0.2382 -0.0669 L-0.1789 -0.0679 L-0.1181 -0.0684 L-0.0570 -0.0683 L0.0031 -0.0676 L0.0610 -0.0664 L0.1154 -0.0646 L0.1652 -0.0623 L0.2092 -0.0596 L0.2464 -0.0564 L0.2757 -0.0529 L0.2962 -0.0490 L0.3074 -0.0450 L0.3085 -0.0409 L0.2994 -0.0368 L0.2799 -0.0327 L0.2504 -0.0289 L0.2113 -0.0254 L0.1635 -0.0223 L0.1082 -0.0198 L0.0469 -0.0178 L-0.0188 -0.0165 L-0.0870 -0.0159 L-0.1557 -0.0160 L-0.2228 -0.0168 L-0.2866 -0.0184 L-0.3450 -0.0206 L-0.3967 -0.0233 L-0.4402 -0.0265 L-0.4745 -0.0302 L-0.4989 -0.0341 L-0.5130 -0.0382Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-wing part-stab" d="M0.1843 -0.2447 L0.1844 -0.2693 L1.1857 -0.2877 L1.2597 -0.2849 L1.2594 -0.2620 L0.2497 -0.2409Z" fill="url(#gWing-cf)" stroke="rgba(11,27,54,.16)" stroke-width="0.0111" stroke-linejoin="round"/>
+<path class="part-wing part-fin" d="M0.0713 0.0619 L0.1716 -0.3167 L0.2499 -0.3135 L0.2498 -0.2934 L0.2225 0.1019 L0.0713 0.0810Z" fill="url(#gWing-cf)" stroke="rgba(11,27,54,.16)" stroke-width="0.0111" stroke-linejoin="round"/>
+</svg><i class="beacon beacon--drone" style="left:48%;top:20%" aria-hidden="true"></i></div>
+      <div class="glass sheet" style="left:509.3px;top:-40px;width:866.7px;height:136px"></div>
+      <div class="glass sheet sheet--contacts" style="left:64px;top:96px;width:866.6px;height:772px;padding:36px 44px">
+        <h2 class="h2 h2--xl" data-ru="Контакты" data-en="Contacts">Контакты</h2>
+        <div style="margin-top:24px"><p class="lead" data-ru="Пишите на почту или в Telegram. Код лежит на GitHub и GitFlic." data-en="Write to me by email or on Telegram. My code is on GitHub and GitFlic.">Пишите на почту или в Telegram. Код лежит на GitHub и GitFlic.</p></div>
+        <ul class="clist">
+<li><a class="crow" href="mailto:terskovsasha06@gmail.com"><span class="crow__label" data-ru="Почта" data-en="Email">Почта</span><span class="crow__value">terskovsasha06@gmail.com</span><svg class="ico-out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M5.5 3H13v7.5"/></svg></a></li>
+<li><a class="crow" href="https://t.me/kenopk" target="_blank" rel="noopener"><span class="crow__label" data-ru="Telegram" data-en="Telegram">Telegram</span><span class="crow__value">@kenopk</span><svg class="ico-out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M5.5 3H13v7.5"/></svg></a></li>
+<li><a class="crow" href="https://github.com/kenopk" target="_blank" rel="noopener"><span class="crow__label" data-ru="GitHub" data-en="GitHub">GitHub</span><span class="crow__value">github.com/kenopk</span><svg class="ico-out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M5.5 3H13v7.5"/></svg></a></li>
+<li><a class="crow" href="https://gitflic.ru/user/kenopk" target="_blank" rel="noopener"><span class="crow__label" data-ru="GitFlic" data-en="GitFlic">GitFlic</span><span class="crow__value">gitflic.ru/user/kenopk</span><svg class="ico-out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M5.5 3H13v7.5"/></svg></a></li>
+        </ul>
+        <div class="sheet-foot"><span data-ru="© 2026 Александр Терсков" data-en="© 2026 Aleksandr Terskov">© 2026 Александр Терсков</span><a data-ru="Авторы и лицензии" data-en="Credits and licenses" href="#">Авторы и лицензии</a><button class="btn btn--small" data-ru="Наверх" data-en="Back to top" type="button" data-to-top>Наверх</button></div>
+      </div>
+      <header class="hdr glass glass--strong"><a class="hdr__name" data-ru="Александр Терсков" data-en="Aleksandr Terskov" href="#">Александр Терсков</a>
+  <nav class="hdr__nav" aria-label="Основная навигация"><a class="hdr__link" data-ru="Проекты" data-en="Projects" href="#">Проекты</a><a class="hdr__link" data-ru="Навыки" data-en="Skills" href="#">Навыки</a><a class="hdr__link" data-ru="Опыт" data-en="Experience" href="#">Опыт</a><a class="hdr__link is-current" data-ru="Контакты" data-en="Contacts" href="#">Контакты</a></nav>
+  <span class="lang"><a href="#" class="is-current" data-lang="ru">RU</a><a href="#" data-lang="en">EN</a></span>
+  <button type="button" class="hdr__motion" aria-pressed="true"><i class="beacon" aria-hidden="true"></i>Анимации</button>
+</header>
+      <ol class="rail" aria-label="Разделы страницы"><li class="rail__tick"><a href="#" data-ru="Обо мне" data-en="About"><span>Обо мне</span></a></li><li class="rail__tick"><a href="#" data-ru="Проекты" data-en="Projects"><span>Проекты</span></a></li><li class="rail__tick"><a href="#" data-ru="Навыки" data-en="Skills"><span>Навыки</span></a></li><li class="rail__tick"><a href="#" data-ru="Опыт" data-en="Experience"><span>Опыт</span></a></li><li class="rail__tick is-current"><a href="#" data-ru="Контакты" data-en="Contacts"><span>Контакты</span></a></li></ol>
+    </div>
+  </div>
+  <p class="board-note">Самая большая высота: небо в кобальте, облачное море далеко внизу. Дрон — точка у горизонта, маяк мигает. «Наверх» разворачивает дрон обратно: он летит на зрителя, и страница спускается к герою (нажмите на доске).</p>
+</section>
+
+<section class="board-frame" aria-label="Экран 4, телефон, 390 на 844">
+  <h2 class="board-cap"><b>Телефон</b> 390×844</h2>
+  <div class="phone-row">
+    <div class="viewport" style="--w:390;--h:844">
+      <div class="screen screen--phone motion" data-screen="phone" style="--w:390;--h:844">
+        <img class="sky-img" src="img/sky-phone.webp" alt="">
+        <canvas class="sky-gl" data-alt="0" data-grid="1"></canvas>
+        <div class="drone-slot" style="position:absolute;z-index:5;left:4.0px;top:110.9px;width:392.0px;height:170.1px"><div class="drone drone--hero" data-drone>
+    <div class="drone__pose drone__pose--near"><svg class="drone__svg" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="-1.6239 -0.8158 3.2959 1.4305">
+<defs>
+<linearGradient id="gBody-hp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#EEF2F7"/><stop offset="1" stop-color="#B9C5D6"/></linearGradient>
+<linearGradient id="gWing-hp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#F1F4F8"/><stop offset="1" stop-color="#C9D3E1"/></linearGradient>
+</defs>
+<path class="part-wing part-fin" d="M0.1902 -0.3638 L0.1913 -0.3770 L0.2963 -0.6703 L0.3565 -0.6893 L0.3553 -0.6761 L0.3115 -0.4080Z" fill="url(#gWing-hp)" stroke="rgba(11,27,54,.16)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-wing part-stab" d="M0.3021 -0.6252 L0.3036 -0.6418 L0.3536 -0.6579 L1.1365 -0.4368 L1.1341 -0.4193 L1.0880 -0.3996Z" fill="url(#gWing-hp)" stroke="rgba(11,27,54,.16)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M-0.0165 -0.3475 L-0.0115 -0.3632 L-0.0002 -0.3723 L0.0437 -0.3877 L0.0582 -0.3878 L0.0720 -0.3787 L0.0814 -0.3630 L0.0839 -0.3449 L0.0788 -0.3292 L0.0675 -0.3202 L0.0237 -0.3043 L0.0092 -0.3044 L-0.0046 -0.3135 L-0.0140 -0.3293Z" fill="#3A4252" stroke="none" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-0.2862 -0.4051 L-0.2786 -0.4208 L-0.2635 -0.4353 L-0.2413 -0.4483 L-0.2127 -0.4595 L-0.1784 -0.4687 L-0.1394 -0.4757 L-0.0964 -0.4804 L-0.0506 -0.4827 L-0.0029 -0.4825 L0.0456 -0.4799 L0.0940 -0.4750 L0.1410 -0.4678 L0.1858 -0.4585 L0.2272 -0.4473 L0.2645 -0.4344 L0.2966 -0.4200 L0.3227 -0.4046 L0.3422 -0.3883 L0.3545 -0.3717 L0.3591 -0.3550 L0.3557 -0.3388 L0.3444 -0.3233 L0.3251 -0.3091 L0.2983 -0.2965 L0.2646 -0.2859 L0.2247 -0.2776 L0.1797 -0.2718 L0.1307 -0.2688 L0.0790 -0.2686 L0.0262 -0.2713 L-0.0264 -0.2768 L-0.0772 -0.2849 L-0.1250 -0.2955 L-0.1683 -0.3081 L-0.2060 -0.3224 L-0.2373 -0.3381 L-0.2613 -0.3546 L-0.2776 -0.3716 L-0.2860 -0.3886Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-wing part-winglet" d="M-1.1327 -0.4576 L-1.1325 -0.4749 L-1.0692 -0.7200 L-0.9906 -0.7392 L-0.9883 -0.5150 L-0.9886 -0.4981Z" fill="url(#gWing-hp)" stroke="rgba(11,27,54,.16)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-rotor part-pusher" d="M0.3962 -0.2469 L0.3969 -0.2737 L0.4013 -0.2994 L0.4091 -0.3234 L0.4203 -0.3452 L0.4346 -0.3641 L0.4517 -0.3798 L0.4712 -0.3918 L0.4926 -0.3998 L0.5154 -0.4036 L0.5391 -0.4029 L0.5630 -0.3979 L0.5866 -0.3886 L0.6092 -0.3752 L0.6303 -0.3581 L0.6493 -0.3376 L0.6657 -0.3143 L0.6792 -0.2887 L0.6892 -0.2616 L0.6957 -0.2337 L0.6983 -0.2056 L0.6972 -0.1781 L0.6922 -0.1519 L0.6836 -0.1277 L0.6716 -0.1060 L0.6565 -0.0874 L0.6387 -0.0723 L0.6187 -0.0612 L0.5970 -0.0541 L0.5741 -0.0513 L0.5507 -0.0528 L0.5272 -0.0585 L0.5042 -0.0683 L0.4824 -0.0819 L0.4621 -0.0990 L0.4438 -0.1191 L0.4281 -0.1418 L0.4152 -0.1665 L0.4054 -0.1927 L0.3990 -0.2197Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-wing part-fin" d="M0.9707 -0.1173 L0.9726 -0.1312 L1.0856 -0.4471 L1.1411 -0.4702 L1.1391 -0.4561 L1.0829 -0.1706Z" fill="url(#gWing-hp)" stroke="rgba(11,27,54,.16)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-dark part-boom" d="M-1.0770 0.0938 L-1.0740 0.0812 L-1.0662 0.0743 L0.2978 -0.4191 L0.3077 -0.4192 L0.3171 -0.4131 L0.3235 -0.4027 L0.3250 -0.3906 L0.3214 -0.3801 L0.3136 -0.3740 L-1.0459 0.1304 L-1.0565 0.1297 L-1.0669 0.1217 L-1.0744 0.1086Z" fill="#3A4252" stroke="none" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-wing part-wing" d="M-1.1327 -0.4559 L-1.1325 -0.4766 L-1.0011 -0.5132 L-0.0039 -0.1243 L-0.0056 -0.1024 L-0.2697 0.0026Z" fill="url(#gWing-hp)" stroke="rgba(11,27,54,.16)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M0.7747 -0.0911 L0.7812 -0.1077 L0.7949 -0.1171 L0.8357 -0.1358 L0.8528 -0.1354 L0.8687 -0.1253 L0.8792 -0.1083 L0.8813 -0.0889 L0.8746 -0.0723 L0.8609 -0.0631 L0.8203 -0.0438 L0.8032 -0.0444 L0.7873 -0.0546 L0.7769 -0.0717Z" fill="#3A4252" stroke="none" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M0.4841 -0.1532 L0.4867 -0.1719 L0.4978 -0.1893 L0.5167 -0.2049 L0.5430 -0.2184 L0.5758 -0.2296 L0.6145 -0.2382 L0.6580 -0.2441 L0.7053 -0.2472 L0.7554 -0.2474 L0.8073 -0.2447 L0.8597 -0.2393 L0.9116 -0.2312 L0.9619 -0.2205 L1.0094 -0.2075 L1.0531 -0.1925 L1.0919 -0.1758 L1.1250 -0.1576 L1.1513 -0.1385 L1.1702 -0.1188 L1.1811 -0.0990 L1.1835 -0.0795 L1.1771 -0.0610 L1.1620 -0.0438 L1.1383 -0.0285 L1.1066 -0.0155 L1.0675 -0.0052 L1.0220 0.0022 L0.9714 0.0062 L0.9169 0.0069 L0.8601 0.0041 L0.8026 -0.0020 L0.7461 -0.0113 L0.6920 -0.0235 L0.6419 -0.0383 L0.5970 -0.0551 L0.5586 -0.0736 L0.5276 -0.0932 L0.5046 -0.1133 L0.4900 -0.1335Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-body part-fuselage" d="M-0.5851 0.2259 L-0.5835 0.2181 L-0.5724 0.1901 L-0.5646 0.1786 L-0.5301 0.1390 L-0.4781 0.0952 L-0.4108 0.0490 L-0.3314 0.0021 L-0.3025 -0.0139 L-0.2117 -0.0611 L-0.1164 -0.1053 L-0.0197 -0.1453 L0.0753 -0.1801 L0.1661 -0.2087 L0.2501 -0.2309 L0.3256 -0.2462 L0.3910 -0.2545 L0.4158 -0.2562 L0.4641 -0.2572 L0.4996 -0.2513 L0.5130 -0.2470 L0.5284 -0.2367 L0.5345 -0.2322 L0.5393 -0.2259 L0.5420 -0.2186 L0.5425 -0.2111 L0.5409 -0.1963 L0.5371 -0.1831 L0.5194 -0.1566 L0.5076 -0.1418 L0.4722 -0.1064 L0.4234 -0.0676 L0.3619 -0.0263 L0.2889 0.0167 L0.2058 0.0601 L0.1725 0.0768 L0.0807 0.1198 L-0.0157 0.1601 L-0.1140 0.1964 L-0.2108 0.2271 L-0.3028 0.2511 L-0.3865 0.2671 L-0.4583 0.2742 L-0.4785 0.2743 L-0.5289 0.2719 L-0.5613 0.2599 L-0.5687 0.2570 L-0.5754 0.2513 L-0.5808 0.2436 L-0.5842 0.2348Z" fill="url(#gBody-hp)" stroke="rgba(11,27,54,.18)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-dark part-boom" d="M-0.2287 0.4432 L-0.2244 0.4299 L-0.2146 0.4229 L1.0686 -0.1823 L1.0802 -0.1821 L1.0909 -0.1755 L1.0979 -0.1642 L1.0993 -0.1513 L1.0946 -0.1402 L1.0852 -0.1340 L-0.1927 0.4842 L-0.2056 0.4829 L-0.2178 0.4738 L-0.2263 0.4593Z" fill="#3A4252" stroke="none" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-body part-canopy" d="M-0.4397 0.0835 L-0.4368 0.0724 L-0.4338 0.0615 L-0.4233 0.0457 L-0.4136 0.0357 L-0.3950 0.0173 L-0.3712 -0.0011 L-0.3429 -0.0187 L-0.3111 -0.0351 L-0.2770 -0.0497 L-0.2414 -0.0622 L-0.2197 -0.0695 L-0.1849 -0.0791 L-0.1514 -0.0858 L-0.1203 -0.0894 L-0.0923 -0.0899 L-0.0753 -0.0891 L-0.0551 -0.0866 L-0.0303 -0.0778 L-0.0217 -0.0720 L-0.0148 -0.0644 L-0.0106 -0.0559 L-0.0095 -0.0477 L-0.0107 -0.0376 L-0.0139 -0.0271 L-0.0223 -0.0123 L-0.0366 0.0035 L-0.0484 0.0149 L-0.0698 0.0327 L-0.0960 0.0503 L-0.1262 0.0670 L-0.1595 0.0823 L-0.1951 0.0958 L-0.2172 0.1027 L-0.2529 0.1136 L-0.2879 0.1215 L-0.3211 0.1263 L-0.3514 0.1277 L-0.3687 0.1264 L-0.3912 0.1246 L-0.4084 0.1193 L-0.4181 0.1156 L-0.4270 0.1093 L-0.4340 0.1012 L-0.4385 0.0922Z" fill="url(#gBody-hp)" stroke="rgba(11,27,54,.18)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M-1.1164 0.0424 L-1.1122 0.0242 L-1.1010 0.0142 L-1.0388 -0.0077 L-1.0237 -0.0070 L-1.0087 0.0043 L-0.9979 0.0232 L-0.9942 0.0445 L-0.9986 0.0625 L-1.0099 0.0724 L-1.0718 0.0950 L-1.0869 0.0941 L-1.1018 0.0826 L-1.1126 0.0637Z" fill="#3A4252" stroke="none" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-1.4473 -0.0032 L-1.4383 -0.0260 L-1.4202 -0.0477 L-1.3934 -0.0678 L-1.3589 -0.0858 L-1.3177 -0.1015 L-1.2706 -0.1145 L-1.2190 -0.1245 L-1.1640 -0.1314 L-1.1067 -0.1351 L-1.0486 -0.1355 L-0.9906 -0.1327 L-0.9342 -0.1266 L-0.8805 -0.1175 L-0.8306 -0.1055 L-0.7857 -0.0907 L-0.7467 -0.0736 L-0.7147 -0.0545 L-0.6904 -0.0337 L-0.6747 -0.0117 L-0.6680 0.0110 L-0.6707 0.0339 L-0.6830 0.0564 L-0.7048 0.0780 L-0.7357 0.0980 L-0.7752 0.1160 L-0.8224 0.1313 L-0.8760 0.1435 L-0.9349 0.1523 L-0.9972 0.1572 L-1.0614 0.1583 L-1.1255 0.1553 L-1.1878 0.1484 L-1.2465 0.1377 L-1.3000 0.1237 L-1.3467 0.1067 L-1.3855 0.0873 L-1.4154 0.0660 L-1.4359 0.0434 L-1.4465 0.0201Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-wing part-wing" d="M-0.0782 0.0732 L-0.0766 0.0501 L0.1842 -0.0592 L1.4022 0.3065 L1.3982 0.3311 L1.2905 0.3985Z" fill="url(#gWing-hp)" stroke="rgba(11,27,54,.16)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-wing part-winglet" d="M1.2908 0.3964 L1.2940 0.3754 L1.4320 0.0816 L1.4955 0.0453 L1.4920 0.0664 L1.4091 0.3225Z" fill="url(#gWing-hp)" stroke="rgba(11,27,54,.16)" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M-0.2654 0.3896 L-0.2593 0.3703 L-0.2451 0.3601 L-0.1855 0.3327 L-0.1671 0.3342 L-0.1494 0.3471 L-0.1372 0.3679 L-0.1338 0.3910 L-0.1401 0.4102 L-0.1544 0.4202 L-0.2137 0.4484 L-0.2321 0.4467 L-0.2497 0.4336 L-0.2619 0.4127Z" fill="#3A4252" stroke="none" stroke-width="0.0118" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-0.6201 0.3429 L-0.6175 0.3149 L-0.6048 0.2882 L-0.5823 0.2634 L-0.5510 0.2411 L-0.5117 0.2216 L-0.4655 0.2054 L-0.4135 0.1927 L-0.3569 0.1838 L-0.2970 0.1787 L-0.2351 0.1777 L-0.1724 0.1806 L-0.1103 0.1874 L-0.0500 0.1980 L0.0071 0.2122 L0.0599 0.2297 L0.1072 0.2501 L0.1477 0.2732 L0.1805 0.2983 L0.2048 0.3250 L0.2196 0.3527 L0.2244 0.3808 L0.2188 0.4086 L0.2027 0.4353 L0.1763 0.4603 L0.1399 0.4828 L0.0943 0.5022 L0.0407 0.5179 L-0.0197 0.5293 L-0.0852 0.5361 L-0.1539 0.5380 L-0.2240 0.5350 L-0.2933 0.5271 L-0.3599 0.5145 L-0.4219 0.4977 L-0.4776 0.4772 L-0.5255 0.4536 L-0.5644 0.4276 L-0.5934 0.4000 L-0.6121 0.3715Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0118" stroke-linejoin="round"/>
+</svg></div>
+    <div class="drone__pose drone__pose--cruise"><svg class="drone__svg" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="-1.6412 -0.5883 3.1870 0.8055">
+<defs>
+<linearGradient id="gBody-cp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#EEF2F7"/><stop offset="1" stop-color="#B9C5D6"/></linearGradient>
+<linearGradient id="gWing-cp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#F1F4F8"/><stop offset="1" stop-color="#C9D3E1"/></linearGradient>
+</defs>
+<path class="part-wing part-winglet" d="M0.3615 -0.3204 L0.4441 -0.5377 L0.5399 -0.5451 L0.5415 -0.5284 L0.5376 -0.3151 L0.3631 -0.3039Z" fill="url(#gWing-cp)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M-0.6635 -0.0863 L-0.6634 -0.1047 L-0.6589 -0.1196 L-0.6513 -0.1271 L-0.5878 -0.1307 L-0.5792 -0.1287 L-0.5718 -0.1178 L-0.5676 -0.1009 L-0.5677 -0.0825 L-0.5720 -0.0676 L-0.5795 -0.0600 L-0.6429 -0.0567 L-0.6517 -0.0585 L-0.6592 -0.0693Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-0.9417 -0.0921 L-0.9355 -0.0984 L-0.9216 -0.1053 L-0.9006 -0.1128 L-0.8731 -0.1205 L-0.8399 -0.1283 L-0.8018 -0.1361 L-0.7597 -0.1436 L-0.7146 -0.1508 L-0.6675 -0.1573 L-0.6194 -0.1632 L-0.5713 -0.1683 L-0.5244 -0.1724 L-0.4795 -0.1756 L-0.4377 -0.1776 L-0.4000 -0.1785 L-0.3671 -0.1782 L-0.3400 -0.1767 L-0.3193 -0.1741 L-0.3057 -0.1703 L-0.2996 -0.1655 L-0.3013 -0.1596 L-0.3110 -0.1530 L-0.3285 -0.1456 L-0.3536 -0.1377 L-0.3858 -0.1295 L-0.4243 -0.1212 L-0.4682 -0.1130 L-0.5163 -0.1051 L-0.5673 -0.0978 L-0.6199 -0.0913 L-0.6725 -0.0858 L-0.7237 -0.0813 L-0.7720 -0.0781 L-0.8161 -0.0763 L-0.8549 -0.0757 L-0.8874 -0.0766 L-0.9127 -0.0787 L-0.9304 -0.0821 L-0.9401 -0.0866Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-wing" d="M-0.2136 -0.0669 L0.3613 -0.3221 L0.5198 -0.3325 L0.5217 -0.3124 L0.1686 -0.0632 L-0.2111 -0.0440Z" fill="url(#gWing-cp)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-boom" d="M-0.6205 -0.0496 L-0.6174 -0.0601 L-0.6121 -0.0654 L1.3453 -0.1699 L1.3484 -0.1682 L1.3512 -0.1596 L1.3530 -0.1464 L1.3534 -0.1320 L1.3521 -0.1204 L1.3497 -0.1145 L-0.6063 -0.0161 L-0.6123 -0.0173 L-0.6175 -0.0249 L-0.6205 -0.0367Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M0.7805 -0.1855 L0.7831 -0.2017 L0.7879 -0.2096 L0.8633 -0.2139 L0.8688 -0.2115 L0.8737 -0.1994 L0.8768 -0.1809 L0.8771 -0.1610 L0.8747 -0.1448 L0.8701 -0.1368 L0.7948 -0.1328 L0.7891 -0.1350 L0.7840 -0.1470 L0.7808 -0.1655Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M0.4755 -0.1782 L0.4799 -0.1852 L0.4926 -0.1927 L0.5130 -0.2005 L0.5407 -0.2085 L0.5748 -0.2166 L0.6145 -0.2244 L0.6589 -0.2318 L0.7069 -0.2388 L0.7576 -0.2451 L0.8098 -0.2506 L0.8624 -0.2552 L0.9144 -0.2588 L0.9645 -0.2613 L1.0118 -0.2626 L1.0550 -0.2628 L1.0933 -0.2617 L1.1256 -0.2594 L1.1510 -0.2559 L1.1688 -0.2513 L1.1784 -0.2456 L1.1794 -0.2390 L1.1715 -0.2316 L1.1548 -0.2236 L1.1294 -0.2152 L1.0959 -0.2066 L1.0552 -0.1980 L1.0081 -0.1897 L0.9561 -0.1820 L0.9005 -0.1749 L0.8428 -0.1689 L0.7848 -0.1639 L0.7281 -0.1602 L0.6742 -0.1579 L0.6247 -0.1569 L0.5808 -0.1574 L0.5436 -0.1592 L0.5140 -0.1623 L0.4926 -0.1666 L0.4797 -0.1719Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-body part-canopy" d="M-0.5913 -0.0503 L-0.5904 -0.0542 L-0.5887 -0.0575 L-0.5818 -0.0666 L-0.5773 -0.0710 L-0.5606 -0.0821 L-0.5368 -0.0926 L-0.5272 -0.0959 L-0.4952 -0.1062 L-0.4578 -0.1151 L-0.4164 -0.1225 L-0.3719 -0.1281 L-0.3258 -0.1318 L-0.2794 -0.1334 L-0.2342 -0.1328 L-0.1915 -0.1300 L-0.1527 -0.1252 L-0.1190 -0.1184 L-0.1104 -0.1163 L-0.0849 -0.1082 L-0.0667 -0.0987 L-0.0627 -0.0949 L-0.0544 -0.0861 L-0.0528 -0.0829 L-0.0520 -0.0790 L-0.0520 -0.0748 L-0.0527 -0.0707 L-0.0542 -0.0673 L-0.0662 -0.0534 L-0.0843 -0.0421 L-0.0909 -0.0393 L-0.1182 -0.0279 L-0.1518 -0.0175 L-0.1905 -0.0086 L-0.2332 -0.0014 L-0.2785 0.0039 L-0.3249 0.0072 L-0.3711 0.0084 L-0.4157 0.0074 L-0.4573 0.0043 L-0.4947 -0.0007 L-0.5061 -0.0028 L-0.5365 -0.0093 L-0.5604 -0.0175 L-0.5772 -0.0270 L-0.5817 -0.0306 L-0.5887 -0.0393 L-0.5904 -0.0423 L-0.5913 -0.0461Z" fill="url(#gBody-cp)" stroke="rgba(11,27,54,.18)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-fin" d="M1.1188 -0.1578 L1.2503 -0.4836 L1.3704 -0.4921 L1.3717 -0.4761 L1.3565 -0.1546 L1.1201 -0.1422Z" fill="url(#gWing-cp)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-body part-fuselage" d="M-0.7493 0.0313 L-0.7481 0.0236 L-0.7456 0.0174 L-0.7421 0.0132 L-0.7123 -0.0097 L-0.6602 -0.0325 L-0.6488 -0.0366 L-0.5723 -0.0599 L-0.4769 -0.0818 L-0.3647 -0.1016 L-0.2386 -0.1186 L-0.1020 -0.1325 L0.0415 -0.1426 L0.1876 -0.1487 L0.3318 -0.1502 L0.4696 -0.1473 L0.5962 -0.1397 L0.7072 -0.1276 L0.7986 -0.1115 L0.8668 -0.0917 L0.9092 -0.0689 L0.9118 -0.0673 L0.9242 -0.0439 L0.9156 -0.0237 L0.9136 -0.0192 L0.9112 -0.0176 L0.8754 0.0060 L0.8706 0.0091 L0.8041 0.0353 L0.7142 0.0601 L0.6043 0.0827 L0.4785 0.1023 L0.3413 0.1184 L0.1972 0.1305 L0.0510 0.1384 L-0.0929 0.1419 L-0.2302 0.1411 L-0.3571 0.1360 L-0.4703 0.1269 L-0.5669 0.1142 L-0.6446 0.0982 L-0.6564 0.0945 L-0.7097 0.0769 L-0.7408 0.0570 L-0.7445 0.0531 L-0.7474 0.0469 L-0.7490 0.0394Z" fill="url(#gBody-cp)" stroke="rgba(11,27,54,.18)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M-1.1506 0.0799 L-1.1503 0.0588 L-1.1445 0.0416 L-1.1345 0.0327 L-1.0644 0.0293 L-1.0533 0.0311 L-1.0438 0.0432 L-1.0385 0.0622 L-1.0388 0.0831 L-1.0445 0.1004 L-1.0541 0.1095 L-1.1242 0.1125 L-1.1355 0.1109 L-1.1452 0.0989Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M-1.4705 0.0811 L-1.4681 0.0735 L-1.4567 0.0650 L-1.4368 0.0558 L-1.4091 0.0461 L-1.3743 0.0362 L-1.3335 0.0264 L-1.2876 0.0167 L-1.2377 0.0075 L-1.1850 -0.0011 L-1.1306 -0.0089 L-1.0757 -0.0157 L-1.0213 -0.0214 L-0.9688 -0.0259 L-0.9191 -0.0291 L-0.8734 -0.0309 L-0.8326 -0.0313 L-0.7978 -0.0301 L-0.7698 -0.0275 L-0.7494 -0.0234 L-0.7372 -0.0180 L-0.7337 -0.0112 L-0.7392 -0.0033 L-0.7538 0.0056 L-0.7773 0.0152 L-0.8093 0.0254 L-0.8491 0.0359 L-0.8959 0.0464 L-0.9485 0.0566 L-1.0054 0.0663 L-1.0651 0.0751 L-1.1260 0.0828 L-1.1862 0.0891 L-1.2441 0.0939 L-1.2981 0.0971 L-1.3465 0.0986 L-1.3882 0.0983 L-1.4221 0.0963 L-1.4474 0.0927 L-1.4636 0.0875Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-pusher" d="M0.8980 -0.0781 L0.8986 -0.1113 L0.9007 -0.1426 L0.9040 -0.1714 L0.9087 -0.1968 L0.9145 -0.2183 L0.9212 -0.2354 L0.9288 -0.2476 L0.9369 -0.2546 L0.9454 -0.2565 L0.9541 -0.2532 L0.9627 -0.2448 L0.9710 -0.2317 L0.9789 -0.2141 L0.9862 -0.1926 L0.9927 -0.1677 L0.9983 -0.1400 L1.0027 -0.1101 L1.0061 -0.0787 L1.0082 -0.0466 L1.0090 -0.0144 L1.0086 0.0170 L1.0068 0.0471 L1.0038 0.0750 L0.9997 0.1002 L0.9944 0.1220 L0.9881 0.1399 L0.9809 0.1534 L0.9731 0.1621 L0.9647 0.1658 L0.9561 0.1643 L0.9473 0.1576 L0.9387 0.1457 L0.9304 0.1290 L0.9227 0.1078 L0.9157 0.0826 L0.9097 0.0540 L0.9048 0.0228 L0.9012 -0.0102 L0.8989 -0.0442Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-stab" d="M1.0235 -0.3146 L1.2732 -0.4471 L1.3734 -0.4540 L1.3750 -0.4339 L1.1399 -0.2986 L1.0255 -0.2916Z" fill="url(#gWing-cp)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-boom" d="M-1.1014 0.1362 L-1.1012 0.1215 L-1.0972 0.1093 L-1.0903 0.1030 L1.1077 0.0057 L1.1118 0.0072 L1.1155 0.0169 L1.1178 0.0320 L1.1181 0.0487 L1.1164 0.0624 L1.1131 0.0695 L-1.0831 0.1589 L-1.0909 0.1578 L-1.0976 0.1495Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-wing" d="M-0.8467 0.1449 L-0.3098 -0.0287 L0.0799 -0.0482 L0.0824 -0.0240 L-0.6235 0.1655 L-0.8431 0.1741Z" fill="url(#gWing-cp)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-dark part-motor" d="M0.4636 -0.0175 L0.4672 -0.0364 L0.4736 -0.0460 L0.5590 -0.0501 L0.5662 -0.0478 L0.5727 -0.0343 L0.5765 -0.0133 L0.5768 0.0098 L0.5735 0.0287 L0.5674 0.0385 L0.4821 0.0422 L0.4746 0.0402 L0.4679 0.0268 L0.4639 0.0057Z" fill="#3A4252" stroke="none" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-rotor part-rotor" d="M0.1146 -0.0102 L0.1228 -0.0197 L0.1403 -0.0297 L0.1666 -0.0399 L0.2007 -0.0503 L0.2419 -0.0604 L0.2890 -0.0701 L0.3410 -0.0793 L0.3968 -0.0876 L0.4552 -0.0950 L0.5149 -0.1013 L0.5747 -0.1064 L0.6334 -0.1101 L0.6897 -0.1123 L0.7424 -0.1131 L0.7904 -0.1124 L0.8324 -0.1101 L0.8675 -0.1062 L0.8945 -0.1009 L0.9128 -0.0942 L0.9216 -0.0863 L0.9204 -0.0772 L0.9090 -0.0672 L0.8875 -0.0566 L0.8561 -0.0456 L0.8155 -0.0345 L0.7667 -0.0237 L0.7109 -0.0133 L0.6496 -0.0038 L0.5845 0.0046 L0.5176 0.0117 L0.4508 0.0171 L0.3859 0.0209 L0.3249 0.0228 L0.2694 0.0229 L0.2209 0.0212 L0.1806 0.0178 L0.1494 0.0127 L0.1278 0.0062 L0.1162 -0.0015Z" fill="rgba(58,66,82,.16)" stroke="rgba(58,66,82,.28)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-fin" d="M0.8496 0.0171 L0.9971 -0.3570 L1.1343 -0.3659 L1.1359 -0.3473 L1.1207 0.0234 L0.8512 0.0351Z" fill="url(#gWing-cp)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+<path class="part-wing part-winglet" d="M-0.8464 0.1474 L-0.7704 -0.1606 L-0.6361 -0.1686 L-0.6331 -0.1435 L-0.6015 0.1621 L-0.8434 0.1716Z" fill="url(#gWing-cp)" stroke="rgba(11,27,54,.16)" stroke-width="0.0114" stroke-linejoin="round"/>
+</svg></div>
+    <i class="beacon beacon--drone" aria-hidden="true"></i>
+  </div></div>
+        <ul class="chips chips--hero" aria-label="Характеристики модели"><li class="chip glass"><span class="chip__label" data-ru="Размах крыла" data-en="Wingspan">Размах крыла</span><span class="chip__value" data-ru="[УТОЧНИТЬ]" data-en="[УТОЧНИТЬ]">[УТОЧНИТЬ]</span></li><li class="chip glass"><span class="chip__label" data-ru="Подъёмные винты" data-en="Lift rotors">Подъёмные винты</span><span class="chip__value" data-ru="[УТОЧНИТЬ]" data-en="[УТОЧНИТЬ]">[УТОЧНИТЬ]</span></li></ul>
+  <h1 class="name" data-ru="Александр Терсков" data-en="Aleksandr Terskov" aria-label="Александр Терсков"><span class="name__ru" aria-hidden="true"><span class="w"><span class="ch">А</span><span class="ch">л</span><span class="ch">е</span><span class="ch">к</span><span class="ch">с</span><span class="ch">а</span><span class="ch">н</span><span class="ch">д</span><span class="ch">р</span></span><br><span class="w"><span class="ch">Т</span><span class="ch">е</span><span class="ch">р</span><span class="ch">с</span><span class="ch">к</span><span class="ch">о</span><span class="ch">в</span></span></span></h1>
+  <div class="hero-plate glass">
+    <p class="hero-plate__role" data-ru="Embedded-разработчик и проектировщик печатных плат" data-en="Embedded developer and PCB designer">Embedded-разработчик и проектировщик печатных плат</p>
+    <p class="hero-plate__lead" data-ru="Дроны и микроконтроллеры: от схемы и трассировки печатной платы до прошивки. Делаю устройства своими руками, «от 0 до 100»." data-en="Drones and microcontrollers, from the schematic and PCB layout to the firmware. I build devices with my own hands, start to finish.">Дроны и микроконтроллеры: от схемы и трассировки печатной платы до прошивки. Делаю устройства своими руками, «от 0 до 100».</p>
+    <div class="hero-plate__actions"><a class="btn btn--primary" data-ru="Проекты" data-en="Projects" href="#">Проекты</a><a class="btn" data-ru="Скачать резюме (PDF)" data-en="Download CV (PDF)" href="#">Скачать резюме (PDF)</a></div>
+  </div>
+        <header class="hdr hdr--compact glass glass--strong"><a class="hdr__name" data-ru="Александр Терсков" data-en="Aleksandr Terskov" href="#">Александр Терсков</a>
+  <div class="hdr__right"><span class="lang"><a href="#" class="is-current" data-lang="ru">RU</a><a href="#" data-lang="en">EN</a></span>
+  <button class="hdr__menu" data-ru="Меню" data-en="Menu" type="button">Меню</button></div></header>
+      </div>
+    </div>
+    <p class="board-note">Дрон на 90 % ширины, два чипа под ним, имя в две строки на дымке у горизонта. Ниже героя листы идут во всю ширину, чередования сторон нет; облачное море остаётся фоном всей страницы (WebGL в половинном разрешении, без сетки лидара после героя).</p>
+  </div>
+</section>
+
+<script src="sky.js"></script>
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const motionOn = () => !reduce.matches && !document.documentElement.classList.contains('motion-off');
+  if (reduce.matches) document.querySelectorAll('.motion').forEach((el) => el.classList.remove('motion'));
+
+  /* Масштаб кадров под ширину доски */
+  const vps = [...document.querySelectorAll('.viewport')];
+  function fit() {
+    for (const vp of vps) {
+      const w = +getComputedStyle(vp).getPropertyValue('--w');
+      const avail = vp.closest('.phone-row') ? Math.min(390, vp.parentElement.clientWidth) : vp.parentElement.clientWidth;
+      const s = Math.min(1, avail / w);
+      vp.style.setProperty('--s', s); vp.firstElementChild.style.setProperty('--s', s);
+    }
+  }
+  fit(); addEventListener('resize', fit);
+
+  /* Небо: WebGL, если есть; иначе остаётся кадр из sky.py */
+  const skies = [];
+  for (const c of document.querySelectorAll('.sky-gl')) {
+    const sky = window.EshelonSky && EshelonSky.mountSky(c, { alt: +c.dataset.alt, grid: +c.dataset.grid, scale: c.closest('.screen--phone') ? 0.75 : 0.6 });
+    if (sky) skies.push({ c, sky, base: +c.dataset.alt, visible: true, screen: c.closest('.screen') });
+  }
+  const io = new IntersectionObserver((es) => es.forEach((en) => {
+    const s = skies.find((k) => k.screen === en.target); if (s) s.visible = en.isIntersecting;
+    if (en.isIntersecting) en.target.querySelectorAll('.sheet').forEach((g, i) => { g.classList.remove('sheen'); void g.offsetWidth; setTimeout(() => g.classList.add('sheen'), 200 + i * 140); });
+  }), { threshold: 0.25 });
+  document.querySelectorAll('.screen').forEach((s) => io.observe(s));
+  let t0 = performance.now(), scanStart = -1e9;
+  function loop(now) {
+    const t = (now - t0) / 1000;
+    for (const k of skies) {
+      if (!k.visible) continue;
+      k.sky.state.time = motionOn() ? t : 0;
+      // волна лидара: пробег 2,4 с каждые 7 с, первая — после заставки
+      const ph = (now - scanStart) / 2400;
+      k.sky.state.scan = motionOn() ? (ph >= 0 && ph <= 1 ? ph : ((t % 7) / 2.4 <= 1 ? (t % 7) / 2.4 : 1.2)) : 0.35;
+      k.sky.draw();
+    }
+    requestAnimationFrame(loop);
+  }
+  if (skies.length) requestAnimationFrame(loop);
+  document.querySelector('[data-act=nogl]').addEventListener('change', (ev) => document.documentElement.classList.toggle('no-gl', ev.target.checked));
+
+  /* 1. Заставка «пробой облачности» + 2. влёт дрона + 3. имя по буквам + 4. чипы-конденсат */
+  const hero = document.querySelector('[data-screen=hero]');
+  function intro(scr = hero) {
+    const all = [];
+    const A = (el, kf, o) => { if (!el) return; const a = el.animate(kf, { fill: 'both', ...o }); all.push(a); return a; };
+    const drone = scr.querySelector('.drone--hero'), name = scr.querySelector('.name');
+    if (!motionOn()) return;
+    setScroll(0);
+    A(scr.querySelector('.whiteout'), [{ opacity: 1, transform: 'translateY(0) scale(1.15)' }, { opacity: 1, offset: .15 }, { opacity: 0, transform: 'translateY(38%) scale(1)' }], { duration: 1600, easing: 'cubic-bezier(.5,0,.2,1)' });
+    A(scr.querySelector('.hdr'), [{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 900, easing: 'cubic-bezier(.16,1,.3,1)' });
+    A(drone, [{ opacity: 0, transform: 'translate(300px,-140px) scale(.2) rotate(-8deg)', filter: 'blur(4px)' }, { opacity: 1, offset: .2 }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 1900, delay: 250, easing: 'cubic-bezier(.12,.9,.2,1)' });
+    name.querySelectorAll('.ch').forEach((ch, i) => A(ch, [{ opacity: 0, transform: 'translateX(-.38em) skewX(-14deg)', filter: 'blur(10px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 950, delay: 600 + i * 34, easing: 'cubic-bezier(.2,.8,.2,1)' }));
+    A(scr.querySelector('.hero-plate'), [{ opacity: 0, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }], { duration: 900, delay: 1150, easing: 'cubic-bezier(.16,1,.3,1)' });
+    scr.querySelectorAll('.chip').forEach((c, i) => {
+      A(c, [{ opacity: 0, transform: 'translateY(10px) scale(.97)', backdropFilter: 'blur(0px)' }, { opacity: 1, transform: 'none', backdropFilter: 'blur(28px) saturate(1.35) brightness(1.04)' }], { duration: 700, delay: 1900 + i * 90, easing: 'cubic-bezier(.16,1,.3,1)' });
+      setTimeout(() => { c.classList.remove('sheen'); void c.offsetWidth; c.classList.add('sheen'); }, 2050 + i * 90);
+    });
+    scanStart = performance.now() + 1700;
+    Promise.all(all.map((a) => a.finished)).then(() => all.forEach((a) => a.cancel()));
+  }
+  document.querySelector('[data-act=intro]').addEventListener('click', () => { hero.scrollIntoView({ behavior: motionOn() ? 'smooth' : 'auto', block: 'center' }); intro(); });
+  addEventListener('load', () => intro());
+
+  /* 5. Отлёт по прокрутке: близость гасит чипы, дрон уходит в марш, небо набирает высоту */
+  const slot = hero.querySelector('.drone-slot'), chipsEl = [...hero.querySelectorAll('.chip')];
+  const near = hero.querySelector('.drone__pose--near'), cruise = hero.querySelector('.drone__pose--cruise');
+  const trailP = hero.querySelector('.trail--hero path');
+  const flowEls = [hero.querySelector('.name'), hero.querySelector('.hero-plate'), hero.querySelector('.sheet--ru70')];
+  const heroSky = skies.find((k) => k.screen === hero);
+  const ease = (x) => 1 - Math.pow(1 - x, 3);
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  function setScroll(p) {
+    const q = ease(p);
+    const sc = 1 - 0.84 * q;                         // 1 → 0,16
+    slot.style.transform = `translate(${170 * q}px, ${-102 * q}px) scale(${sc})`;
+    const k = clamp((p - 0.28) / 0.22);              // переход в марш
+    near.style.opacity = 1 - k; cruise.style.opacity = k;
+    const prox = (sc - 0.3) / 0.7;                   // близость, как в drone.config.json (farRatio 0,3)
+    chipsEl.forEach((c, i) => { const v = clamp((prox - 0.7 + i * 0.03) / 0.15); c.style.opacity = v; c.style.transform = `translateY(${(1 - v) * 8}px)`; });
+    trailP.style.strokeDashoffset = 1 - clamp((p - 0.35) / 0.55);
+    const shift = -560 * p;
+    flowEls.forEach((el) => { if (el) el.style.translate = `0 ${shift}px`; });
+    if (heroSky) { heroSky.sky.state.alt = 0.3 * p; heroSky.sky.state.grid = 1; }
+  }
+  slot.style.transformOrigin = '50% 50%';
+  document.querySelector('[data-act=scroll]').addEventListener('input', (ev) => setScroll(+ev.target.value));
+
+  /* 6. Указатель двигает солнце и чуть кренит дрон */
+  hero.parentElement.addEventListener('pointermove', (ev) => {
+    if (!motionOn()) return;
+    const r = hero.parentElement.getBoundingClientRect();
+    const x = (ev.clientX - r.left) / r.width * 2 - 1, y = (ev.clientY - r.top) / r.height * 2 - 1;
+    if (heroSky) { heroSky.sky.state.sunX = x; heroSky.sky.state.sunY = -y; }
+    hero.querySelector('.drone--hero').style.transform = `rotate(${x * 1.6}deg) translate(${x * -6}px, ${y * -4}px)`;
+    hero.querySelector('.chips--hero').style.transform = `translate(${x * -3}px, ${y * -2}px)`;
+  });
+
+  /* 7. Индекс проектов: раскрытие строки */
+  document.querySelectorAll('.prow__head').forEach((b) => b.addEventListener('click', () => {
+    const row = b.closest('.prow'), open = !row.classList.contains('is-open');
+    row.parentElement.querySelectorAll('.prow').forEach((r) => { r.classList.remove('is-open'); r.querySelector('.prow__head').setAttribute('aria-expanded', 'false'); });
+    if (open) { row.classList.add('is-open'); b.setAttribute('aria-expanded', 'true'); }
+  }));
+
+  /* 8. «Наверх»: дрон разворачивается на зрителя, страница спускается к герою */
+  document.querySelector('[data-to-top]').addEventListener('click', () => {
+    const far = document.querySelector('.drone--far');
+    const go = () => { hero.scrollIntoView({ behavior: motionOn() ? 'smooth' : 'auto', block: 'center' }); setTimeout(() => intro(), motionOn() ? 700 : 0); };
+    if (!motionOn()) return go();
+    far.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(-520px,-380px) scale(12) rotate(10deg)', opacity: 0 }], { duration: 950, easing: 'cubic-bezier(.6,0,.2,1)' }).finished.then(go);
+  });
+
+  /* Язык: размытая смена текста (данные — content/*.json, data-ru / data-en) */
+  document.querySelectorAll('[data-lang]').forEach((a) => a.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    const lang = a.dataset.lang;
+    document.querySelectorAll('[data-lang]').forEach((x) => x.classList.toggle('is-current', x.dataset.lang === lang));
+    document.documentElement.lang = lang;
+    const els = [...document.querySelectorAll('[data-ru]')];
+    const swap = () => els.forEach((el) => {
+      const v = el.getAttribute('data-' + lang);
+      if (el.classList.contains('name')) {
+        el.setAttribute('aria-label', v);
+        const phone = !!el.closest('.screen--phone');
+        el.querySelector('.name__ru').innerHTML = v.split(' ').map((w) => '<span class="w">' + [...w].map((c) => '<span class="ch">' + c + '</span>').join('') + '</span>').join(phone ? '<br>' : ' ');
+      } else if (el.matches('.rail__tick a')) { el.querySelector('span').textContent = v; }
+      else el.textContent = v;
+    });
+    if (!motionOn()) return swap();
+    const out = els.map((el) => el.animate([{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(6px)' }], { duration: 180, fill: 'forwards' }));
+    Promise.all(out.map((x) => x.finished)).then(() => { swap(); out.forEach((x) => x.cancel()); els.forEach((el) => el.animate([{ opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 320, easing: 'cubic-bezier(.16,1,.3,1)' })); });
+  }));
+
+  /* Переключатель «Анимации» (политика motion v2: полная / тихая) */
+  document.querySelectorAll('.hdr__motion').forEach((b) => b.addEventListener('click', () => {
+    const off = document.documentElement.classList.toggle('motion-off');
+    document.querySelectorAll('.hdr__motion').forEach((x) => x.setAttribute('aria-pressed', String(!off)));
+    document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('motion', !off && !reduce.matches));
+  }));
+})();
+</script>
+</body>
+</html>

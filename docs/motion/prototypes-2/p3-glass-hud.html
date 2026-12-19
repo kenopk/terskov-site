@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ru" data-bg="a">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v2 · p3 · Стекло, захват характеристик, одометр 70 %, линза индекса, магнит и прицел</title>
+<!--
+  Прототип ДВИЖЕНИЯ (system-v2.md: S4, S5, S8, S9, S10). Без сети, GSAP 3.15.1 из ./vendor.
+  Названия проектов — из UX-списка главной; значения характеристик дрона — [УТОЧНИТЬ] (решение владельца КТ1); «Демо-число» — только чтобы показать одометр, на сайт не переносить.
+  Блик здесь двигается через left/top псевдоэлемента (простота прототипа); на сайте — transform отдельного слоя.
+-->
+<link rel="stylesheet" href="proto.css">
+<style>
+  main { position: relative; z-index: 5; display: grid; grid-template-columns: 1.1fr 1fr; gap: 4vw; padding: 14vh 6vw 10vh; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .plate { padding: 36px 36px 30px; }
+  .kicker { font: 12px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  .fact { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: center; margin-top: 18px; }
+  .dial { position: relative; width: 168px; height: 168px; }
+  .dial svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .dial .num { position: absolute; inset: 0; display: grid; place-items: center; font: 500 46px var(--sans); }
+  .dial .num small { font-size: 0.45em; margin-left: 2px; }
+  .fact p { margin: 0; font-size: 19px; line-height: 1.45; max-width: 26ch; }
+  .rows { list-style: none; margin: 14px 0 0; padding: 0; position: relative; }
+  .rows li { position: relative; z-index: 1; display: grid; grid-template-columns: 3.2em 1fr auto; gap: 14px; align-items: center; padding: 14px 16px; font-size: 18px; cursor: pointer; border-bottom: 1px solid var(--line); }
+  .rows li:last-child { border-bottom: 0; }
+  .rows .n { font: 13px var(--mono); color: var(--muted); }
+  .rows .st { font: 11px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .arrow { display: inline-block; position: relative; overflow: hidden; width: 1em; height: 1em; line-height: 1em; vertical-align: -0.1em; }
+  .arrow span { position: absolute; inset: 0; }
+  .rows li.lens { position: absolute; left: 0; right: 0; top: 0; height: 50px; z-index: 0; display: block; padding: 0; border: 0; border-radius: 14px; opacity: 0; pointer-events: none; }
+  .lens .glass__bg { background: var(--glass-strong); }
+  .stage { position: relative; height: 54vh; min-height: 360px; }
+  .stage .drone { position: absolute; left: 50%; top: 50%; width: 70%; transform: translate(-50%, -50%); color: var(--ink); }
+  .chip { position: absolute; padding: 10px 14px; border-radius: 12px; font: 11px/1.5 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); opacity: 0; }
+  .chip .glass__bg { border-radius: 12px; }
+  .chip b { display: block; font: 15px var(--mono); color: var(--ink); letter-spacing: 0.02em; text-transform: none; }
+  .br { position: absolute; inset: -6px; pointer-events: none; }
+  .br i { position: absolute; width: 10px; height: 10px; border: 1px solid var(--ink); }
+  .br i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; } .br i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+  .br i:nth-child(3) { right: 0; bottom: 0; border-left: 0; border-top: 0; } .br i:nth-child(4) { left: 0; bottom: 0; border-right: 0; border-top: 0; }
+  .prox { display: flex; gap: 12px; align-items: center; font: 12px var(--mono); color: var(--muted); margin-top: 8px; }
+  .btns { display: flex; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
+  .btn { font: 14px var(--sans); color: var(--ink); padding: 12px 20px; border-radius: 999px; border: 1px solid var(--ink); background: transparent; cursor: pointer; display: inline-flex; gap: 10px; }
+</style>
+</head>
+<body>
+<div class="atmo" id="atmo"><div class="atmo__scale"><div class="atmo__glow"></div><div class="atmo__fog"></div><div class="atmo__grid" style="--grid-o:.5"></div><div class="atmo__flow"></div><div class="atmo__horizon"></div></div></div>
+<nav class="bar" aria-label="Управление прототипом">
+  <span>Анимации:</span><button data-set-mode="full">полные</button><button data-set-mode="soft">мягкие</button>
+  <span class="sep"></span><span>Фон:</span><button data-set-bg="a">А</button><button data-set-bg="b">Б</button>
+  <span class="sep"></span><button id="replay" data-magnetic><span data-magnetic-inner>↻ Повторить</span></button>
+</nav>
+<div class="hint" role="status"><span>Анимации уменьшены по настройке системы.</span><button data-hint-full>Включить полные</button><button class="x" aria-label="Закрыть">✕</button></div>
+
+<main>
+  <div style="display:grid;gap:4vh">
+    <article class="glass plate" id="plateFact">
+      <div class="glass__bg"></div><div class="glass__glare"></div><div class="glass__edge"></div><div class="glass__edge-draw"></div>
+      <div class="kicker">01 / Факт</div>
+      <div class="fact">
+        <div class="dial" aria-label="70 %">
+          <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--line)" stroke-width="1"/>
+            <circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" pathLength="360" stroke-dasharray="0 360"/>
+            <g id="dticks"></g></svg>
+          <div class="num"><span id="n70"></span><small>%</small></div>
+        </div>
+        <p>Около 70% компонентов на моих платах российского производства.</p>
+      </div>
+      <div class="btns"><button class="btn" data-magnetic><span data-magnetic-inner>Написать в Telegram <span class="arrow"><span>↗</span><span>↗</span></span></span></button><button class="btn" data-magnetic><span data-magnetic-inner>E-mail</span></button></div>
+    </article>
+    <article class="glass plate" id="plateIdx">
+      <div class="glass__bg"></div><div class="glass__glare"></div><div class="glass__edge"></div><div class="glass__edge-draw"></div>
+      <div class="kicker">02 / Проекты</div>
+      <ul class="rows" id="rows">
+        <li class="lens glass" aria-hidden="true"><div class="glass__bg"></div></li>
+        <li><span class="n"></span><span>Полётный контроллер на базе Pixhawk</span><span class="st">в разработке</span></li>
+        <li><span class="n"></span><span>Вход по отпечатку пальца</span><span class="st">в разработке</span></li>
+        <li><span class="n"></span><span>Доступ по карте</span><span class="st">в разработке</span></li>
+        <li><span class="n"></span><span>Плата ter-1</span><span class="st">в разработке</span></li>
+        <li><span class="n"></span><span>BSync на К1921ВГ015</span><span class="st">в разработке</span></li>
+      </ul>
+    </article>
+  </div>
+  <div>
+    <div class="kicker">S4 · захват характеристик (наведите на дрон или двигайте ползунок «близость»)</div>
+    <div class="stage" id="stage">
+      <svg class="drone" viewBox="0 0 800 340" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M40 150 L760 150 L740 178 L60 178 Z" fill="currentColor" fill-opacity="0.08"/><path d="M330 120 Q400 92 470 120 L480 210 Q400 232 320 210 Z" fill="currentColor" fill-opacity="0.12"/>
+        <path d="M250 164 L250 300 M550 164 L550 300 M240 300 L560 300 M300 300 L300 270 L500 270 L500 300"/>
+        <ellipse cx="250" cy="110" rx="80" ry="7"/><ellipse cx="250" cy="300" rx="80" ry="7"/><ellipse cx="550" cy="110" rx="80" ry="7"/><ellipse cx="550" cy="300" rx="80" ry="7"/>
+        <path d="M250 110 L250 164 M550 110 L550 164 M400 232 L400 250 M370 252 L430 252"/></svg>
+      <div class="chip glass" style="left:2%;top:8%"><div class="glass__bg"></div><div class="br"><i></i><i></i><i></i><i></i></div>Размах<b>[УТОЧНИТЬ]</b></div>
+      <div class="chip glass" style="right:2%;top:14%"><div class="glass__bg"></div><div class="br"><i></i><i></i><i></i><i></i></div>Демо-число<b><span class="odo-v" data-v="5"></span> (пример)</b></div>
+      <div class="chip glass" style="right:6%;bottom:6%"><div class="glass__bg"></div><div class="br"><i></i><i></i><i></i><i></i></div>Масса<b>[УТОЧНИТЬ]</b></div>
+      <div class="chip glass" style="left:6%;bottom:10%"><div class="glass__bg"></div><div class="br"><i></i><i></i><i></i><i></i></div>Схема<b>[УТОЧНИТЬ]</b></div>
+    </div>
+    <label class="prox">близость <input id="prox" type="range" min="0" max="1" step="0.01" value="0"> <span id="proxv">0.00</span> (порог 0.70)</label>
+  </div>
+</main>
+<p class="note">S5 — стекло конденсируется, блик и кромка следуют за курсором, наклон ≤ 2,5°. S8 — 70 % катится одометром, дуга прорисовывается. S10 — одна линза переезжает между строками. S9 — магнит до 8 px и прицел-кольцо (системный курсор виден).</p>
+
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/SplitText.min.js"></script><script src="vendor/CustomEase.min.js"></script>
+<script src="proto.js"></script>
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+P.cursor(); P.flow($('#atmo'), 10);
+// шкала циферблата: 36 штрихов
+const g = $('#dticks');
+for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2; const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  l.setAttribute('x1', 50 + Math.cos(a) * 38); l.setAttribute('y1', 50 + Math.sin(a) * 38); l.setAttribute('x2', 50 + Math.cos(a) * 41); l.setAttribute('y2', 50 + Math.sin(a) * 41);
+  l.setAttribute('stroke', 'var(--muted)'); l.setAttribute('stroke-width', '0.6'); g.appendChild(l); }
+const ticks = [...g.children];
+const n70 = P.odometer($('#n70'), 2);
+// номера строк — одометры
+const rowsOdo = $$('#rows li:not(.lens)').map((li, i) => { const o = P.odometer($('.n', li), 2); o.to(i + 1, { instant: true }); return o; });
+$$('.odo-v').forEach((el) => { el._o = P.odometer(el, 1); el._o.to(0, { instant: true }); });
+
+function intro() {
+  P.revertAll();
+  n70.to(0, { instant: true });
+  gsap.set('#arc', { attr: { 'stroke-dasharray': '0 360' } }); gsap.set(ticks, { opacity: 0.25 });
+  const tl = gsap.timeline({ delay: 0.2 });
+  tl.add(P.glassEnter($('#plateFact')), 0).add(P.glassEnter($('#plateIdx')), 0.25);
+  if (P.soft) {
+    tl.call(() => n70.to(70, { instant: true }), null, 0.2).set('#arc', { attr: { 'stroke-dasharray': '252 360' } }, 0.2).set(ticks.slice(0, 25), { opacity: 1 }, 0.2);
+    return;
+  }
+  const d = { v: 0 };
+  tl.call(() => n70.to(70, { duration: 1.4 }), null, 0.6)
+    .to(d, { v: 252, duration: 1.4, ease: 'draw', onUpdate: () => $('#arc').setAttribute('stroke-dasharray', `${d.v} 360`) }, 0.6)
+    .to(ticks.slice(0, 25), { opacity: 1, duration: 0.1, stagger: 1.4 / 25 }, 0.6);
+}
+
+/* S5 */
+P.glassPointer($('#plateFact')); P.glassPointer($('#plateIdx'), { tilt: false });
+
+/* S10: линза */
+const lens = $('#rows .lens');
+$$('#rows li:not(.lens)').forEach((li, i) => {
+  const go = () => {
+    const top = li.offsetTop, h = li.offsetHeight;
+    if (P.soft) { gsap.set(lens, { y: top, height: h }); gsap.to(lens, { opacity: 1, duration: 0.16 }); return; }
+    const wasHidden = +getComputedStyle(lens).opacity < 0.05;
+    if (wasHidden) gsap.set(lens, { y: top, height: h });
+    gsap.to(lens, { y: top, height: h, opacity: 1, duration: 0.5, ease: 'lens', overwrite: 'auto' });
+    rowsOdo[i].to(i + 1, { fullTurn: true, duration: 0.3 });
+  };
+  li.addEventListener('pointerenter', go); li.tabIndex = 0; li.addEventListener('focus', go);
+});
+$('#rows').addEventListener('pointerleave', () => gsap.to(lens, { opacity: 0, duration: 0.3 }));
+
+/* Стрелка ↗ у кнопки: уходит вверх-вправо, возвращается снизу-слева */
+$$('.btn').forEach((b) => { const a = $$('.arrow span', b); if (!a.length) return; gsap.set(a[1], { xPercent: -100, yPercent: 100 });
+  b.addEventListener('pointerenter', () => { if (P.soft) return; gsap.timeline().to(a[0], { xPercent: 100, yPercent: -100, duration: 0.4, ease: 'thrust' }, 0).to(a[1], { xPercent: 0, yPercent: 0, duration: 0.4, ease: 'thrust' }, 0.05)
+    .set(a[0], { xPercent: -100, yPercent: 100 }).call(() => a.reverse()); }); });
+
+/* S4: захват по близости */
+const chips = $$('.chip');
+let locked = false;
+function setProx(v) {
+  $('#proxv').textContent = (+v).toFixed(2);
+  if (v >= 0.7 && !locked) { locked = true; lockAll(); } else if (v < 0.7 && locked) { locked = false; releaseAll(); }
+}
+function lockAll() {
+  chips.forEach((c, i) => {
+    const br = $('.br', c), bg = $('.glass__bg', c), o = $('.odo-v', c);
+    if (P.soft) { gsap.to(c, { opacity: 1, duration: 0.3, delay: i * 0.05, overwrite: true }); gsap.set([br, bg], { opacity: 1, scale: 1 }); o && o._o.to(+o.dataset.v, { instant: true }); return; }
+    gsap.timeline({ delay: i * 0.09 })
+      .set(c, { opacity: 1, clipPath: 'inset(-20px 100% -20px -20px)' })
+      .fromTo(br, { scale: 1.35, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.42, ease: 'thrust' }, 0)
+      .fromTo(bg, { opacity: 0 }, { opacity: 1, duration: 0.32, ease: 'thrust' }, 0.08)
+      .to(c, { clipPath: 'inset(-20px -20px -20px -20px)', duration: 0.3, ease: 'thrust' }, 0.12)
+      .call(() => o && o._o.to(+o.dataset.v), null, 0.2);
+  });
+}
+function releaseAll() {
+  [...chips].reverse().forEach((c, i) => {
+    if (P.soft) { gsap.to(c, { opacity: 0, duration: 0.3, overwrite: true }); return; }
+    gsap.timeline({ delay: i * 0.06 }).to($('.br', c), { scale: 1.2, opacity: 0, duration: 0.24, ease: 'fold' }, 0).to(c, { opacity: 0, duration: 0.24, ease: 'fold' }, 0)
+      .call(() => { const o = $('.odo-v', c); o && o._o.to(0, { instant: true }); });
+  });
+}
+$('#prox').addEventListener('input', (e) => setProx(+e.target.value));
+$('#stage').addEventListener('pointerenter', () => { $('#prox').value = 1; setProx(1); });
+$('#stage').addEventListener('pointerleave', () => { $('#prox').value = 0; setProx(0); });
+
+$('#replay').addEventListener('click', intro);
+P.onMode(intro);
+intro();
+</script>
+</body>
+</html>

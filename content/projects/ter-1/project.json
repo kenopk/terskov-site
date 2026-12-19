@@ -1,0 +1,15 @@
+{
+  "title": {
+    "ru": "ter-1",
+    "en": "ter-1"
+  },
+  "summary": {
+    "ru": "Отладочная плата на российском микроконтроллере Миландр. В разработке.",
+    "en": "A development board based on a Russian Milandr microcontroller. In development."
+  },
+  "status": "in-progress",
+  "tags": ["pcb", "russian-mcu"],
+  "links": [],
+  "order": 40,
+  "featured": true
+}

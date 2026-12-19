@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Прототип (а): прелоадер-лог → сцена → влёт дрона</title>
+<!--
+  Прототип движения, не дизайна. Без библиотек и сети: CSS + WAAPI + один rAF для дуги дрона.
+  Цвета и шрифты условные. Тайминги и кривые — из motion-tokens.json (копия ниже, в объекте T).
+  Фон — локальный файл ../../../assets/images/field-source-1920.jpg; если не открылся, виден градиент-заглушка.
+  События загрузки СИМУЛИРОВАНЫ (на сайте строки печатаются по реальным событиям).
+-->
+<style>
+  :root {
+    --plate: #ecebe6; --ink: #1d1e20; --muted: #6b6c70; --accent: #b3261e;
+    --mono: "Menlo", "Consolas", "DejaVu Sans Mono", monospace;
+    --sans: "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #9cc3f0; color: var(--ink); font-family: var(--sans); }
+  .stage { position: fixed; inset: 0; overflow: hidden; perspective: 900px; }
+  .bg {
+    position: absolute; inset: -6%;
+    background: url("../../../assets/images/field-source-1920.jpg") center 60% / cover no-repeat,
+                linear-gradient(#3d7fe0 0 55%, #6fae2e 55% 100%);
+    transform-origin: 50% 60%;
+  }
+  .drone { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-style: preserve-3d; opacity: 0; }
+  .rig { position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; transform-style: preserve-3d; }
+  .plane { position: absolute; inset: 0; transform: rotateX(90deg); transform-style: preserve-3d; }
+  .arm { position: absolute; left: 10px; top: 86px; width: 160px; height: 8px; background: #2b2c30; border-radius: 4px; }
+  .arm.a { transform: rotate(45deg); } .arm.b { transform: rotate(-45deg); }
+  .rotor { position: absolute; width: 58px; height: 58px; border-radius: 50%; border: 3px solid #2b2c30; background: rgba(40,40,44,.18); }
+  .r1 { left: 3px; top: 3px; } .r2 { right: 3px; top: 3px; } .r3 { left: 3px; bottom: 3px; } .r4 { right: 3px; bottom: 3px; }
+  .body { position: absolute; left: 66px; top: 62px; width: 48px; height: 56px; background: #1f2023; border-radius: 10px; }
+  .nose { position: absolute; left: 82px; top: 122px; width: 16px; height: 10px; background: var(--accent); border-radius: 0 0 8px 8px; }
+
+  .callout { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 10px; pointer-events: none; }
+  .callout .line { width: 90px; height: 1px; background: var(--ink); opacity: .7; transform: scaleX(0); transform-origin: left center; }
+  .callout.left { flex-direction: row-reverse; } .callout.left .line { transform-origin: right center; }
+  .callout .label { font: 13px/1.2 var(--mono); background: var(--plate); padding: 6px 8px; opacity: 0; white-space: nowrap; }
+  .caption { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); font: 12px var(--mono); background: var(--plate); padding: 4px 8px; opacity: 0; }
+
+  .preloader { position: absolute; inset: 0; background: var(--plate); transform-origin: 50% 0; display: flex; align-items: flex-end; padding: 6vh 6vw; }
+  .log { margin: 0; font: 14px/1.65 var(--mono); color: var(--ink); max-width: 64ch; }
+  .log div { white-space: pre; }
+  .log .w, .log .ok { color: var(--accent); }
+  .cursor { display: inline-block; width: .55em; height: 1.05em; vertical-align: -0.15em; background: var(--ink); } /* сплошной, без мигания */
+
+  .panel { position: fixed; right: 12px; top: 12px; z-index: 10; background: rgba(255,255,255,.92); color: var(--ink);
+           font: 12px/1.45 var(--mono); padding: 10px 12px; max-width: 340px; border: 1px solid #0002; }
+  .panel button { font: inherit; margin: 2px 4px 2px 0; padding: 4px 8px; border: 1px solid var(--ink); background: #fff; cursor: pointer; }
+  .panel label { display: block; margin-top: 4px; }
+  .panel output { display: block; margin-top: 6px; color: var(--muted); white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="bg" id="bg"></div>
+  <div class="drone" id="drone"><div class="rig" id="rig"><div class="plane">
+    <div class="arm a"></div><div class="arm b"></div>
+    <div class="rotor r1"></div><div class="rotor r2"></div><div class="rotor r3"></div><div class="rotor r4"></div>
+    <div class="body"></div><div class="nose"></div>
+  </div></div></div>
+  <div class="callout left" data-dx="-120" data-dy="-70"><span class="line"></span><span class="label">[характеристика 1]</span></div>
+  <div class="callout" data-dx="120" data-dy="-70"><span class="line"></span><span class="label">[характеристика 2]</span></div>
+  <div class="callout" data-dx="120" data-dy="70"><span class="line"></span><span class="label">[характеристика 3]</span></div>
+  <div class="callout left" data-dx="-120" data-dy="70"><span class="line"></span><span class="label">[характеристика 4]</span></div>
+  <div class="caption" id="caption">модель временная</div>
+  <div class="preloader" id="pre" role="status" aria-live="polite"><span class="sr" style="position:absolute;left:-9999px">Загрузка сайта</span><div class="log" id="log" aria-hidden="true"></div></div>
+</div>
+
+<div class="panel">
+  <strong>Прототип (а)</strong>: лог UART → фон → влёт → выноски<br>
+  <button id="replay">Повторить</button>
+  <label><input type="radio" name="net" value="fast" checked> обычная загрузка</label>
+  <label><input type="radio" name="net" value="slow"> медленная (модель не успеет к 2,5 с)</label>
+  <label><input type="radio" name="net" value="cached"> всё в кэше (прелоадер не показывается)</label>
+  <label><input type="checkbox" id="rm"> имитировать prefers-reduced-motion</label>
+  <output id="out"></output>
+</div>
+
+<script>
+// ---- Копия токенов (motion-tokens.json, v0.1.0) ----
+const T = {
+  ease: {
+    lift: [0.2, 0.86, 0.26, 1], glide: [0.52, 0.02, 0.18, 1], arrive: [0.12, 0.72, 0.18, 1],
+    settle: [0.3, 1.32, 0.44, 1], draw: [0.62, 0.04, 0.26, 1], fold: [0.64, 0, 0.78, 0.2], tap: [0.25, 0.75, 0.3, 1]
+  },
+  pre: { showIfNotReadyAfter: 120, minVisible: 600, maxVisible: 2500, lineMin: 70, lineDur: 160, exitDur: 700, exitStagger: 25 },
+  bg: { dur: 1600, fromScale: 1.06 },
+  fly: { dur: 2400, attDelay: 1500, attDur: 900, arcLift: -0.06, brake: { pitch: -3, start: 1500, dur: 900 },
+         from: { x: 0.16, y: 0.10, s: 0.22, yaw: -70, pitch: 14, roll: -10 },
+         to:   { x: 0.50, y: 0.44, s: 1.00, yaw: -30, pitch: 4,  roll: 0 } },
+  overlap: { preToBg: -350, bgToFly: -900, flyToCallouts: -250 },
+  callouts: { lineDur: 600, labelDur: 600, labelDelay: 150, stagger: 120, captionDelay: 200 }
+};
+const css = (n) => `cubic-bezier(${T.ease[n].join(",")})`;
+
+// Решатель cubic-bezier для rAF-части (та же математика, что у CSS)
+function bezier([x1, y1, x2, y2]) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = (t) => ((ax * t + bx) * t + cx) * t, sy = (t) => ((ay * t + by) * t + cy) * t;
+  const dx = (t) => (3 * ax * t + 2 * bx) * t + cx;
+  return (x) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 8; i++) { const e = sx(t) - x; const d = dx(t); if (Math.abs(e) < 1e-6 || Math.abs(d) < 1e-6) break; t -= e / d; }
+    let lo = 0, hi = 1; t = Math.min(1, Math.max(0, t));
+    for (let i = 0; i < 20 && Math.abs(sx(t) - x) > 1e-5; i++) { if (sx(t) < x) lo = t; else hi = t; t = (lo + hi) / 2; }
+    return sy(t);
+  };
+}
+const B = Object.fromEntries(Object.keys(T.ease).map((k) => [k, bezier(T.ease[k])]));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+const $ = (s) => document.querySelector(s);
+const stage = $("#stage"), bg = $("#bg"), drone = $("#drone"), rig = $("#rig"), pre = $("#pre"), log = $("#log"), out = $("#out");
+const callouts = [...document.querySelectorAll(".callout")];
+let runId = 0, anims = [], rafId = 0;
+const reduced = () => $("#rm").checked || matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function setDrone(p) {
+  const W = stage.clientWidth, H = stage.clientHeight;
+  drone.style.transform = `translate3d(${p.x * W}px, ${p.y * H}px, 0) scale(${p.s})`;
+  rig.style.transform = `rotateX(-18deg) rotateY(${p.yaw}deg) rotateX(${-p.pitch}deg) rotateZ(${p.roll}deg)`;
+  for (const c of callouts) {
+    const dx = +c.dataset.dx * p.s, dy = +c.dataset.dy * p.s;
+    const left = c.classList.contains("left");
+    c.style.transform = `translate3d(${p.x * W + dx}px, ${p.y * H + dy}px, 0) translate(${left ? "-100%" : "0"}, -50%)`;
+  }
+}
+
+function reset() {
+  runId++; cancelAnimationFrame(rafId);
+  anims.forEach((a) => a.cancel()); anims = [];
+  log.innerHTML = ""; pre.style.display = ""; pre.style.transform = ""; pre.style.opacity = "";
+  drone.style.opacity = 0; bg.style.transform = "";
+  callouts.forEach((c) => { c.querySelector(".line").style.transform = ""; c.querySelector(".label").style.opacity = 0; });
+  $("#caption").style.opacity = 0;
+  setDrone(T.fly.from);
+}
+
+const anim = (el, kf, opt) => { const a = el.animate(kf, { fill: "both", ...opt }); anims.push(a); return a; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function run() {
+  reset();
+  const id = runId, t0 = performance.now();
+  const net = document.querySelector("input[name=net]:checked").value;
+  const rm = reduced();
+  const now = () => Math.round(performance.now() - t0);
+  const report = [];
+
+  // Симуляция событий загрузки (мс от старта). На сайте — реальные события.
+  const events = net === "cached"
+    ? [["fonts", 30], ["content", 40], ["bg", 60], ["gl", 70], ["model", 90]]
+    : net === "slow"
+      ? [["fonts", 260], ["content", 300], ["bg", 1100], ["gl", 1150], ["model", 4200]]
+      : [["fonts", 180], ["content", 220], ["bg", 520], ["gl", 560], ["model", 1300]];
+  const critical = ["fonts", "content", "bg", "gl"];
+  const done = new Set();
+  events.forEach(([k, ms]) => setTimeout(() => { if (id === runId) done.add(k); }, ms));
+
+  await wait(T.pre.showIfNotReadyAfter);
+  if (id !== runId) return;
+  const skip = critical.every((k) => done.has(k));
+  report.push(skip ? "прелоадер пропущен: всё готово за 120 мс" : "прелоадер показан");
+
+  if (!skip) {
+    // Очередь строк: не чаще одной за 70 мс
+    const queue = [];
+    let lastPrint = -Infinity;
+    const printLine = async (html) => {
+      const gap = Math.max(0, lastPrint + T.pre.lineMin - performance.now());
+      lastPrint = performance.now() + gap;
+      await wait(gap); if (id !== runId) return;
+      const d = document.createElement("div"); d.innerHTML = html; log.appendChild(d);
+      if (!rm) anim(d, [{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: T.pre.lineDur, easing: css("tap") });
+    };
+    const shownAt = performance.now();
+    const msgs = {
+      fonts: () => `I (${now()}) fonts: начертаний 3 … <span class="ok">ok</span>`,
+      content: () => `I (${now()}) content: проектов [N], ru/en … <span class="ok">ok</span>`,
+      bg: () => `I (${now()}) bg: 1920×1080 jpg … <span class="ok">ok</span>`,
+      gl: () => `I (${now()}) gl: WebGL2 … <span class="ok">ok</span>`,
+      model: () => `I (${now()}) model: [N] КБ … <span class="ok">ok</span>`
+    };
+    queue.push(printLine("rst:0x1 (POWERON), boot: browser"), printLine("uart0: 115200 8N1"),
+               printLine(`I (${now()}) boot: сайт, сборка [build], язык ru`));
+    const printed = new Set();
+    let modelLate = false;
+    while (id === runId) {
+      for (const [k] of events) if (done.has(k) && !printed.has(k)) { printed.add(k); queue.push(printLine(msgs[k]())); }
+      const elapsed = performance.now() - shownAt + T.pre.showIfNotReadyAfter;
+      const allDone = events.every(([k]) => done.has(k));
+      if ((allDone && performance.now() - shownAt >= T.pre.minVisible) || elapsed >= T.pre.maxVisible) {
+        if (!done.has("model")) { modelLate = true; queue.push(printLine(`<span class="w">W (${now()}) model: догружается в фоне</span>`)); }
+        break;
+      }
+      await wait(16);
+    }
+    queue.push(printLine(`I (${now()}) motion: режим ${rm ? "reduced" : "full"}`));
+    queue.push(printLine(`I (${now()}) app_main: запуск сцены<span class="cursor"></span>`));
+    await Promise.all(queue);
+    await wait(120); if (id !== runId) return;
+    report.push(`прелоадер на экране ${Math.round(performance.now() - shownAt)} мс` + (modelLate ? ", модель опоздала" : ""));
+
+    // Выход прелоадера
+    if (rm) {
+      await anim(pre, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "linear" }).finished;
+    } else {
+      [...log.children].reverse().forEach((d, i) =>
+        anim(d, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-8px)" }],
+             { duration: T.pre.exitDur, delay: i * T.pre.exitStagger, easing: css("fold") }));
+      anim(pre, [{ transform: "scaleY(1)" }, { transform: "scaleY(0)" }], { duration: T.pre.exitDur, delay: 100, easing: css("fold") });
+      await wait(100 + T.pre.exitDur + T.overlap.preToBg);
+    }
+    if (id !== runId) return;
+    if (modelLate) {
+      // Модель придёт позже: дрон влетит, если пользователь ещё в hero
+      const left = events.find(([k]) => k === "model")[1] - (performance.now() - t0);
+      startBg(rm); await wait(Math.max(0, left)); if (id !== runId) return;
+      report.push("модель пришла после прелоадера → влёт позже");
+      fly(id, rm, report); return;
+    }
+  }
+  if (skip) pre.style.display = "none";
+  startBg(rm || skip);
+  if (!rm && !skip) await wait(T.bg.dur + T.overlap.bgToFly);
+  if (id !== runId) return;
+  fly(id, rm, report);
+  out.textContent = report.join("\n");
+
+  function startBg(still) {
+    pre.style.pointerEvents = "none";
+    if (!still) anim(bg, [{ transform: `scale(${T.bg.fromScale})` }, { transform: "scale(1)" }], { duration: T.bg.dur, easing: css("arrive") });
+  }
+}
+
+function fly(id, rm, report) {
+  drone.style.opacity = 1;
+  const f = T.fly, A = f.from, Z = f.to;
+  const showCallouts = () => {
+    callouts.forEach((c, i) => {
+      const line = c.querySelector(".line"), label = c.querySelector(".label");
+      if (rm) { line.style.transform = "scaleX(1)"; anim(label, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return; }
+      anim(line, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: T.callouts.lineDur, delay: i * T.callouts.stagger, easing: css("draw") });
+      anim(label, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
+           { duration: T.callouts.labelDur, delay: i * T.callouts.stagger + T.callouts.labelDelay, easing: css("lift") });
+    });
+    anim($("#caption"), [{ opacity: 0 }, { opacity: 1 }],
+         { duration: rm ? 200 : 600, delay: rm ? 0 : (callouts.length - 1) * T.callouts.stagger + T.callouts.labelDelay + T.callouts.labelDur + T.callouts.captionDelay, easing: css("lift") });
+  };
+  if (rm) { setDrone(Z); showCallouts(); out.textContent = report.concat("reduced-motion: дрон сразу на месте").join("\n"); return; }
+  const t0 = performance.now();
+  let calloutsShown = false;
+  const tick = (now) => {
+    if (id !== runId) return;
+    const t = Math.min(1, (now - t0) / f.dur);
+    const p = B.arrive(t);
+    // Квадратичная дуга: середина приподнята на arcLift
+    const mx = (A.x + Z.x) / 2, my = (A.y + Z.y) / 2 + f.arcLift;
+    const x = (1 - p) * (1 - p) * A.x + 2 * (1 - p) * p * mx + p * p * Z.x;
+    const y = (1 - p) * (1 - p) * A.y + 2 * (1 - p) * p * my + p * p * Z.y;
+    // Углы: до attDelay — почти исходные (с лёгким сближением), затем settle к финалу
+    const ta = Math.min(1, Math.max(0, (now - t0 - f.attDelay) / f.attDur));
+    const early = Math.min(1, (now - t0) / f.attDelay) * 0.35;
+    const qa = early + (1 - early) * B.settle(ta);
+    const tb = (now - t0 - f.brake.start) / f.brake.dur;
+    const brake = tb > 0 && tb < 1 ? f.brake.pitch * Math.sin(Math.PI * tb) : 0; // торможение: нос вверх, полусинус
+    setDrone({ x, y, s: lerp(A.s, Z.s, p), yaw: lerp(A.yaw, Z.yaw, qa), pitch: lerp(A.pitch, Z.pitch, qa) + brake, roll: lerp(A.roll, Z.roll, qa) });
+    if (!calloutsShown && now - t0 >= f.dur + T.overlap.flyToCallouts) { calloutsShown = true; showCallouts(); }
+    if (t < 1 || ta < 1 || (now - t0) < f.brake.start + f.brake.dur) rafId = requestAnimationFrame(tick);
+  };
+  rafId = requestAnimationFrame(tick);
+}
+
+// Скрытая вкладка: влёт доводится до конца, не продолжается «за кадром»
+document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelAnimationFrame(rafId); setDrone(T.fly.to); } });
+addEventListener("resize", () => setDrone(T.fly.to));
+$("#replay").addEventListener("click", run);
+document.querySelectorAll("input").forEach((i) => i.addEventListener("change", run));
+run();
+</script>
+</body>
+</html>

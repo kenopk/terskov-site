@@ -1,0 +1,223 @@
+/**
+ * Подключение WebGL-сцены по контракту src/scene-api.ts.
+ * Сцена — отдельный чанк (three.js), грузится только если устройство тянет
+ * (src/lib/capabilities.ts). Любая ошибка → статичный кадр (фото-слои уже
+ * в DOM), текст страницы не зависит от сцены.
+ */
+import { decideScene, type SceneDecision } from './capabilities';
+import type { PageData } from './page-data';
+import {
+  SCENE_EVENTS,
+  type CalloutsFrame,
+  type SceneHandle,
+  type SceneModule,
+  type SceneSection,
+  type TextSide,
+} from '../scene-api';
+import type { SectionId, Lang } from '../content/schema';
+import { motion } from '../motion/env';
+import type { CalloutsController } from '../ui/callouts';
+
+/* Модуль сцены ищется через glob: пока файла нет, сборка не падает. */
+const sceneModules = import.meta.glob<SceneModule>('../scene/index.ts');
+const droneConfigs = import.meta.glob<unknown>('/content/drone.config.json', { import: 'default' });
+
+export interface SceneBridge {
+  decision: SceneDecision | null;
+  /** Есть ли модуль сцены в сборке. */
+  available: boolean;
+  /** Готовность (true — сцена рисует; false — статичный кадр). */
+  ready: Promise<boolean>;
+  handle: () => SceneHandle | null;
+  playIntro(): void;
+  setLanguage(lang: Lang): void;
+  /** Текущий пресет фона WebGL; null — фон даёт CSS/фото (сцена не стартовала или окружение выключено). */
+  environment(): string | null;
+  /** Сменить пресет фона на лету (кроссфейд у сцены); без сцены — только CSS-кадр пресета. */
+  setEnvironment(preset: string): void;
+}
+
+/** Пресет из адреса (?env=relief) — для показов; сцена читает его сама. */
+function envFromUrl(): string | null {
+  try {
+    return new URLSearchParams(location.search).get('env');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * CSS-кадр пресета без WebGL (src/scene/environment/fallback.ts, без three) —
+ * отдельный маленький чанк, грузится только при подмене пресета (?env=, setEnvironment)
+ * без работающей сцены; пресет из конфига пререндер уже поставил в <html>.
+ */
+async function applyCssEnv(preset: string): Promise<void> {
+  const loadConfig = droneConfigs['/content/drone.config.json'];
+  const [{ applyEnvFallback }, config] = await Promise.all([
+    import('../scene/environment/fallback.ts'),
+    loadConfig ? loadConfig() : null,
+  ]);
+  const rawEnv = (config as { environment?: unknown } | null)?.environment;
+  applyEnvFallback(document.documentElement, rawEnv, 'hero', preset);
+}
+
+export function startScene(data: PageData, callouts: CalloutsController | null): SceneBridge {
+  const html = document.documentElement;
+  const root = document.getElementById('scene-root');
+  const load = sceneModules['../scene/index.ts'];
+  let handle: SceneHandle | null = null;
+  let introQueued = false;
+  /** v3: перемерить зоны героя (data-scene-avoid / data-scene-zone). Сцена v2 — ничего. */
+  const refreshZones = () => {
+    handle?.setAvoidRects?.(null);
+    handle?.setHeroZone?.(null);
+  };
+
+  const bridge: SceneBridge = {
+    decision: null,
+    available: Boolean(root && load),
+    ready: Promise.resolve(false),
+    handle: () => handle,
+    playIntro() {
+      if (handle?.playIntro) handle.playIntro();
+      else introQueued = true;
+    },
+    environment: () => handle?.environment ?? null,
+    setEnvironment(preset) {
+      if (handle?.setEnvironment && handle.environment) handle.setEnvironment(preset);
+      else void applyCssEnv(preset).catch((err) => console.warn('[env] CSS-кадр', err));
+    },
+    setLanguage(lang) {
+      handle?.setLanguage(lang);
+      // Имя и плашка героя сменили ширину: сцена перемеряет data-scene-avoid/zone.
+      refreshZones();
+      callouts?.remeasure();
+    },
+  };
+
+  // ?env= без сцены: CSS-кадр выбранного пресета (со сценой окружение ставит его само).
+  const urlEnv = envFromUrl();
+  const cssEnvOverride = () => {
+    if (urlEnv && html.dataset.sceneEnv !== urlEnv) bridge.setEnvironment(urlEnv);
+  };
+
+  if (!root || !load) {
+    html.dataset.scene = 'static';
+    html.dataset.sceneReason = 'no-scene';
+    cssEnvOverride();
+    return bridge;
+  }
+  const decision = decideScene();
+  bridge.decision = decision;
+  html.dataset.scene = decision.run ? 'webgl' : 'static';
+  html.dataset.sceneReason = decision.reason;
+  if (!decision.run) {
+    cssEnvOverride();
+    return bridge;
+  }
+
+  const sections: SceneSection[] = Array.from(
+    document.querySelectorAll<HTMLElement>('[data-section]'),
+  ).map((element) => ({
+    id: element.dataset.section as SectionId,
+    element,
+    textSide: (element.dataset.textSide ?? 'left') as TextSide,
+  }));
+  const controller = new AbortController();
+  root.dataset.intro = 'manual'; // влёт — после прелоадера
+
+  const fallback = (reason: string, err?: unknown) => {
+    if (err) console.error('[scene] не запустилась, остаётся статичный кадр', err);
+    html.dataset.scene = 'static';
+    html.dataset.sceneReason = reason;
+    delete html.dataset.sceneReady;
+    callouts?.detach();
+  };
+
+  bridge.ready = (async () => {
+    try {
+      const loadConfig = droneConfigs['/content/drone.config.json'];
+      const [mod, config] = await Promise.all([load(), loadConfig ? loadConfig() : null]);
+      handle = await mod.initScene(root, config, sections, {
+        lang: data.lang,
+        basePath: data.base,
+        signal: controller.signal,
+      });
+    } catch (err) {
+      fallback('error', err);
+      cssEnvOverride();
+      return false;
+    }
+    html.dataset.sceneReady = 'true';
+    wire(handle, sections);
+    // Зоны героя страница задаёт атрибутами (data-scene-avoid на имени и плашке,
+    // data-scene-zone на окне дрона); сцена меряет их сама при resize и после
+    // загрузки шрифтов. После входа героя (плашка доехала до места) — ещё раз.
+    document.addEventListener('hero:intro-done', refreshZones, { once: true });
+    void document.fonts.ready.then(refreshZones);
+    // Один режим на страницу и сцену (system-v2.md §3 п. 8): мягкий → сцена без влёта,
+    // висения и петель. Передаётся всегда — в т. ч. «полный» при системном reduce.
+    handle.setMotionPaused?.(motion.reduced);
+    motion.onChange(() => handle?.setMotionPaused?.(motion.reduced));
+    if (callouts) {
+      const onFrame = (f: CalloutsFrame) => callouts.update(f);
+      if (handle.onCallouts) handle.onCallouts(onFrame);
+      else
+        root.addEventListener(SCENE_EVENTS.callouts, (e) =>
+          onFrame((e as CustomEvent<CalloutsFrame>).detail),
+        );
+    }
+    root.addEventListener(SCENE_EVENTS.lost, () => fallback('error'));
+    window.addEventListener('pagehide', () => {
+      controller.abort();
+      handle?.destroy();
+    });
+    if (introQueued) handle.playIntro?.();
+    return true;
+  })();
+  return bridge;
+}
+
+function wire(handle: SceneHandle, sections: SceneSection[]): void {
+  // Активная секция — та, что содержит середину окна. Считается по прокрутке, а не
+  // IntersectionObserver с rootMargin: в cross-origin iframe rootMargin игнорируется
+  // (W3C Intersection Observer §2.2) — QA П2-3.
+  let active: SectionId | null = null;
+  const pickSection = () => {
+    const mid = window.innerHeight / 2;
+    let id: SectionId | null = null;
+    for (const s of sections) {
+      const r = s.element.getBoundingClientRect();
+      if (r.top <= mid && r.bottom > mid) {
+        id = s.id;
+        break;
+      }
+      // Выше середины уже прошли: запомнить последнюю (середина в промежутке между секциями).
+      if (r.bottom <= mid) id = s.id;
+    }
+    id ??= sections[0]?.id ?? null;
+    if (id && id !== active) {
+      active = id;
+      handle.setSection(id);
+    }
+  };
+
+  // Прогресс прокрутки — не чаще раза за кадр (Lenis двигает нативный scroll).
+  let queued = false;
+  const onScroll = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      handle.setProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
+      pickSection();
+    });
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll, { passive: true });
+  onScroll();
+  document.addEventListener('visibilitychange', () =>
+    handle.setVisible?.(document.visibilityState === 'visible'),
+  );
+}

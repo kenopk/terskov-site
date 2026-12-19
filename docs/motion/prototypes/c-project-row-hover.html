@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Прототип (в): наведение на строки индекса проектов</title>
+<!--
+  Прототип движения, не дизайна. Только CSS-переходы (+ немного JS для магнита и раскрытия списка).
+  Названия и ссылки — из ТЗ §3 и docs/research/repos.md. Год 2026 у трёх репозиториев — по дате создания (repos.md);
+  у плат год [УТОЧНИТЬ]. Описания — заглушки, тексты пишет копирайтер. Клики по ссылкам в прототипе НЕ уводят в сеть.
+  Место под строку сведений зарезервировано: высота строки при наведении не меняется (нет CLS и пересчёта раскладки).
+-->
+<style>
+  :root {
+    --bg: #f1f0ec; --ink: #1d1e20; --muted: #6b6c70; --line: #1d1e2026; --accent: #b3261e;
+    --sans: "Arial Narrow", "Helvetica Neue", Arial, sans-serif; --mono: "Menlo", "Consolas", "DejaVu Sans Mono", monospace;
+    /* из motion-tokens.json */
+    --e-tap: cubic-bezier(0.25, 0.75, 0.3, 1); --e-draw: cubic-bezier(0.62, 0.04, 0.26, 1);
+    --e-lift: cubic-bezier(0.2, 0.86, 0.26, 1); --e-settle: cubic-bezier(0.3, 1.32, 0.44, 1);
+    --d-tap: 0.32s; --d-under: 0.5s; --d-details: 0.42s; --out: 0.7; /* выход быстрее входа */
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+  main { padding: 10vh 6vw; max-width: 1200px; }
+  .note { font: 12px/1.5 var(--mono); color: var(--muted); max-width: 80ch; margin-bottom: 6vh; }
+  .index { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .row {
+    position: relative; display: grid; color: inherit; text-decoration: none;
+    grid-template-columns: 3.5ch 1fr 6ch 14ch 2ch; grid-template-rows: auto 1.6em; column-gap: 2vw; row-gap: 6px;
+    padding: 18px 0 14px; border-bottom: 1px solid var(--line);
+    transition: opacity calc(var(--d-tap) * var(--out)) var(--e-tap);
+  }
+  .row .num, .row .year, .row .status, .row .details { font: 13px/1.6 var(--mono); color: var(--muted); }
+  .row .title { font: 600 clamp(22px, 2.6vw, 34px)/1.1 var(--sans); transition: transform calc(var(--d-tap) * var(--out)) var(--e-tap); }
+  .row .arrow { font: 22px/1 var(--sans); justify-self: end; transition: transform calc(var(--d-tap) * var(--out)) var(--e-tap); }
+  .row .details { grid-column: 2 / -1; opacity: 0; transform: translateY(6px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                  transition: opacity calc(var(--d-details) * var(--out)) var(--e-lift), transform calc(var(--d-details) * var(--out)) var(--e-lift); }
+  .row .details .tag { color: var(--ink); margin-right: 1.2ch; }
+  /* подчёркивание: уходит вперёд (origin right), приходит слева (origin left) */
+  .row::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--ink);
+                transform: scaleX(0); transform-origin: right center; transition: transform calc(var(--d-under) * var(--out)) var(--e-draw); }
+
+  .row.is-link { cursor: pointer; }
+  .row:is(:hover, :focus-visible, .open)::after { transform: scaleX(1); transform-origin: left center; transition-duration: var(--d-under); }
+  .row:is(:hover, :focus-visible, .open) .title { transform: translateX(8px); transition-duration: var(--d-tap); }
+  .row:is(:hover, :focus-visible, .open) .arrow { transform: translate(4px, -4px); transition-duration: var(--d-tap); }
+  .row:is(:hover, :focus-visible, .open) .details { opacity: 1; transform: none; transition-duration: var(--d-details); transition-delay: 0.05s; }
+  /* соседи отступают */
+  .index:has(.row:is(:hover, :focus-visible, .open)) .row:not(:is(:hover, :focus-visible, .open)) { opacity: 0.42; transition-duration: var(--d-tap); }
+
+  /* строка без репозитория: честно «нажать нельзя» */
+  .row.soon { cursor: default; }
+  .row.soon::after { background: none; border-bottom: 1px dashed var(--muted); right: 40%; }
+  .row.soon:hover .title { transform: none; }
+  .row.soon .arrow { font: 11px/1.4 var(--mono); color: var(--muted); white-space: nowrap; justify-self: end; grid-column: 5; }
+
+  /* несколько ссылок: разовое раскрытие по клику (grid-template-rows) */
+  .more { position: relative; z-index: 1; grid-column: 2 / -1; display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.5s var(--e-lift); }
+  .row.open .more { grid-template-rows: 1fr; }
+  .more > ul { overflow: hidden; list-style: none; margin: 0; padding: 0; font: 13px/1.9 var(--mono); }
+  .more a { color: var(--ink); }
+  .more li { opacity: 0; transform: translateY(6px); transition: opacity 0.3s var(--e-lift), transform 0.3s var(--e-lift); }
+  .row.open .more li { opacity: 1; transform: none; transition-duration: 0.5s; transition-delay: calc(var(--i) * 0.05s + 0.1s); }
+  .row.multi { grid-template-rows: auto 1.6em auto; }
+  .row.multi > button { all: unset; position: absolute; inset: 0 0 auto 0; height: 100%; cursor: pointer; }
+  .row.multi > button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; } /* кольцо фокуса без анимации */
+
+  /* клавиатура: сведения некликабельных строк видны (их нельзя «навести» с клавиатуры) */
+  body.kbd .row.soon .details { opacity: 1; transform: none; }
+  /* сенсорные экраны: сведения видны всегда, соседи не тускнеют */
+  @media (hover: none) {
+    .row .details { opacity: 1; transform: none; }
+    .index:has(.row:hover) .row { opacity: 1; }
+  }
+  /* reduced-motion: никаких сдвигов, только прозрачность за 0,16 с */
+  body.rm .row *, body.rm .row::after, body.rm .row { transition-duration: 0.16s !important; transition-delay: 0s !important; }
+  body.rm .row:is(:hover, :focus-visible, .open) :is(.title, .arrow, .details) { transform: none; }
+  body.rm .row::after { transition-property: opacity; transform: scaleX(1); opacity: 0; }
+  body.rm .row:is(:hover, :focus-visible, .open)::after { opacity: 1; }
+
+  .all { display: inline-flex; gap: 10px; align-items: center; margin-top: 6vh; padding: 12px 22px; border: 1px solid var(--ink);
+         border-radius: 999px; color: var(--ink); text-decoration: none; font: 15px var(--mono); will-change: transform; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); font: 12px var(--mono); background: var(--ink); color: var(--bg);
+           padding: 8px 12px; opacity: 0; transition: opacity 0.3s var(--e-tap); }
+  .toast.on { opacity: 1; }
+  .ctl { font: 12px var(--mono); margin-bottom: 2vh; }
+</style>
+</head>
+<body>
+<main>
+  <p class="note">Наведите на строку или пройдите Tab. Вход: подчёркивание слева 0,5 с (draw), стрелка ↗ на 4px за 0,32 с (tap), название на 8px, сведения 0,42 с (lift, +0,05 с), соседи до 0,42. Выход в 0,7 раза быстрее, подчёркивание уходит вправо.</p>
+  <label class="ctl"><input type="checkbox" id="rm"> имитировать prefers-reduced-motion</label>
+  <ol class="index" id="index">
+    <li><a class="row is-link" href="https://github.com/kenopk/fingerprint_module_C1B92150" target="_blank" rel="noopener">
+      <span class="num">01</span><span class="title">Вход по отпечатку пальца</span><span class="year">2026</span><span class="status">[статус]</span><span class="arrow" aria-hidden="true">↗</span>
+      <span class="details"><span class="tag">C</span><span class="tag">ESP32</span>[описание до 160 символов — копирайтер]</span></a></li>
+    <li><a class="row is-link" href="https://github.com/kenopk/rfid_door" target="_blank" rel="noopener">
+      <span class="num">02</span><span class="title">Доступ по карте</span><span class="year">2026</span><span class="status">в разработке</span><span class="arrow" aria-hidden="true">↗</span>
+      <span class="details"><span class="tag">C++</span><span class="tag">ESP-IDF</span>[описание — копирайтер]</span></a></li>
+    <li><a class="row is-link" href="https://github.com/kenopk/ECSimulator" target="_blank" rel="noopener">
+      <span class="num">03</span><span class="title">Электронный симулятор схем на Qt</span><span class="year">2026</span><span class="status">[статус]</span><span class="arrow" aria-hidden="true">↗</span>
+      <span class="details"><span class="tag">C++</span><span class="tag">Qt</span>[описание — копирайтер]</span></a></li>
+    <li><div class="row multi is-link" id="multi">
+      <button aria-expanded="false" aria-controls="more1"><span class="sr" style="position:absolute;left:-9999px">Драйверы и примеры для ESP32: показать ссылки</span></button>
+      <span class="num">04</span><span class="title">Драйверы и примеры для ESP32</span><span class="year">[год]</span><span class="status">[статус]</span><span class="arrow" aria-hidden="true">↗</span>
+      <span class="details"><span class="tag">ESP32</span><span class="tag">ESP-IDF</span><span class="tag">Arduino</span>6 репозиториев · нажмите, чтобы раскрыть</span>
+      <div class="more" id="more1"><ul>
+        <li style="--i:0"><a href="https://github.com/kenopk/ESP-idf_button" target="_blank" rel="noopener">ESP-idf_button ↗</a></li>
+        <li style="--i:1"><a href="https://github.com/kenopk/ESP-IDF_dht11" target="_blank" rel="noopener">ESP-IDF_dht11 ↗</a></li>
+        <li style="--i:2"><a href="https://github.com/kenopk/SSD1306_display" target="_blank" rel="noopener">SSD1306_display ↗</a></li>
+        <li style="--i:3"><a href="https://github.com/kenopk/sd_card_reader" target="_blank" rel="noopener">sd_card_reader ↗</a></li>
+        <li style="--i:4"><a href="https://github.com/kenopk/7735_display_with_esp32_with_eTFT_SPIh_" target="_blank" rel="noopener">7735_display_with_esp32_with_eTFT_SPIh_ ↗</a></li>
+        <li style="--i:5"><a href="https://github.com/kenopk/7735_display_with_esp32_with_Adafruit" target="_blank" rel="noopener">7735_display_with_esp32_with_Adafruit ↗</a></li>
+      </ul></div></div></li>
+    <li><div class="row soon">
+      <span class="num">05</span><span class="title">Полётный контроллер на основе схемотехники Pixhawk</span><span class="year">[год]</span><span class="status">в разработке</span><span class="arrow">репозиторий скоро</span>
+      <span class="details">[описание — копирайтер]</span></div></li>
+    <li><div class="row soon">
+      <span class="num">06</span><span class="title">ter-1 — отладочная плата на российском МК Миландр</span><span class="year">[год]</span><span class="status">в разработке</span><span class="arrow">репозиторий скоро</span>
+      <span class="details">[описание — копирайтер]</span></div></li>
+  </ol>
+  <a class="all magnetic" href="#all">Все проекты <span aria-hidden="true">→</span></a>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+// Прототип: ссылки не уводят в сеть, показываем, что откроется
+const toast = document.getElementById("toast"); let tt;
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[href]"); if (!a) return;
+  e.preventDefault();
+  toast.textContent = a.target === "_blank" ? `откроется в новой вкладке: ${a.href}` : `переход: ${a.getAttribute("href")}`;
+  toast.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove("on"), 1800);
+});
+// Раскрытие списка ссылок (единственное изменение высоты — разовое, по клику)
+const multi = document.getElementById("multi"), mb = multi.querySelector("button");
+mb.addEventListener("click", () => { const o = multi.classList.toggle("open"); mb.setAttribute("aria-expanded", o); });
+// Клавиатура: класс kbd после Tab, снимается при движении мыши
+addEventListener("keydown", (e) => { if (e.key === "Tab") document.body.classList.add("kbd"); });
+addEventListener("pointermove", () => document.body.classList.remove("kbd"));
+// reduced-motion (системный или имитация)
+const rmBox = document.getElementById("rm"), mq = matchMedia("(prefers-reduced-motion: reduce)");
+const applyRm = () => document.body.classList.toggle("rm", rmBox.checked || mq.matches);
+rmBox.onchange = applyRm; mq.addEventListener("change", applyRm); applyRm();
+
+// Магнит: до 3px к указателю, lerp 0.18; возврат 0,5 с по settle. Только pointer: fine, только в видимой области.
+const fine = matchMedia("(pointer: fine)");
+document.querySelectorAll(".magnetic").forEach((el) => {
+  let tx = 0, ty = 0, x = 0, y = 0, raf = 0, visible = true;
+  new IntersectionObserver(([en]) => { visible = en.isIntersecting; }, { rootMargin: "100px" }).observe(el);
+  const step = () => { x += (tx - x) * 0.18; y += (ty - y) * 0.18; el.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
+    raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.01 ? requestAnimationFrame(step) : 0; };
+  el.addEventListener("pointermove", (e) => {
+    if (!fine.matches || !visible || document.body.classList.contains("rm")) return;
+    const r = el.getBoundingClientRect();
+    const nx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), ny = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+    tx = Math.max(-1, Math.min(1, nx)) * 3; ty = Math.max(-1, Math.min(1, ny)) * 3;
+    if (!raf) raf = requestAnimationFrame(step);
+  });
+  el.addEventListener("pointerleave", () => {
+    cancelAnimationFrame(raf); raf = 0; tx = ty = 0;
+    el.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: "translate(0, 0)" }], { duration: 500, easing: "cubic-bezier(0.3, 1.32, 0.44, 1)" });
+    x = y = 0; el.style.transform = "translate(0, 0)";
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "title": {
+    "ru": "RFID-чип в ремешке часов",
+    "en": "RFID chip in a watch strap"
+  },
+  "summary": {
+    "ru": "Встраиваю RFID-чип в ремешок часов.",
+    "en": "I am fitting an RFID chip into a watch strap."
+  },
+  "status": "in-progress",
+  "tags": ["rfid", "wearable"],
+  "links": [],
+  "order": 100,
+  "featured": false
+}

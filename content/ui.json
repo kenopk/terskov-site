@@ -1,0 +1,356 @@
+{
+  "nav": {
+    "label": {
+      "ru": "Основная навигация",
+      "en": "Main navigation"
+    },
+    "skipToContent": {
+      "ru": "Перейти к содержанию",
+      "en": "Skip to content"
+    },
+    "about": {
+      "ru": "Обо мне",
+      "en": "About"
+    },
+    "skills": {
+      "ru": "Навыки",
+      "en": "Skills"
+    },
+    "experience": {
+      "ru": "Опыт",
+      "en": "Experience"
+    },
+    "education": {
+      "ru": "Образование",
+      "en": "Education"
+    },
+    "projects": {
+      "ru": "Проекты",
+      "en": "Projects"
+    },
+    "contacts": {
+      "ru": "Контакты",
+      "en": "Contacts"
+    },
+    "menuOpen": {
+      "ru": "Меню",
+      "en": "Menu"
+    },
+    "menuClose": {
+      "ru": "Закрыть меню",
+      "en": "Close menu"
+    }
+  },
+  "buttons": {
+    "allProjects": {
+      "ru": "Все проекты",
+      "en": "All projects"
+    },
+    "openRepo": {
+      "ru": "Открыть репозиторий",
+      "en": "Open repository"
+    },
+    "reposCount": {
+      "ru": "Репозитории: {n}",
+      "en": "Repositories: {n}"
+    },
+    "downloadCv": {
+      "ru": "Скачать резюме (PDF)",
+      "en": "Download CV (PDF)"
+    },
+    "backToTop": {
+      "ru": "Наверх",
+      "en": "Back to top"
+    },
+    "backHome": {
+      "ru": "На главную",
+      "en": "Back to home"
+    },
+    "opensInNewTab": {
+      "ru": "откроется в новой вкладке",
+      "en": "opens in a new tab"
+    }
+  },
+  "langSwitch": {
+    "label": {
+      "ru": "Язык",
+      "en": "Language"
+    },
+    "current": {
+      "ru": "RU",
+      "en": "EN"
+    },
+    "other": {
+      "ru": "EN",
+      "en": "RU"
+    },
+    "ariaToOther": {
+      "ru": "Переключить на английский",
+      "en": "Switch to Russian"
+    },
+    "names": {
+      "ru": "Русский",
+      "en": "English"
+    }
+  },
+  "projectList": {
+    "heading": {
+      "ru": "Проекты",
+      "en": "Projects"
+    },
+    "allHeading": {
+      "ru": "Все проекты",
+      "en": "All projects"
+    },
+    "colTitle": {
+      "ru": "Проект",
+      "en": "Project"
+    },
+    "colStatus": {
+      "ru": "Статус",
+      "en": "Status"
+    },
+    "colTags": {
+      "ru": "Теги",
+      "en": "Tags"
+    },
+    "repoSoon": {
+      "ru": "Репозиторий скоро",
+      "en": "Repository coming soon"
+    },
+    "linkKind": {
+      "repo": {
+        "ru": "репозиторий",
+        "en": "repository"
+      },
+      "demo": {
+        "ru": "демо",
+        "en": "demo"
+      },
+      "docs": {
+        "ru": "документация",
+        "en": "docs"
+      }
+    }
+  },
+  "status": {
+    "idea": {
+      "ru": "Идея",
+      "en": "Idea"
+    },
+    "in-progress": {
+      "ru": "В разработке",
+      "en": "In progress"
+    },
+    "done": {
+      "ru": "Завершён",
+      "en": "Finished"
+    }
+  },
+  "scene": {
+    "modelTemporary": {
+      "ru": "Модель временная",
+      "en": "Temporary model"
+    },
+    "modelTemporaryLong": {
+      "ru": "Модель дрона временная, позже её заменит мой дрон.",
+      "en": "This drone model is temporary. I will replace it with my own drone later."
+    },
+    "calloutsHeading": {
+      "ru": "Характеристики модели",
+      "en": "Model specs"
+    },
+    "fallbackNote": {
+      "ru": "Упрощённая сцена: крупная анимация отключена.",
+      "en": "Simplified scene: large animations are off."
+    }
+  },
+  "footer": {
+    "copyright": {
+      "ru": "© {year} Александр Терсков",
+      "en": "© {year} Aleksandr Terskov"
+    },
+    "credits": {
+      "ru": "Авторы и лицензии",
+      "en": "Credits and licenses"
+    },
+    "photoNote": {
+      "ru": "Фон: фотография «Bliss», Charles O'Rear, © Microsoft.",
+      "en": "Background: “Bliss” photo by Charles O'Rear, © Microsoft."
+    },
+    "envNote": {
+      "ru": "Фон: графика сайта (WebGL), без сторонних изображений.",
+      "en": "Background: the site's own WebGL graphics, no third-party images."
+    }
+  },
+  "preloader": {
+    "status": {
+      "ru": "Загрузка сайта",
+      "en": "Loading site"
+    },
+    "boot1": {
+      "ru": "rst:0x1 (POWERON), boot: browser",
+      "en": "rst:0x1 (POWERON), boot: browser"
+    },
+    "boot2": {
+      "ru": "uart0: 115200 8N1",
+      "en": "uart0: 115200 8N1"
+    },
+    "boot": {
+      "ru": "boot: сайт, сборка {build}, язык {lang}",
+      "en": "boot: site build {build}, lang {lang}"
+    },
+    "fonts": {
+      "ru": "fonts: начертаний {faces} … ok",
+      "en": "fonts: {faces} faces … ok"
+    },
+    "content": {
+      "ru": "content: проектов {projects}, ru/en … ok",
+      "en": "content: {projects} projects, ru/en … ok"
+    },
+    "bg": {
+      "ru": "bg: {w}×{h} {fmt} … ok",
+      "en": "bg: {w}×{h} {fmt} … ok"
+    },
+    "bgEnv": {
+      "ru": "bg: окружение {preset} … ok",
+      "en": "bg: environment {preset} … ok"
+    },
+    "gl": {
+      "ru": "gl: WebGL2 … ok",
+      "en": "gl: WebGL2 … ok"
+    },
+    "glNo": {
+      "ru": "gl: нет WebGL2, статичный кадр",
+      "en": "gl: no WebGL2, static frame"
+    },
+    "model": {
+      "ru": "model: {kb} КБ … ok",
+      "en": "model: {kb} KB … ok"
+    },
+    "modelLate": {
+      "ru": "model: догружается в фоне",
+      "en": "model: loading in background"
+    },
+    "motion": {
+      "ru": "motion: режим {mode}",
+      "en": "motion: mode {mode}"
+    },
+    "motionSystem": {
+      "ru": "motion: режим soft (системная настройка)",
+      "en": "motion: mode soft (system setting)"
+    },
+    "motionUser": {
+      "ru": "motion: режим {mode} (выбор посетителя)",
+      "en": "motion: mode {mode} (visitor's choice)"
+    },
+    "ready": {
+      "ru": "app_main: запуск сцены",
+      "en": "app_main: starting scene"
+    }
+  },
+  "motion": {
+    "label": {
+      "ru": "Анимации",
+      "en": "Motion"
+    },
+    "hint": {
+      "ru": "Анимации уменьшены по настройке системы.",
+      "en": "Motion is reduced by your system setting."
+    },
+    "hintAction": {
+      "ru": "Включить полные",
+      "en": "Turn on full motion"
+    },
+    "hintClose": {
+      "ru": "Закрыть подсказку",
+      "en": "Close the hint"
+    }
+  },
+  "pages": {
+    "notFound": {
+      "metaTitle": {
+        "ru": "Страница не найдена · Александр Терсков",
+        "en": "Page not found · Aleksandr Terskov"
+      },
+      "code": {
+        "ru": "404",
+        "en": "404"
+      },
+      "title": {
+        "ru": "Страница не найдена",
+        "en": "Page not found"
+      },
+      "text": {
+        "ru": "По этому адресу ничего нет. Проверьте ссылку или вернитесь на главную.",
+        "en": "There is nothing at this address. Check the link or go back to the home page."
+      }
+    },
+    "credits": {
+      "metaTitle": {
+        "ru": "Авторы и лицензии · Александр Терсков",
+        "en": "Credits and licenses · Aleksandr Terskov"
+      },
+      "title": {
+        "ru": "Авторы и лицензии",
+        "en": "Credits and licenses"
+      },
+      "photoHeading": {
+        "ru": "Фотография фона",
+        "en": "Background photo"
+      },
+      "photoText": {
+        "ru": "Обои Windows XP «Bliss», автор фотографии Charles O'Rear. Права принадлежат Microsoft, фотография защищена авторским правом и используется без лицензии.",
+        "en": "The Windows XP wallpaper “Bliss”, photographed by Charles O'Rear. Microsoft owns the rights. The photo is protected by copyright and is used here without a license."
+      },
+      "envHeading": {
+        "ru": "Фон",
+        "en": "Background"
+      },
+      "envText": {
+        "ru": "Небо и окружение нарисованы кодом сайта (WebGL, three.js); фотографии и сторонние изображения не используются.",
+        "en": "The sky and surroundings are drawn by the site's own code (WebGL, three.js); no photos or third-party images are used."
+      },
+      "modelHeading": {
+        "ru": "3D-модель дрона",
+        "en": "Drone 3D model"
+      },
+      "fontsHeading": {
+        "ru": "Шрифты",
+        "en": "Fonts"
+      },
+      "librariesHeading": {
+        "ru": "Библиотеки",
+        "en": "Libraries"
+      },
+      "metaDescription": {
+        "ru": "Чьи фотографии, модели, шрифты и библиотеки использованы на сайте и на каких условиях.",
+        "en": "Whose photos, models, fonts and libraries are used on this site, and under which terms."
+      },
+      "author": {
+        "ru": "Автор",
+        "en": "Author"
+      },
+      "license": {
+        "ru": "Лицензия",
+        "en": "Licence"
+      },
+      "source": {
+        "ru": "Источник",
+        "en": "Source"
+      }
+    },
+    "projects": {
+      "metaDescription": {
+        "ru": "Полный список проектов: платы, прошивки и учебные материалы.",
+        "en": "The full list of projects: boards, firmware and teaching materials."
+      }
+    },
+    "root": {
+      "title": {
+        "ru": "Выберите язык",
+        "en": "Choose a language"
+      }
+    }
+  }
+}

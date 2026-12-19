@@ -1,0 +1,86 @@
+# Сборка и выкладка на GitHub Pages (репозиторий kenopk/terskov-site) при push в main.
+# Один раз в настройках репозитория: Settings → Pages → Source: GitHub Actions.
+# Адрес по умолчанию: https://kenopk.github.io/terskov-site/ (base_url из configure-pages).
+# Версии actions — последние мажорные по страницам релизов github.com/actions/*
+# (checkout v7, setup-node v7, configure-pages v6, upload-pages-artifact v5,
+# deploy-pages v5; проверено 2026-12-18 через WebFetch, копии страниц от 10.2026).
+#
+# Порядок: npm ci (кэш npm) → validate → typecheck → lint → test:scene → build → test:static
+# (ошибка любого шага останавливает выкладку) → build:lab (/lab/ для показов,
+# noindex, ссылок с сайта нет) → загрузка dist/ → deploy.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - id: pages
+        uses: actions/configure-pages@v6
+
+      - run: npm ci
+
+      # Проверки отдельными шагами — понятная ошибка в логе.
+      - name: Контент (схемы Zod)
+        run: npm run validate
+
+      - name: Типы
+        run: npm run typecheck
+
+      - name: Линтер
+        run: npm run lint
+
+      - name: Тесты сцены (node, без браузера)
+        run: npm run test:scene
+
+      - name: Сборка сайта
+        run: npm run build
+        env:
+          # base_url без завершающего слэша, напр. https://kenopk.github.io/terskov-site
+          SITE_URL: ${{ steps.pages.outputs.base_url }}/
+          # Свой домен (необязательно): Settings → Secrets and variables → Actions → Variables →
+          # CUSTOM_DOMAIN. Пусто — берётся content/site.json → domain, иначе SITE_URL.
+          CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN }}
+          # Для релиза: '1' — маркеры [УТОЧНИТЬ]/[ЗАПОЛНИТЬ]/[ЧЕРНОВИК] роняют сборку.
+          STRICT_CONTENT: '0'
+
+      - name: Статическая проверка сборки (ссылки, SEO, заголовки, вес)
+        run: npm run test:static
+
+      # Лаборатория — после проверок: test:static проверяет только сайт.
+      - name: Лаборатория /lab/ (доски дизайнеров, демо фона, прототипы motion)
+        run: npm run build:lab
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

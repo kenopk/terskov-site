@@ -1,0 +1,10 @@
+dist/
+node_modules/
+package-lock.json
+assets/
+docs/
+tests/
+src/scene/
+design-tokens.json
+motion-tokens.json
+content/drone.config.json

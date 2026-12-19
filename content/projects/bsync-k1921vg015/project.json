@@ -1,0 +1,15 @@
+{
+  "title": {
+    "ru": "Прошивка модуля BSync на российском МК К1921ВГ015",
+    "en": "BSync module firmware on the Russian K1921VG015 MCU"
+  },
+  "summary": {
+    "ru": "Работаю над прошивкой модуля на российском микроконтроллере.",
+    "en": "I am working on firmware for a module based on a Russian microcontroller."
+  },
+  "status": "in-progress",
+  "tags": ["russian-mcu", "firmware"],
+  "links": [],
+  "order": 50,
+  "featured": true
+}

@@ -1,0 +1,946 @@
+{
+  "$comment": "Конфиг дрона главной сцены. Владеет: роль 5 (3D-дизайнер). Версия 3 — по замечаниям владельца на КТ2 (2026-12-19, docs/plan.md «Замечания владельца по КТ2»): дрон самолётного типа (VTOL: крыло + 4 подъёмных винта + маршевый), в герое втрое крупнее и не перекрывает имя, при прокрутке отлетает вдаль и переходит в маршевый полёт, выноски-линии заменены полупрозрачными подписями по близости. Формат полей согласован с разбором в src/scene/config.ts (readSceneConfig, readCamera, readFlight, readCalloutsMode, readAirframe). Замена модели = замена model.src + блоки model/credits здесь; код сцены не трогать. [УТОЧНИТЬ] — после скачивания модели или ответа владельца. Подробности: assets/models/README.md. Версия 4 (2026-12-19): вместо скачиваемой модели — СОБСТВЕННАЯ модель VTOL-квадроплана (assets/models/drone.glb), собирается скриптом assets/models/src/build-vtol.mjs; временная, пока владелец не утвердит модель.",
+  "version": 4,
+  "temporary": true,
+  "temporaryLabel": {
+    "ru": "модель временная",
+    "en": "temporary model"
+  },
+  "type": "fixed-wing-vtol",
+  "model": {
+    "src": "assets/models/drone.glb",
+    "fileExists": true,
+    "format": "glb",
+    "maxBytes": 3145728,
+    "compression": {
+      "geometry": "none",
+      "textures": "none",
+      "$comment": "Собственная модель без текстур, ≈1 МБ — сжатие не требуется. Сцена всё равно подключает MeshoptDecoder (для будущих моделей). Draco/KTX2 не используем."
+    },
+    "units": "normalized",
+    "normalize": {
+      "mode": "fitBoundingSphere",
+      "radius": 1.0,
+      "$comment": "Сцена масштабирует модель так, чтобы радиус описанной сферы = 1 условной единице. Тогда любая модель встаёт в те же позиции без правки кода. Реальный масштаб не используется."
+    },
+    "upAxis": "+Y",
+    "forwardAxis": "+Z",
+    "forwardAxisVerified": true,
+    "rotationOffsetDeg": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "pivot": {
+      "mode": "boundingBoxCenter",
+      "offset": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "$comment": "Опорная точка — центр габаритного ящика модели после нормализации. offset в долях радиуса, если центр масс визуально смещён."
+    },
+    "propellers": {
+      "mode": "auto",
+      "nodeNames": [
+        "prop_lift_0",
+        "prop_lift_1",
+        "prop_lift_2",
+        "prop_lift_3",
+        "prop_cruise"
+      ],
+      "namePatterns": [
+        "prop_lift",
+        "prop",
+        "propeller",
+        "blade",
+        "rotor",
+        "screw",
+        "vint"
+      ],
+      "spinAxis": "+Y",
+      "spinDirection": [
+        1,
+        -1,
+        1,
+        -1
+      ],
+      "visualSpinRadPerSec": 45,
+      "reducedMotionSpinRadPerSec": 0,
+      "cruisePatterns": [
+        "prop_cruise",
+        "cruise",
+        "pusher",
+        "push",
+        "thrust",
+        "tail_prop"
+      ],
+      "cruise": {
+        "spinAxis": "+Z",
+        "spinDirection": 1,
+        "visualSpinRadPerSec": 60
+      },
+      "parkDeg": 0,
+      "parkPeriodDeg": 180,
+      "fallbackIfNotFound": "noSpin",
+      "verified": true,
+      "$comment": "Узлы собственной модели; mode = auto находит их по шаблонам (nodeNames — справочно, на случай mode = names; auto оставлен, чтобы та же настройка работала и для заглушки-квадрокоптера). Проверено check-glb.mjs через rigModel сцены: 4 подъёмных + 1 маршевый). prop_lift_0..3 крутятся вокруг своей +Y, центр узла — центр втулки; prop_cruise — вокруг своей +Z. Порядок подъёмных: 0 — передний +X (левая по полёту консоль; правый край для зрителя при yaw 0), 1 — передний −X, 2 — задний −X, 3 — задний +X; spinDirection [1, −1, 1, −1] — передняя кромка лопастей в модели построена под это направление (диагональные винты крутятся в одну сторону). parkDeg 0: при повороте 0 лопасти лежат вдоль балки (±Z), период 180° — две лопасти. Дисков размытия в GLB нет (glTF не хранит невидимые меши) — их строит сцена (заявка на доске). Скорости — визуальные, не характеристики."
+    },
+    "materials": {
+      "envMapIntensity": 0.6,
+      "castShadow": true,
+      "receiveShadow": true,
+      "$comment": "Материалы модели (PBR, без текстур): composite_white (белый композит, roughness 0.35, лак clearcoat 0.5), carbon_graphite (балки, втулки, кольцо оптики; clearcoat 1), prop_carbon (лопасти), motor_metal / motor_bell (моторы), glass_tinted (купол оптики, прозрачность 0.42), gimbal_body, lens_glass, sensor_grey, nav_red / nav_green / nav_white (огни, эмиссия). Сцена меняет только envMapIntensity."
+    },
+    "airframe": "fixed-wing-vtol",
+    "$airframeComment": "Схема: самолёт вертикального взлёта (квадроплан): крыло, 4 подъёмных винта на балках, маршевый винт. Сцена читает слово vtol/fixed/wing → режим 'vtol'. Не писать в этих полях слово «quad…» (quadplane и т. п.): readAirframe сочтёт это квадрокоптером.",
+    "source": {
+      "kind": "own",
+      "generator": "assets/models/src/build-vtol.mjs",
+      "check": "assets/models/src/check-glb.mjs",
+      "rebuild": "node assets/models/src/build-vtol.mjs && node --experimental-strip-types assets/models/src/check-glb.mjs",
+      "triangles": 55376,
+      "bytes": 1051204,
+      "$comment": "Модель построена кодом three.js в node и выгружена GLTFExporter; сторонних файлов, марок, надписей и логотипов нет. Размеры условные (метры), не характеристики изделия. Числа triangles/bytes — по последней сборке (печатает генератор)."
+    },
+    "navLights": {
+      "nodes": {
+        "left": "nav_light_left",
+        "right": "nav_light_right",
+        "tail": "nav_light_tail"
+      },
+      "materials": {
+        "left": "nav_red",
+        "right": "nav_green",
+        "tail": "nav_white"
+      },
+      "emissiveIntensity": {
+        "left": 3,
+        "right": 3,
+        "tail": 2.5
+      },
+      "blink": {
+        "leftRight": "steady",
+        "tail": {
+          "periodSec": 1.2,
+          "onSec": 0.08,
+          "flashes": 2
+        },
+        "$comment": "Предложение сцене: бортовые огни горят постоянно, хвостовой — двойная вспышка раз в 1,2 с (через emissiveIntensity материала nav_white: 0 ↔ 2.5). В reduced-motion — без мигания, постоянно. Сейчас сцена огни не мигает (заявка на доске)."
+      },
+      "$comment": "Навигационные огни: красный — на левой по полёту консоли (+X), зелёный — на правой (−X), белый — хвостовой на вершине Λ-оперения. Узлы — группы с одним мешем-колпачком внутри."
+    }
+  },
+  "lighting": {
+    "source": "assets/images/field-source.jpg",
+    "sourceNote": "Оригинал владельца 4510×3627 (тот же кадр Bliss, что прежний field-source-1920.jpg — центральный кроп 16:9). Свет оценён по яркости склонов холма и облаков (python3+PIL), подтверждён концептологом по оригиналу: docs/design/concept.md §11 «Солнце», assets/models/README.md §Освещение.",
+    "frame": "camera",
+    "$comment": "Координаты в системе камеры three.js: +X вправо, +Y вверх, камера смотрит в −Z. Свет ставится относительно камеры, а не мира, чтобы совпадать с фото при любом ракурсе камеры по секциям.",
+    "sun": {
+      "type": "directional",
+      "azimuthDegFromViewDir": -120,
+      "elevationDeg": 28,
+      "directionToSun": {
+        "x": -0.77,
+        "y": 0.47,
+        "z": 0.44
+      },
+      "color": "#FFF4E6",
+      "intensity": 3.0,
+      "confidence": "medium",
+      "$comment": "Солнце слева и немного за камерой (азимут ≈120° влево от направления взгляда, допуск 100–135°), высота ≈28° (допуск 20–34°). Цвет — нейтрально-тёплый белый; освещённые облака в кадре #F0F2F4 (почти нейтральны, на грани пересвета)."
+    },
+    "hemisphere": {
+      "skyColor": "#8CAEF0",
+      "groundColor": "#54701C",
+      "intensity": 1.1,
+      "$comment": "skyColor — средний цвет неба у горизонта (полоса y 450–620 px); groundColor — средний цвет травы. Даёт голубую подсветку сверху и зелёный рефлекс снизу, как у объекта над полем."
+    },
+    "environment": {
+      "type": "room",
+      "intensity": 0.35,
+      "$comment": "Лёгкое окружение для PBR-отражений (RoomEnvironment из three/examples). Можно заменить PMREM от размытого фото фона."
+    },
+    "shadow": {
+      "enabled": true,
+      "type": "PCFSoft",
+      "mapSize": 1024,
+      "radius": 2.5,
+      "bias": -0.0004,
+      "normalBias": 0.02,
+      "receiver": "self",
+      "groundShadow": false,
+      "$comment": "Дрон висит в небе, на холм тень не падает (холм — фото). Только самозатенение: тень от корпуса на лучи/моторы, направлена вправо-вниз и чуть от камеры. Солнце на фото открытое — тень довольно чёткая, полутень небольшая (radius 2–3)."
+    },
+    "toneMapping": "ACESFilmic",
+    "exposure": 1.0,
+    "perSection": {
+      "hero": {
+        "sunIntensityMul": 1.0,
+        "hemisphereIntensityMul": 1.0,
+        "keyKelvin": 5600
+      },
+      "ru70": {
+        "sunIntensityMul": 1.0,
+        "hemisphereIntensityMul": 1.0,
+        "keyKelvin": 5600
+      },
+      "projects": {
+        "sunIntensityMul": 1.0,
+        "hemisphereIntensityMul": 1.0,
+        "keyKelvin": 5200
+      },
+      "skills": {
+        "sunIntensityMul": 1.12,
+        "hemisphereIntensityMul": 1.0,
+        "keyKelvin": 5600
+      },
+      "experience": {
+        "sunIntensityMul": 0.95,
+        "hemisphereIntensityMul": 1.05,
+        "keyKelvin": 4900
+      },
+      "contacts": {
+        "sunIntensityMul": 0.88,
+        "hemisphereIntensityMul": 1.1,
+        "keyKelvin": 4300
+      },
+      "$comment": "Смена света по секциям — по колонке «Свет» в docs/ux/structure.md §3: hero базовый; ru70 без изменений; projects чуть теплее на дроне; skills ярче на дроне; experience теплее и ниже; contacts вечерний тёплый, мягкий. Меняется только освещение дрона (множители и цветовая температура солнца keyKelvin), направление солнца не меняется — иначе разойдётся с фото («солнце выше» в skills передано яркостью, а не углом). Фото в текстовых зонах не трогаем (UX: ±3 %). motion-tokens.json → scene.trajectoryProposal.sections[].light копирует keyKelvin и sunIntensityMul (= keyIntensity)."
+    }
+  },
+  "camera": {
+    "fovDeg": 35,
+    "heroHeightFraction": 1.1,
+    "heroMinFraction": 0.6,
+    "safeMargin": 0.04,
+    "avoidPadding": 24,
+    "avoid": [
+      {
+        "id": "nav",
+        "x0": -1.0,
+        "y0": 0.84,
+        "x1": 1.0,
+        "y1": 1.0,
+        "$comment": "Верхняя навигация (≈ 8 % высоты)."
+      }
+    ],
+    "cruiseMaxRelative": 0.3,
+    "$comment": "heroHeightFraction — диаметр описанной сферы дрона в позе героя в долях высоты окна (src/scene/math.ts sizeForHeroFraction). Было 0.38 (КТ2), стало ≈ ×3 → 1.1: у самолётной схемы сферу задаёт размах, поэтому крыло займёт ≈ 60 % ширины окна 16:9, корпус — заметно меньше. Если дрон упирается в край окна или в зону avoid, сцена уменьшает его (fitScale), но не меньше heroMinFraction. avoid — NDC-прямоугольники (x0,y0 — левый низ, +y вверх). cruiseMaxRelative — в маршевых секциях дрон не крупнее 30 % видимого размера героя («меньше и дальше»). КТ3 (full-stack за 3D, 2026-12-19): зона avoid для имени убрана — имя больше не в левом верхнем углу (концепт «Правки после КТ2», К3/К5). Источник зон теперь страница: data-scene-avoid на имени и плашке героя, окно дрона — data-scene-zone (x 0,42–0,955, y 0,09–0,43 окна на десктопе; телефон x 0,05–0,95, y 0,09–0,37). Здесь осталась только шапка."
+  },
+  "flight": {
+    "departAfter": 0.03,
+    "spoolTau": 0.45,
+    "spin": {
+      "hoverLift": 1,
+      "hoverCruise": 0.12,
+      "cruiseLift": 0,
+      "cruiseCruise": 1
+    },
+    "loiter": {
+      "period": 9,
+      "x": 0.03,
+      "depth": 0.04,
+      "yawDeg": 9,
+      "bankDeg": 12,
+      "bobY": 0.006
+    },
+    "bankGain": 0.25,
+    "bankMax": 22,
+    "departure": {
+      "from": "hero",
+      "to": "ru70",
+      "phases": [
+        {
+          "at": 0.0,
+          "what": "висение: подъёмные винты на полных оборотах, маршевый почти стоит"
+        },
+        {
+          "at": 0.15,
+          "what": "маршевый раскручивается, нос уходит от зрителя (yaw к ±135°), лёгкий набор высоты"
+        },
+        {
+          "at": 0.45,
+          "what": "переход в горизонтальный полёт: подъёмные винты останавливаются и паркуются вдоль балок, крен по ходу разворота ≤ 22°"
+        },
+        {
+          "at": 1.0,
+          "what": "маршевый полёт вдали: depth ≈ 9–11, размер ≤ cruiseMaxRelative героя"
+        }
+      ],
+      "$comment": "Описание для разработчика сцены и моушн-дизайнера; доли — от участка прокрутки hero→ru70. Сцена сейчас читает только departAfter, spin, spoolTau, loiter, bankGain, bankMax; глубина и размер задаются позами секций."
+    },
+    "$comment": "Самолётный дрон: hover — висит на подъёмных винтах (только hero); cruise — маршевый полёт (все следующие секции), подъёмные винты стоят. departAfter — доля высоты окна прокрутки, после которой начинается отлёт. spin — обороты в долях visualSpinRadPerSec. loiter — плавные виражи в маршевых секциях (period, с; x и depth — амплитуды NDC и глубины; yawDeg, bankDeg — градусы; bobY — NDC). bankGain — градусов крена на 1 °/с рыскания."
+  },
+  "sections": {
+    "status": "draft-kt2",
+    "source": "docs/ux/structure.md §3 и §7; docs/plan.md «Замечания владельца по КТ2» (2026-12-19). Стороны текста: hero/ru70/skills/contacts — слева, projects/experience — справа.",
+    "$comment": "Позиция screen — NDC экрана: x = 2·(доля ширины) − 1, y = 1 − 2·(доля высоты от верха); +x вправо, +y вверх. depth — расстояние от камеры в радиусах модели; видимый размер секции относительно героя = scaleMul · (depth героя / depth). rotationDeg — в пространстве камеры: yaw 0 — нос к зрителю, + — нос вправо по экрану, ±180 — нос от зрителя (вдаль); pitch + — нос вниз (вид сверху); roll + — правый для зрителя борт ниже. В three.js: order 'ZXY', rotation.y = yaw, rotation.x = pitch, rotation.z = −roll. flightMode: hover — висение (только hero), cruise — маршевый полёт. Дрон всегда на стороне, противоположной тексту; в cruise нос смотрит вдаль и в сторону от текста (дрон «уходит» по фото). Значения — черновик КТ2, проверить на кадре.",
+    "order": [
+      "hero",
+      "ru70",
+      "projects",
+      "skills",
+      "experience",
+      "contacts"
+    ],
+    "items": {
+      "hero": {
+        "textSide": "left",
+        "textSurface": "sky",
+        "flightMode": "hover",
+        "screen": {
+          "x": 0.375,
+          "y": 0.48
+        },
+        "depth": 4.2,
+        "rotationDeg": {
+          "yaw": -32,
+          "pitch": 14,
+          "roll": 0
+        },
+        "scaleMul": 1.0,
+        "holdDrift": {
+          "x": 0,
+          "y": 0
+        },
+        "showCallouts": true,
+        "view": "висит близко к камере в окне дрона над именем и правее его: центр зоны дрона концепта (x 0,42–0,955, y 0,09–0,43) ≈ (0,69; 0,26) окна = NDC (0,375; 0,48). Концепт К6 ставил центр в (0,74; 0,26) под дрон шириной 0,30; при размере «×3» (≈0,5 ширины) центр зоны даёт силуэту поместиться в зону, а чипам — место слева; ¾ спереди-сбоку, чуть сверху — видны крыло, балки и 4 подъёмных винта; нос к тексту слева",
+        "$comment": "Поза — центр зоны дрона из концепта (design-tokens.json → hero.droneZone). Размер — по умолчанию сцены (heroHeightFraction, «×3» по просьбе владельца), сцена вписывает силуэт в data-scene-zone страницы и обходит data-scene-avoid (имя, плашка героя).",
+        "mobile": {
+          "screen": {
+            "x": 0.0,
+            "y": 0.64
+          },
+          "scaleMul": 0.9,
+          "rotationDeg": {
+            "yaw": -32,
+            "pitch": 14,
+            "roll": 0
+          },
+          "callouts": 4
+        }
+      },
+      "ru70": {
+        "textSide": "left",
+        "textSurface": "panel",
+        "flightMode": "cruise",
+        "screen": {
+          "x": 0.5,
+          "y": 0.22
+        },
+        "depth": 9.0,
+        "rotationDeg": {
+          "yaw": 140,
+          "pitch": 6,
+          "roll": 0
+        },
+        "scaleMul": 0.62,
+        "holdDrift": {
+          "x": 0.04,
+          "y": 0.02
+        },
+        "showCallouts": false,
+        "view": "уже в марше: справа над холмом, нос вдаль-вправо, видна верхняя поверхность крыла",
+        "mobile": {
+          "screen": {
+            "x": 0.25,
+            "y": 0.6
+          },
+          "scaleMul": 0.6,
+          "rotationDeg": {
+            "yaw": 140,
+            "pitch": 6,
+            "roll": 0
+          }
+        }
+      },
+      "projects": {
+        "textSide": "right",
+        "textSurface": "panel",
+        "flightMode": "cruise",
+        "screen": {
+          "x": -0.55,
+          "y": 0.3
+        },
+        "depth": 10.0,
+        "rotationDeg": {
+          "yaw": -145,
+          "pitch": 4,
+          "roll": 0
+        },
+        "scaleMul": 0.62,
+        "holdDrift": {
+          "x": -0.03,
+          "y": 0
+        },
+        "showCallouts": false,
+        "view": "слева на небе, нос вдаль-влево, в стороне от листа проектов справа",
+        "mobile": {
+          "screen": {
+            "x": -0.25,
+            "y": 0.6
+          },
+          "scaleMul": 0.6,
+          "rotationDeg": {
+            "yaw": -145,
+            "pitch": 4,
+            "roll": 0
+          }
+        }
+      },
+      "skills": {
+        "textSide": "left",
+        "textSurface": "panel",
+        "flightMode": "cruise",
+        "screen": {
+          "x": 0.55,
+          "y": 0.4
+        },
+        "depth": 10.0,
+        "rotationDeg": {
+          "yaw": 120,
+          "pitch": 18,
+          "roll": 0
+        },
+        "scaleMul": 0.62,
+        "holdDrift": {
+          "x": 0.03,
+          "y": 0.02
+        },
+        "showCallouts": false,
+        "view": "справа выше, вираж: чуть сверху, видна раскладка крыла и балок",
+        "mobile": {
+          "screen": {
+            "x": 0.25,
+            "y": 0.62
+          },
+          "scaleMul": 0.6,
+          "rotationDeg": {
+            "yaw": 120,
+            "pitch": 18,
+            "roll": 0
+          }
+        }
+      },
+      "experience": {
+        "textSide": "right",
+        "textSurface": "panel",
+        "flightMode": "cruise",
+        "screen": {
+          "x": -0.52,
+          "y": 0.26
+        },
+        "depth": 10.5,
+        "rotationDeg": {
+          "yaw": -100,
+          "pitch": 4,
+          "roll": 0
+        },
+        "scaleMul": 0.62,
+        "holdDrift": {
+          "x": 0,
+          "y": 0.04
+        },
+        "showCallouts": false,
+        "view": "слева, почти профиль, нос влево-вдаль, плавный набор высоты",
+        "mobile": {
+          "screen": {
+            "x": -0.25,
+            "y": 0.6
+          },
+          "scaleMul": 0.6,
+          "rotationDeg": {
+            "yaw": -100,
+            "pitch": 4,
+            "roll": 0
+          }
+        }
+      },
+      "contacts": {
+        "textSide": "left",
+        "textSurface": "panel",
+        "flightMode": "cruise",
+        "screen": {
+          "x": 0.42,
+          "y": 0.1
+        },
+        "depth": 11.0,
+        "rotationDeg": {
+          "yaw": 160,
+          "pitch": 3,
+          "roll": 0
+        },
+        "scaleMul": 0.62,
+        "holdDrift": {
+          "x": 0.02,
+          "y": -0.06
+        },
+        "showCallouts": false,
+        "view": "далеко справа, уходит к горизонту над холмом (вечерний свет)",
+        "mobile": {
+          "screen": {
+            "x": 0.2,
+            "y": 0.6
+          },
+          "scaleMul": 0.55,
+          "rotationDeg": {
+            "yaw": 160,
+            "pitch": 3,
+            "roll": 0
+          }
+        }
+      }
+    },
+    "mobile": {
+      "appliesBelowPx": 768,
+      "glazingHeight": 0.45,
+      "glazingHeightTabletPortrait": 0.5,
+      "maxShiftOfWidth": 0.15,
+      "$comment": "Телефон (UX §7): дрон только в верхних 45 % экрана («остекление», sticky), ниже — плашка на всю ширину. items[*].mobile.screen — NDC всего экрана: y ≥ 0.1 = нижняя граница остекления; x ∈ [−0.3; 0.3] = сдвиг ±15 % ширины. Дрон меняет только место внутри остекления и ракурс. Если сцена на телефоне не запускается (тир C), используется fallback.still в позе hero."
+    },
+    "intro": {
+      "from": {
+        "x": 1.5,
+        "y": 0.7,
+        "depth": 12.0
+      },
+      "rotationFromDeg": {
+        "yaw": -100,
+        "pitch": 10,
+        "roll": -14
+      },
+      "to": "hero",
+      "motionToken": "drone.flyIn",
+      "$comment": "Влёт из-за правого верхнего края в марше (подъёмные винты стоят), торможение и переход в висение ближе к камере. Траектория — по правому небу, мимо имени слева сверху. Длительность и кривые — motion-tokens.json drone.flyIn."
+    }
+  },
+  "callouts": {
+    "mode": "proximity",
+    "proximity": {
+      "threshold": 0.7,
+      "fade": 0.15,
+      "farRatio": 0.3
+    },
+    "style": {
+      "lines": false,
+      "opacity": 0.72,
+      "gapPx": 16,
+      "$comment": "Без линий и точек-якорей. Полупрозрачная подпись (текст + полупрозрачная подложка без blur — ТЗ §4), контраст ≥ 4,5:1 проверять по пикселям фото. Цвет/шрифт — от концептолога (design-tokens.json)."
+    },
+    "$comment": "Характеристики появляются, когда дрон близко к камере (герой), и гаснут при отлёте. Близость = (видимый размер дрона / размер в позе героя − farRatio) / (1 − farRatio), обрезано 0…1; подписи полностью видны при близости ≥ threshold и плавно проявляются на участке fade ниже порога; при farRatio (30 % размера героя) их нет. Привязка без линий: zone — место подписи относительно экранного прямоугольника дрона: right — колонка справа от дрона, below — ряд под дроном, left-low — слева на уровне нижней половины дрона (выше не ставить — там имя). side (left/right) и slot (right-top, right-bottom, bottom-left, bottom-right…) — для текущего src/ui/callouts.ts; anchor.bbox — точка детали в долях габарита (x,y,z ∈ [−0.5;0.5], +Z — нос, +X — правый для зрителя край при yaw 0), только чтобы подпись тянулась к своей детали. Подписи не заходят в camera.avoid. showOn: телефон 4, планшет 5, ноутбук и шире 6. Реальных характеристик нет: value [УТОЧНИТЬ], source null (решение владельца, ответы на КТ1).",
+    "items": [
+      {
+        "id": "wingspan",
+        "label": {
+          "ru": "Размах крыла",
+          "en": "Wingspan"
+        },
+        "value": {
+          "ru": "[УТОЧНИТЬ]",
+          "en": "[УТОЧНИТЬ]"
+        },
+        "source": null,
+        "anchor": {
+          "node": null,
+          "bbox": {
+            "x": 0.48,
+            "y": 0.1,
+            "z": 0.05
+          }
+        },
+        "zone": "right",
+        "side": "right",
+        "slot": "right-top",
+        "showOn": [
+          "phone",
+          "tablet",
+          "desktop"
+        ]
+      },
+      {
+        "id": "lift-rotors",
+        "label": {
+          "ru": "Подъёмные винты",
+          "en": "Lift rotors"
+        },
+        "value": {
+          "ru": "[УТОЧНИТЬ]",
+          "en": "[УТОЧНИТЬ]"
+        },
+        "source": null,
+        "anchor": {
+          "node": "prop_lift_0",
+          "bbox": {
+            "x": 0.18,
+            "y": 0.2,
+            "z": 0.4
+          }
+        },
+        "zone": "right",
+        "side": "right",
+        "slot": "right-bottom",
+        "showOn": [
+          "phone",
+          "tablet",
+          "desktop"
+        ]
+      },
+      {
+        "id": "cruise-prop",
+        "label": {
+          "ru": "Маршевый винт",
+          "en": "Cruise propeller"
+        },
+        "value": {
+          "ru": "[УТОЧНИТЬ]",
+          "en": "[УТОЧНИТЬ]"
+        },
+        "source": null,
+        "anchor": {
+          "node": "prop_cruise",
+          "bbox": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -0.48
+          }
+        },
+        "zone": "below",
+        "side": "right",
+        "slot": "bottom-right",
+        "showOn": [
+          "phone",
+          "tablet",
+          "desktop"
+        ]
+      },
+      {
+        "id": "flight-controller",
+        "label": {
+          "ru": "Полётный контроллер",
+          "en": "Flight controller"
+        },
+        "value": {
+          "ru": "[УТОЧНИТЬ]",
+          "en": "[УТОЧНИТЬ]"
+        },
+        "source": null,
+        "anchor": {
+          "node": null,
+          "bbox": {
+            "x": 0.0,
+            "y": 0.1,
+            "z": 0.15
+          }
+        },
+        "zone": "below",
+        "side": "left",
+        "slot": "bottom-left",
+        "showOn": [
+          "phone",
+          "tablet",
+          "desktop"
+        ]
+      },
+      {
+        "id": "endurance",
+        "label": {
+          "ru": "Время полёта",
+          "en": "Flight time"
+        },
+        "value": {
+          "ru": "[УТОЧНИТЬ]",
+          "en": "[УТОЧНИТЬ]"
+        },
+        "source": null,
+        "anchor": {
+          "node": null,
+          "bbox": {
+            "x": -0.1,
+            "y": -0.2,
+            "z": 0.0
+          }
+        },
+        "zone": "left-low",
+        "side": "left",
+        "slot": "left-bottom",
+        "showOn": [
+          "tablet",
+          "desktop"
+        ]
+      },
+      {
+        "id": "cruise-speed",
+        "label": {
+          "ru": "Крейсерская скорость",
+          "en": "Cruise speed"
+        },
+        "value": {
+          "ru": "[УТОЧНИТЬ]",
+          "en": "[УТОЧНИТЬ]"
+        },
+        "source": null,
+        "anchor": {
+          "node": null,
+          "bbox": {
+            "x": -0.4,
+            "y": 0.0,
+            "z": -0.1
+          }
+        },
+        "zone": "left-low",
+        "side": "left",
+        "slot": "left-bottom",
+        "showOn": [
+          "desktop"
+        ]
+      }
+    ]
+  },
+  "alternate": {
+    "$comment": "Запасная модель. Переключение: перенести поля в credits, заменить drone.glb, проверить propellers (у неё 2 винта на концах крыла — схема tiltrotor, а не 4+1).",
+    "title": "Drone airplane",
+    "author": "newbietomar753",
+    "authorUrl": "https://sketchfab.com/newbietomar753",
+    "source": "https://sketchfab.com/3d-models/drone-airplane-e286d8a4351847bbba7b239685c8597a",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "licenseVerified": "страница модели на Sketchfab, 2026-12-18",
+    "triangles": 31942,
+    "trianglesSource": "https://api.sketchfab.com/v3/models/e286d8a4351847bbba7b239685c8597a",
+    "needsSimplify": false
+  },
+  "fallback": {
+    "$comment": "Для телефонов, слабых устройств, prefers-reduced-motion и при ошибке загрузки GLB. Порядок: still → procedural → только фото.",
+    "useWhen": [
+      "prefers-reduced-motion",
+      "no-webgl2",
+      "low-power",
+      "model-load-error"
+    ],
+    "still": {
+      "src": "assets/models/renders/drone-hero.webp",
+      "fallbackSrc": "assets/models/renders/drone-hero.png",
+      "fileExists": false,
+      "transparentBackground": true,
+      "intrinsicSize": {
+        "width": 1200,
+        "height": 800
+      },
+      "screen": {
+        "x": 0.38,
+        "y": -0.12
+      },
+      "widthVw": 60,
+      "alt": {
+        "ru": "Беспилотник самолётного типа над полем (временная модель)",
+        "en": "Fixed-wing VTOL drone above the field (temporary model)"
+      },
+      "$comment": "Рендер самой модели с прозрачным фоном при освещении из lighting; накладывается на фото поверх CSS. Будет сделан после скачивания модели (рендер из three.js, не нейросеть)."
+    },
+    "procedural": {
+      "enabled": true,
+      "type": "fixed-wing-vtol",
+      "spec": "assets/models/README.md#4-процедурная-заглушка-самолётного-типа",
+      "units": "m",
+      "$comment": "Условная геометрия VTOL-самолёта кодом three.js, пока нет drone.glb. Размеры условные, НЕ характеристики и на сайте не показываются. Оси модели: +Z — нос, +Y — верх, +X — правый для зрителя край при yaw 0 (т. е. левое крыло самолёта). Начало координат — середина корневой хорды крыла на оси фюзеляжа. Затем та же нормализация fitBoundingSphere, что у GLB (сферу задаёт размах).",
+      "fuselage": {
+        "length": 1.1,
+        "radius": 0.07,
+        "centerZ": -0.02,
+        "noseLength": 0.22,
+        "tailConeLength": 0.3,
+        "tailRadius": 0.03,
+        "y": 0.0
+      },
+      "wing": {
+        "span": 2.0,
+        "rootChord": 0.24,
+        "tipChord": 0.15,
+        "thickness": 0.026,
+        "sweepDeg": 2,
+        "dihedralDeg": 3,
+        "centerZ": 0.08,
+        "y": 0.07,
+        "tipRakeDeg": 0
+      },
+      "booms": {
+        "count": 2,
+        "offsetX": 0.36,
+        "zFront": 0.5,
+        "zRear": -0.8,
+        "radius": 0.016,
+        "y": 0.045
+      },
+      "tail": {
+        "type": "a-tail",
+        "zCenter": -0.74,
+        "apexY": 0.3,
+        "rootY": 0.045,
+        "chord": 0.14,
+        "thickness": 0.012,
+        "$comment": "Λ-оперение: две плоскости от концов балок (±offsetX, rootY) сходятся над осью в точке (0, apexY); хорда вдоль Z с центром zCenter. Как у примера владельца с двухбалочной схемой и у основной модели-кандидата."
+      },
+      "liftRotors": {
+        "names": [
+          "prop_lift_0",
+          "prop_lift_1",
+          "prop_lift_2",
+          "prop_lift_3"
+        ],
+        "positions": [
+          {
+            "x": 0.36,
+            "z": 0.46
+          },
+          {
+            "x": -0.36,
+            "z": 0.46
+          },
+          {
+            "x": -0.36,
+            "z": -0.46
+          },
+          {
+            "x": 0.36,
+            "z": -0.46
+          }
+        ],
+        "y": 0.1,
+        "diameter": 0.38,
+        "blades": 2,
+        "chord": 0.035,
+        "thickness": 0.004,
+        "pitchDeg": 10,
+        "hubRadius": 0.012,
+        "motor": {
+          "radius": 0.022,
+          "height": 0.035
+        },
+        "spinDirection": [
+          1,
+          -1,
+          1,
+          -1
+        ],
+        "bladeAxisAtZeroDeg": "+Z",
+        "$comment": "Моторы стоят на балках, винты над ними (y). Узел винта — Group с именем из names, ось вращения — локальная +Y; при угле 0 лопасти лежат вдоль балки (+Z), это и есть парковка parkDeg 0."
+      },
+      "cruiseRotor": {
+        "name": "prop_cruise",
+        "mount": "pusher",
+        "position": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": -0.6
+        },
+        "diameter": 0.32,
+        "blades": 2,
+        "chord": 0.03,
+        "thickness": 0.004,
+        "pitchDeg": 14,
+        "hubRadius": 0.014,
+        "spinnerLength": 0.05,
+        "$comment": "Толкающий винт за хвостовым конусом фюзеляжа, ось вращения — локальная +Z (вдоль полёта). Диск не задевает балки (|x| 0.16 < 0.36) и Λ-хвост (z −0.60 против −0.67…−0.81)."
+      },
+      "gimbal": {
+        "radius": 0.045,
+        "position": {
+          "x": 0.0,
+          "y": -0.075,
+          "z": 0.36
+        },
+        "lensRadius": 0.014
+      },
+      "blurDisc": {
+        "opacity": 0.1,
+        "showWhenSpinAbove": 0.3
+      },
+      "materials": {
+        "airframe": {
+          "color": "#E9ECEF",
+          "roughness": 0.45,
+          "metalness": 0.0
+        },
+        "booms": {
+          "color": "#23262B",
+          "roughness": 0.6,
+          "metalness": 0.1
+        },
+        "motors": {
+          "color": "#9EA3A8",
+          "roughness": 0.35,
+          "metalness": 0.85
+        },
+        "propellers": {
+          "color": "#1A1C1F",
+          "roughness": 0.45,
+          "metalness": 0.0,
+          "opacity": 1.0
+        },
+        "propBlur": {
+          "color": "#1A1C1F",
+          "roughness": 1.0,
+          "metalness": 0.0,
+          "transparent": true
+        },
+        "gimbal": {
+          "color": "#2E3136",
+          "roughness": 0.4,
+          "metalness": 0.2
+        },
+        "lens": {
+          "color": "#0B0C0E",
+          "roughness": 0.05,
+          "metalness": 0.0
+        },
+        "$comment": "Белый корпус и крыло, графитовые балки и винты — как у гражданских примеров владельца; без камуфляжа, номеров, флагов и логотипов. Акцентный цвет сайта не наносим. Концептолог может переопределить."
+      },
+      "budget": {
+        "maxTriangles": 6000,
+        "radialSegments": 24
+      }
+    },
+    "photoOnly": true
+  },
+  "verifyAfterDownload": [
+    "model.forwardAxis и rotationOffsetDeg — куда смотрит нос (у Sketchfab-моделей часто +Y вверх, нос по −Z или +X)",
+    "model.propellers: отдельные ли узлы 4 подъёмных и маршевого винта, их имена → nodeNames, mode=names; есть ли маршевый винт вообще (на превью спереди не виден)",
+    "число треугольников после simplify ≤ 50 000, силуэт винтов и Λ-хвоста сохранён",
+    "нет надписей и логотипов (у основной текстур нет — проверить геометрию на объёмные буквы)",
+    "итоговый размер drone.glb ≤ 3 МБ (model.maxBytes)",
+    "callouts[*].anchor.node — имена узлов для подписей (prop_lift_0, prop_cruise)"
+  ],
+  "candidateDownload": {
+    "$use": "Кандидат на скачивание (до решения владельца). Если владелец выберет и скачает эту модель — перенести поля в credits, заменить drone.glb, вернуть propellers.mode = auto или вписать новые имена в nodeNames.",
+    "$comment": "Название модели содержит марку производителя (Doosan). На самой модели текстур нет (API: textureCount 0) — надписей и логотипов на ней быть не может; название показываем только на странице «Авторы и лицензии» как требование атрибуции, с оговоркой «не связана с производителем». Решение — за владельцем (download-request.md).",
+    "title": "Doosan Hydrogen Powered VTOL Drone",
+    "author": "AnthroBird",
+    "authorUrl": "https://sketchfab.com/AnthroBird",
+    "source": "https://sketchfab.com/3d-models/doosan-hydrogen-powered-vtol-drone-747fb98f64794cdd96486debaf20a02c",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "licenseVerified": "страница модели на Sketchfab, 2026-12-18: «CC Attribution — Creative Commons Attribution», ссылка на /licenses/by/4.0/",
+    "changes": {
+      "ru": "изменено: упрощение геометрии, сжатие (meshopt), свои материалы",
+      "en": "modified: geometry simplification, meshopt compression, custom materials"
+    },
+    "attribution": {
+      "ru": "«Doosan Hydrogen Powered VTOL Drone» — автор AnthroBird, Sketchfab (https://sketchfab.com/3d-models/doosan-hydrogen-powered-vtol-drone-747fb98f64794cdd96486debaf20a02c), лицензия CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Изменено: упрощение и сжатие геометрии, материалы. Модель не связана с производителем и не одобрена им.",
+      "en": "\"Doosan Hydrogen Powered VTOL Drone\" by AnthroBird, Sketchfab (https://sketchfab.com/3d-models/doosan-hydrogen-powered-vtol-drone-747fb98f64794cdd96486debaf20a02c), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified: geometry simplification and compression, materials. Not affiliated with or endorsed by the manufacturer."
+    },
+    "status": "candidate-not-downloaded"
+  },
+  "ownModelCredits": {
+    "$comment": "Атрибуция собственной модели. Поле credits страницы (src/content/schema.ts → droneForPageSchema) требует source — https-адрес источника, которого у собственной модели нет; поэтому блок временно лежит здесь, а страница «Авторы и лицензии» показывает пункт kind=model из content/credits.json. Заявка full-stack на доске: сделать credits.source необязательным — тогда блок переименовать в credits.",
+    "title": "Модель беспилотника самолётного типа (VTOL)",
+    "titleEn": "Fixed-wing VTOL drone model",
+    "author": "Команда сайта по заказу владельца (Терсков А. И.)",
+    "authorEn": "Site team, commissioned by the owner (A. I. Terskov)",
+    "license": "Собственная разработка, сторонние файлы не используются",
+    "licenseEn": "Own work, no third-party files",
+    "changes": {
+      "ru": "Модель построена кодом (three.js) и временная — до утверждения владельцем.",
+      "en": "Built with code (three.js); temporary until approved by the owner."
+    }
+  }
+}

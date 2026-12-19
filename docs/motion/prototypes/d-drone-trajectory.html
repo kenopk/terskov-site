@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Прототип (г): траектория дрона по секциям, привязка к прокрутке</title>
+<!--
+  Прототип движения, не дизайна. Без библиотек и сети. Силуэт дрона — CSS 3D (рама X, 4 винта, акцентный «нос»).
+  Данные секций — копия motion-tokens.json → scene.trajectoryProposal, а та — производная от content/drone.config.json
+  → sections (источник истины, утверждено 2026-12-18 по docs/ux/structure.md §3, §7). Блок между маркерами
+  TRAJECTORY-BEGIN/END сверяется скриптом. Порядок: hero → ru70 → projects → skills → experience → contacts.
+  Механика: зоны удержания 15–85 % секции (со сдвигом holdDrift), перелёт в зоне перехода по кривой glide,
+  сглаживание scrub 0,8 с, дуга вверх 0,035 экрана, крен (≤ 10°) и наклон от скорости, «клевок» носом при торможении.
+  Узкий экран (< 768 px): дрон в «остеклении» (верхние 45 %), позиции mobile. reduced-motion: дрон в позе hero
+  уходит вместе с первым экраном.
+  Слой холма — грубая маска clip-path для ощущения параллакса; настоящую маску по горизонту делает концептолог.
+  Тексты секций — серые плашки-заглушки: важно, где текст, а не что в нём.
+-->
+<style>
+  :root { --plate: #ecebe6; --ink: #1d1e20; --muted: #6b6c70; --accent: #b3261e;
+          --mono: "Menlo", "Consolas", "DejaVu Sans Mono", monospace; --sans: "Arial Narrow", "Helvetica Neue", Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #9cc3f0; color: var(--ink); font-family: var(--sans); }
+  .scene { position: fixed; inset: 0; overflow: hidden; perspective: 900px; z-index: 0; }
+  .layer { position: absolute; left: -6%; top: -6%; width: 112%; height: 112%; will-change: transform;
+           background: url("../../../assets/images/field-source-1920.jpg") center 60% / cover no-repeat, linear-gradient(#3d7fe0 0 55%, #6fae2e 55% 100%); }
+  .hill { clip-path: polygon(0 58%, 15% 55.5%, 30% 54.5%, 45% 56%, 60% 59.5%, 75% 62.5%, 90% 65.5%, 100% 67%, 100% 100%, 0 100%); }
+  .warm { position: absolute; inset: 0; background: linear-gradient(160deg, rgb(255 176 96) 0%, rgb(255 150 80 / 0.6) 60%, rgb(255 140 70 / 0.3) 100%); opacity: 0; mix-blend-mode: soft-light; }
+  .drone { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-style: preserve-3d; z-index: 1; }
+  .rig { position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; transform-style: preserve-3d; }
+  .plane { position: absolute; inset: 0; transform: rotateX(90deg); transform-style: preserve-3d; }
+  .arm { position: absolute; left: 10px; top: 86px; width: 160px; height: 8px; background: #2b2c30; border-radius: 4px; }
+  .arm.a { transform: rotate(45deg); } .arm.b { transform: rotate(-45deg); }
+  .rotor { position: absolute; width: 58px; height: 58px; border-radius: 50%; border: 3px solid #2b2c30; background: rgba(40,40,44,.18); }
+  .r1 { left: 3px; top: 3px; } .r2 { right: 3px; top: 3px; } .r3 { left: 3px; bottom: 3px; } .r4 { right: 3px; bottom: 3px; }
+  .body { position: absolute; left: 66px; top: 62px; width: 48px; height: 56px; background: #1f2023; border-radius: 10px; }
+  .nose { position: absolute; left: 82px; top: 122px; width: 16px; height: 10px; background: var(--accent); border-radius: 0 0 8px 8px; }
+
+  main { position: relative; z-index: 2; }
+  section { position: relative; height: 160vh; }
+  .copy { position: sticky; top: 24vh; background: var(--plate); padding: 28px 30px; will-change: opacity, transform; }
+  .copy h2 { margin: 0 0 16px; font: 600 34px/1 var(--sans); text-transform: uppercase; }
+  .copy .ln { height: 10px; background: #0000001f; margin: 10px 0; }
+  /* Сетка 12 колонок (UX §3): небо — колонки 1–6 слева без плашки; плашка — колонки 1–6 или 6–12 */
+  .side-left .copy { margin-left: 4vw; width: 44vw; }
+  .side-right .copy { margin-left: auto; margin-right: 4vw; width: 52vw; }
+  .surface-sky .copy { background: transparent; padding-left: 0; }
+  .surface-sky .copy .ln { background: #15203a55; }
+  .surface-panel .copy { top: 12vh; }
+  .copy .row { display: grid; grid-template-columns: 1fr 8ch 12ch 3ch; gap: 2vw; border-top: 1px solid #0002; padding: 12px 0; font: 13px var(--mono); }
+  .hero .copy { top: 10vh; width: 38vw; }
+  @media (max-width: 767px) {
+    .copy, .side-left .copy, .side-right .copy, .hero .copy { position: sticky; top: 47vh; margin: 0; width: auto; background: var(--plate); padding: 20px; }
+    .copy .row { grid-template-columns: 1fr 10ch; }
+    .copy .row span:nth-child(n+3) { display: none; }
+  }
+
+  .hud { position: fixed; left: 12px; bottom: 12px; z-index: 5; background: rgba(255,255,255,.93); font: 12px/1.5 var(--mono); padding: 10px 12px; border: 1px solid #0002; }
+  .hud pre { margin: 6px 0 0; }
+  .hud svg { display: block; width: 240px; height: 135px; background: #f4f4f2; border: 1px solid #0002; }
+  .hud label { display: block; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="scene" id="scene">
+  <div class="layer sky" id="sky"></div>
+  <div class="layer hill" id="hill"></div>
+  <div class="warm" id="warm"></div>
+  <div class="drone" id="drone"><div class="rig" id="rig"><div class="plane">
+    <div class="arm a"></div><div class="arm b"></div>
+    <div class="rotor r1"></div><div class="rotor r2"></div><div class="rotor r3"></div><div class="rotor r4"></div>
+    <div class="body"></div><div class="nose"></div>
+  </div></div></div>
+</div>
+<main id="main"></main>
+<div class="hud">
+  <svg id="map" viewBox="0 0 160 90" aria-label="Схема траектории: точки остановок по секциям"></svg>
+  <pre id="read"></pre>
+  <label><input type="checkbox" id="rm"> reduced-motion (дрон уезжает с первым экраном)</label>
+  <label><input type="checkbox" id="noscrub"> без scrub (для сравнения: «прилипает» к колесу)</label>
+</div>
+<script>
+/* TRAJECTORY-BEGIN */
+// Копия motion-tokens.json → scene.trajectoryProposal.sections (источник истины — content/drone.config.json → sections)
+const SECTIONS = [
+  {"id": "hero", "textSide": "left", "surface": "sky", "x": 0.5, "y": 0.42, "scale": 1.0, "yaw": -30, "pitch": 8, "roll": 0, "holdDrift": {"x": 0, "y": 0}, "mobile": {"x": 0.5, "y": 0.3, "scale": 0.8}, "light": {"exposure": 1.0, "warmth": 0.0, "keyKelvin": 5600, "keyIntensity": 1.0}},
+  {"id": "ru70", "textSide": "left", "surface": "sky", "x": 0.72, "y": 0.36, "scale": 0.79, "yaw": -90, "pitch": 4, "roll": 0, "holdDrift": {"x": 0, "y": 0}, "mobile": {"x": 0.65, "y": 0.225, "scale": 0.61}, "light": {"exposure": 1.0, "warmth": 0.0, "keyKelvin": 5600, "keyIntensity": 1.0}},
+  {"id": "projects", "textSide": "right", "surface": "panel", "x": 0.24, "y": 0.53, "scale": 0.64, "yaw": 35, "pitch": -10, "roll": 0, "holdDrift": {"x": 0, "y": 0}, "mobile": {"x": 0.35, "y": 0.225, "scale": 0.53}, "light": {"exposure": 1.0, "warmth": 0.01, "keyKelvin": 5200, "keyIntensity": 1.0}},
+  {"id": "skills", "textSide": "left", "surface": "panel", "x": 0.74, "y": 0.3, "scale": 0.69, "yaw": -70, "pitch": 65, "roll": 0, "holdDrift": {"x": 0, "y": 0}, "mobile": {"x": 0.65, "y": 0.225, "scale": 0.57}, "light": {"exposure": 1.0, "warmth": 0.01, "keyKelvin": 5600, "keyIntensity": 1.12}},
+  {"id": "experience", "textSide": "right", "surface": "panel", "x": 0.26, "y": 0.38, "scale": 0.66, "yaw": 90, "pitch": 4, "roll": 0, "holdDrift": {"x": 0, "y": -0.02}, "mobile": {"x": 0.35, "y": 0.225, "scale": 0.54}, "light": {"exposure": 1.0, "warmth": 0.02, "keyKelvin": 4900, "keyIntensity": 0.95}},
+  {"id": "contacts", "textSide": "left", "surface": "sky", "x": 0.62, "y": 0.48, "scale": 0.56, "yaw": -10, "pitch": 2, "roll": 0, "holdDrift": {"x": 0, "y": 0.04}, "mobile": {"x": 0.5, "y": 0.225, "scale": 0.49}, "light": {"exposure": 1.0, "warmth": 0.03, "keyKelvin": 4300, "keyIntensity": 0.88}}
+];
+/* TRAJECTORY-END */
+const M = {
+  glide: [0.52, 0.02, 0.18, 1], settle: [0.3, 1.32, 0.44, 1],
+  hold: [0.15, 0.85], scrubDrone: 0.8, scrubLight: 1.2, arcLift: -0.035,
+  rollGain: 18, rollMax: 10, pitchGain: 12, pitchMax: 10, attSmooth: 0.12, brakePitchBack: 3, brakeDur: 0.9,
+  parallax: { sky: 3, hill: 9 } // vh за всю страницу
+};
+function bezier([x1, y1, x2, y2]) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = (t) => ((ax * t + bx) * t + cx) * t, sy = (t) => ((ay * t + by) * t + cy) * t;
+  return (x) => { if (x <= 0) return 0; if (x >= 1) return 1; let lo = 0, hi = 1, t = x;
+    for (let i = 0; i < 24; i++) { const v = sx(t); if (Math.abs(v - x) < 1e-5) break; if (v < x) lo = t; else hi = t; t = (lo + hi) / 2; } return sy(t); };
+}
+const glide = bezier(M.glide), settle = bezier(M.settle);
+const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const $ = (s) => document.querySelector(s);
+
+// Секции-заглушки
+const main = $("#main");
+SECTIONS.forEach((s, i) => {
+  const sec = document.createElement("section");
+  sec.className = `side-${s.textSide} surface-${s.surface}` + (s.id === "hero" ? " hero" : "");
+  sec.id = s.id;
+  const lines = s.id === "projects"
+    ? Array.from({ length: 7 }, () => `<div class="row"><span class="ln" style="height:12px;margin:3px 0"></span><span>[год]</span><span>[статус]</span><span>↗</span></div>`).join("")
+    : `<div class="ln" style="width:92%"></div><div class="ln" style="width:84%"></div><div class="ln" style="width:88%"></div><div class="ln" style="width:60%"></div>`;
+  sec.innerHTML = `<div class="copy"><h2>${String(i).padStart(2, "0")} · ${s.id}</h2>${lines}</div>`;
+  main.appendChild(sec);
+});
+const secEls = [...document.querySelectorAll("section")];
+
+// Схема траектории (мини-карта 16:9)
+const map = $("#map");
+let d = "";
+for (let i = 0; i < SECTIONS.length - 1; i++) {
+  const a = SECTIONS[i], b = SECTIONS[i + 1], ax = a.x + a.holdDrift.x, ay = a.y + a.holdDrift.y;
+  const mx = (ax + b.x) / 2 * 160, my = ((ay + b.y) / 2 + M.arcLift * 2) * 90; // контрольная точка квадратичной кривой ≈ дуга
+  d += `${i ? "" : `M${a.x * 160},${a.y * 90}`} L${ax * 160},${ay * 90} Q${mx},${my} ${b.x * 160},${b.y * 90}`;
+}
+map.innerHTML = `<path d="${d}" fill="none" stroke="#1d1e20" stroke-width=".6" stroke-dasharray="2 1.5"/>` +
+  SECTIONS.map((s, i) => `<circle cx="${s.x * 160}" cy="${s.y * 90}" r="${1.4 + s.scale * 1.6}" fill="#fff" stroke="#1d1e20" stroke-width=".5"/><text x="${s.x * 160 + 3}" y="${s.y * 90 - 3}" font-size="5" font-family="monospace">${i}</text>`).join("") +
+  `<circle id="dot" r="2.2" fill="#b3261e"/>`;
+const dot = map.querySelector("#dot");
+
+// Кэш геометрии (на сайте это делает ScrollTrigger при refresh)
+let tops = [], heights = [], maxScroll = 1, W = innerWidth, H = innerHeight;
+function measure() {
+  W = innerWidth; H = innerHeight;
+  tops = secEls.map((e) => e.offsetTop); heights = secEls.map((e) => e.offsetHeight);
+  maxScroll = Math.max(1, document.documentElement.scrollHeight - H);
+}
+addEventListener("resize", measure); measure();
+
+// Цель: непрерывный параметр k. Для секции i: [i; i+0,5) — удержание (holdDrift по прогрессу),
+// [i+0,5; i+1) — перелёт к секции i+1. Непрерывность нужна, чтобы scrub-сглаживание не прыгало.
+const LAST = SECTIONS.length - 1;
+function targetK(y) {
+  let i = 0; while (i < tops.length - 1 && y >= tops[i + 1]) i++;
+  const p = (y - tops[i]) / heights[i];
+  const [h0, h1] = M.hold, span = (1 - h1) + h0;
+  if (p >= h1 && i < LAST) return i + 0.5 + 0.5 * (p - h1) / span;
+  if (p < h0 && i > 0) return i - 1 + 0.5 + 0.5 * ((1 - h1) + p) / span;
+  const s0 = i === 0 ? 0 : h0, s1 = i === LAST ? 1 : h1;
+  return i + 0.5 * clamp((p - s0) / (s1 - s0), 0, 0.9999);
+}
+function localP(i, y) { return (y - tops[i]) / heights[i]; }
+const isNarrow = () => matchMedia("(max-width: 767px)").matches;
+function place(s) { return isNarrow() ? s.mobile : { x: s.x, y: s.y, scale: s.scale }; }
+function poseAt(k) {
+  const i = clamp(Math.floor(k), 0, LAST), j = Math.min(i + 1, LAST), f = k - i;
+  const a = SECTIONS[i], b = SECTIONS[j], pa = place(a), pb = place(b);
+  const drift = isNarrow() ? { x: 0, y: 0 } : a.holdDrift;
+  if (f < 0.5 || i === LAST) {
+    const h = Math.min(1, f / 0.5);
+    return { x: pa.x + drift.x * h, y: pa.y + drift.y * h, s: pa.scale, yaw: a.yaw, pitch: a.pitch, roll: a.roll,
+             warmth: a.light.warmth, kelvin: a.light.keyKelvin };
+  }
+  const u = glide((f - 0.5) / 0.5), ax = pa.x + drift.x, ay = pa.y + drift.y;
+  const arc = M.arcLift * Math.sin(Math.PI * u);
+  return { x: lerp(ax, pb.x, u), y: lerp(ay, pb.y, u) + arc, s: lerp(pa.scale, pb.scale, u),
+           yaw: lerp(a.yaw, b.yaw, u), pitch: lerp(a.pitch, b.pitch, u), roll: lerp(a.roll, b.roll, u),
+           warmth: lerp(a.light.warmth, b.light.warmth, u), kelvin: lerp(a.light.keyKelvin, b.light.keyKelvin, u) };
+}
+
+let kCur = 0, kLight = 0, last = 0, prev = null, rollDyn = 0, pitchDyn = 0, moving = false, brakeT = -1, raf = 0;
+const rm = () => $("#rm").checked || matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function frame(now) {
+  raf = 0;
+  const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60; last = now;
+  const y = scrollY, reduced = rm();
+  const kT = targetK(y);
+  // scrub: догоняем цель примерно за M.scrubDrone секунд (экспонента, τ = scrub/4)
+  const sd = $("#noscrub").checked ? 0.0001 : M.scrubDrone;
+  kCur += (kT - kCur) * (1 - Math.exp(-dt / (sd / 4)));
+  kLight += (kT - kLight) * (1 - Math.exp(-dt / (M.scrubLight / 4)));
+  let p = poseAt(reduced ? 0 : kCur);
+  const lightP = poseAt(reduced ? 0 : kLight);
+
+  // Крен и наклон от скорости (доли ширины экрана в секунду)
+  let vx = 0, v = 0;
+  if (prev && !reduced) { vx = (p.x - prev.x) / dt; v = Math.hypot(vx, (p.y - prev.y) / dt * (H / W)); }
+  prev = { x: p.x, y: p.y };
+  const rollT = clamp(M.rollGain * vx, -M.rollMax, M.rollMax), pitchT = clamp(M.pitchGain * v, 0, M.pitchMax);
+  rollDyn += (rollT - rollDyn) * M.attSmooth; pitchDyn += (pitchT - pitchDyn) * M.attSmooth;
+  // Торможение: был в движении → почти остановился → короткий «задир» носа полусинусом
+  if (v > 0.08) moving = true;
+  else if (moving && v < 0.02) { moving = false; brakeT = 0; }
+  let brake = 0;
+  if (brakeT >= 0) { brakeT += dt; const t = brakeT / M.brakeDur; brake = t >= 1 ? 0 : -M.brakePitchBack * Math.sin(Math.PI * t); /* полусинус: без скачка */ if (t >= 1) brakeT = -1; }
+
+  const pose = { ...p, roll: p.roll + rollDyn, pitch: p.pitch + pitchDyn + brake };
+  // reduced-motion: дрон стоит в позе hero и уезжает вместе с первым экраном
+  const offY = reduced ? -y : 0;
+  $("#drone").style.transform = `translate3d(${pose.x * W}px, ${pose.y * H + offY}px, 0) scale(${pose.s})`;
+  // Порядок как в drone.config.json: сначала yaw (вертикальная ось модели), затем pitch (горизонталь камеры),
+  // затем roll (ось взгляда). В CSS правая функция применяется первой. CSS-ось Y смотрит вниз, поэтому pitch со знаком минус.
+  $("#rig").style.transform = `rotateZ(${pose.roll}deg) rotateX(${-pose.pitch}deg) rotateY(${pose.yaw}deg)`;
+
+  // Параллакс (выключен при reduced-motion)
+  const pg = reduced ? 0 : y / maxScroll;
+  $("#sky").style.transform = `translate3d(0, ${-M.parallax.sky * pg}vh, 0)`;
+  $("#hill").style.transform = `translate3d(0, ${-M.parallax.hill * pg}vh, 0)`;
+  $("#warm").style.opacity = reduced ? 0 : lightP.warmth.toFixed(3);
+
+  // Текст секции: появление в начале удержания, уход 88–100 %
+  secEls.forEach((el, i) => {
+    const lp = localP(i, y), c = el.firstElementChild;
+    const inA = i === 0 ? 1 : clamp((lp + 0.12) / 0.22, 0, 1), out = 1 - clamp((lp - 0.88) / 0.12, 0, 1);
+    const o = reduced ? 1 : Math.min(inA, out);
+    c.style.opacity = o.toFixed(3);
+    c.style.transform = reduced ? "none" : `translate3d(0, ${(1 - out) * -24 + (1 - inA) * 24}px, 0)`;
+  });
+
+  dot.setAttribute("cx", pose.x * 160); dot.setAttribute("cy", (pose.y) * 90);
+  const sIdx = Math.floor(kCur + 0.25);
+  $("#read").textContent =
+    `секция   ${SECTIONS[clamp(sIdx, 0, SECTIONS.length - 1)].id}  k=${kCur.toFixed(2)} (цель ${kT.toFixed(2)})\n` +
+    `x/y      ${pose.x.toFixed(3)} / ${pose.y.toFixed(3)}   масштаб ${pose.s.toFixed(2)}\n` +
+    `yaw/pitch/roll  ${pose.yaw.toFixed(1)} / ${pose.pitch.toFixed(1)} / ${pose.roll.toFixed(1)}°\n` +
+    `свет     тёплый слой ${lightP.warmth.toFixed(3)}, ключ ${Math.round(lightP.kelvin)} K` + (reduced ? "\nрежим    reduced-motion" : isNarrow() ? "\nрежим    телефон (остекление 45 %)" : "");
+
+  // Рендер по требованию: продолжаем, пока что-то движется
+  const busy = Math.abs(kT - kCur) > 0.0005 || Math.abs(kT - kLight) > 0.0005 || Math.abs(rollDyn) > 0.05 || pitchDyn > 0.05 || brakeT >= 0;
+  if (busy && !document.hidden) raf = requestAnimationFrame(frame); else last = 0;
+}
+const kick = () => { if (!raf && !document.hidden) raf = requestAnimationFrame(frame); };
+addEventListener("scroll", kick, { passive: true });
+addEventListener("resize", kick);
+document.querySelectorAll(".hud input").forEach((i) => i.addEventListener("change", kick));
+document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; last = 0; } else kick(); });
+kick();
+</script>
+</body>
+</html>

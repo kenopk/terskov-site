@@ -1,0 +1,1643 @@
+/*
+ * Вариант Б — «Предварительная спецификация»: полупрозрачные листы поверх пейзажа.
+ * Токены — CSS-переменные из design-tokens.json / motion-tokens.json
+ * (virtual:tokens.css, scripts/tokens.mjs). Здесь только раскладка и состояния.
+ * Концепт: docs/design/concept.md, раздел «Правки после КТ2» (К1–К5) главнее.
+ * Слои (z): небо 0 → холм 1 → имя 2 → сцена 3 → чипы 4 → контент 5 →
+ * шапка 10 → прелоадер 30 → skip-link 40. Плашки — стекло: заливка с альфой
+ * + backdrop-filter (разрешён владельцем после КТ2), параметры — токены --glass-*
+ * ниже; без поддержки backdrop-filter — более плотная заливка (@supports).
+ * Режим движения — html[data-motion="full|soft"] (src/motion/env.ts); без JS
+ * атрибута нет и действует системная prefers-reduced-motion.
+ * Фон-окружение — html[data-scene-env] и --env-* (src/prerender/env.ts).
+ */
+
+/* ---------- шрифт: Commissioner (оси wght 100–900, slnt −12…0) ---------- */
+@font-face {
+  font-family: 'Commissioner';
+  src: url('../../assets/fonts/commissioner/Commissioner-VF.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: oblique 0deg 12deg;
+  font-display: swap;
+}
+
+/* ---------- сетка ---------- */
+:root {
+  --M: var(--grid-margin);
+  --G: var(--grid-gutter);
+  --page: min(100vw, calc(var(--grid-max) + 2 * var(--M)));
+  --off: calc((100vw - var(--page)) / 2);
+  --col: calc((var(--page) - 2 * var(--M) - 11 * var(--G)) / 12);
+  /* ось вывода: середина межколонника 4|5 и зеркальная 8|9 (концепт §5) */
+  --axis-l: calc(var(--off) + var(--M) + 4 * var(--col) + 3.5 * var(--G));
+  --axis-r: calc(var(--off) + var(--M) + 8 * var(--col) + 7.5 * var(--G));
+  --header-top: var(--space-4);
+  --header-h: var(--size-header-plate-h);
+  /* Слои фото: запас по высоте под параллакс (небо −3vh, холм −9vh). */
+  --stage-top: -4vh;
+  --stage-h: 114vh;
+  /* Кадр фото при object-fit: cover, object-position 50% 50% (design-tokens photo.frames):
+     высота кадра = max(высота сцены, aspectHW · ширина окна); базовая линия имени —
+     доля кадра nameBaseline (16:9 — 0.5278, портрет 3:4 — 0.5194, см. ниже). */
+  --frame-aspect: 56.25vw;
+  --name-k: 0.5278;
+  --frame-h: max(var(--stage-h), var(--frame-aspect));
+  --name-baseline: calc(
+    var(--stage-top) + (var(--stage-h) - var(--frame-h)) / 2 + var(--name-k) * var(--frame-h)
+  );
+}
+
+/* ---------- основа ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-padding-top: calc(var(--header-top) + var(--header-h) + var(--space-5));
+}
+body {
+  margin: 0;
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+  line-height: var(--type-body-lh);
+  overflow-x: clip;
+  min-height: 100vh;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+figure,
+pre {
+  margin: 0;
+}
+ul[role='list'],
+ol[role='list'] {
+  list-style: none;
+  padding: 0;
+}
+img {
+  display: block;
+  max-width: 100%;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+::selection {
+  background: var(--color-selection-bg);
+  color: var(--color-selection-fg);
+}
+:focus-visible {
+  outline: 2px solid var(--color-focus-on-paper);
+  outline-offset: 3px;
+  border-radius: var(--radius-focus);
+}
+[tabindex='-1']:focus {
+  outline: none;
+}
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Lenis (lenis.css из пакета, 5 правил) */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* ---------- типографика ---------- */
+.section-title,
+.statement {
+  font-size: var(--type-h2-size);
+  font-weight: var(--type-h2-weight);
+  font-style: oblique 12deg; /* «скорость» — только имя и h2 (К1) */
+  line-height: var(--type-h2-lh);
+  letter-spacing: var(--type-h2-tracking);
+  margin-inline-start: var(--optical-h2-start-p-n-r);
+  text-wrap: balance;
+}
+.subsection-title,
+.timeline__title,
+.credits__title {
+  font-size: var(--type-h3-size);
+  font-weight: var(--type-h3-weight);
+  line-height: var(--type-h3-lh);
+  letter-spacing: var(--type-h3-tracking);
+}
+.lead {
+  font-size: var(--type-lead-size);
+  font-weight: var(--type-lead-weight);
+  line-height: var(--type-lead-lh);
+  letter-spacing: var(--type-lead-tracking);
+  max-width: var(--type-lead-measure);
+  text-wrap: pretty;
+}
+/* Данные — тот же Commissioner с табличными цифрами (моноширинного шрифта нет, К1). */
+.data,
+.prow__status,
+.prow__soon,
+.prow__count,
+.callout__value,
+.text-link__count,
+.timeline__period,
+.site-footer__label,
+.plain__code,
+.preloader__log {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.data {
+  font-size: var(--type-data-size);
+  line-height: var(--type-data-lh);
+  letter-spacing: var(--type-data-tracking);
+}
+
+/* ---------- skip-link ---------- */
+.skip-link {
+  position: fixed;
+  z-index: var(--z-skip-link);
+  left: var(--M);
+  top: var(--header-top);
+  padding: 12px 18px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: var(--type-ui-size);
+  font-weight: var(--type-ui-weight);
+  border-radius: var(--radius-control);
+  transform: translateY(calc(-100% - 40px));
+}
+.skip-link:focus-visible {
+  transform: none;
+  outline-color: var(--color-focus-on-ink);
+}
+
+/* ---------- кнопки и ссылки ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-control);
+  font-size: var(--type-ui-size);
+  font-weight: var(--type-ui-weight);
+  letter-spacing: var(--type-ui-tracking);
+  line-height: 1;
+  transition:
+    background-color var(--dur-micro) var(--ease-tap),
+    color var(--dur-micro) var(--ease-tap);
+}
+.btn:hover {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+.btn:active {
+  translate: 0 1px;
+}
+.text-link {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.6em;
+  font-size: var(--type-ui-size);
+  font-weight: var(--type-ui-weight);
+  padding-bottom: 3px;
+}
+.text-link::before,
+.text-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--color-ink);
+}
+.text-link::after {
+  height: 2px;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.42s var(--ease-draw);
+}
+.text-link:hover::after,
+.text-link:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+.text-link__count {
+  font-size: var(--type-data-size);
+  font-weight: 400;
+  color: var(--color-ink-muted);
+}
+
+/* ---------- стекло: токены ---------- */
+/* Значения по умолчанию = вид КТ3 (заливка paper 0,72 / шапка 0,9) + размытие.
+   Выбранное направление (docs/design/direction-a|b) переопределяет только эти
+   переменные — в :root или по фону: html[data-scene-env='flow'] { --glass-rgb: … }.
+   --glass-alpha*-solid — заливка там, где backdrop-filter не поддерживается
+   (контраст текста проверен на 0,72 без размытия, design-tokens.json → contrast). */
+:root {
+  --glass-rgb: 238 241 243;
+  --glass-alpha: 0.72;
+  --glass-alpha-solid: 0.72;
+  --glass-alpha-header: 0.9;
+  --glass-alpha-header-solid: 0.9;
+  --glass-blur: 20px;
+  --glass-saturate: 1.25;
+  --glass-brightness: 1;
+  --glass-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
+    brightness(var(--glass-brightness));
+  --glass-edge: transparent;
+  --glass-edge-width: 1px;
+  --glass-highlight: 0 0 #0000;
+  --glass-shadow: 0 0 #0000;
+  --glass-radius: var(--radius-plate);
+}
+/* Все стеклянные поверхности. Своя альфа — через --_ga / --_ga-solid на элементе. */
+.plate,
+.site-header__plate,
+.sheet__paper,
+.motion-hint,
+.callouts.is-anchored .callout,
+.callouts.is-anchored .callouts__note,
+[data-glass] {
+  --_ga: var(--glass-alpha);
+  --_ga-solid: var(--glass-alpha-solid);
+  background: rgb(var(--glass-rgb) / var(--_ga-solid));
+  box-shadow:
+    inset 0 0 0 var(--glass-edge-width) var(--glass-edge),
+    var(--glass-highlight),
+    var(--glass-shadow);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .plate,
+  .site-header__plate,
+  .sheet__paper,
+  .motion-hint,
+  .callouts.is-anchored .callout,
+  .callouts.is-anchored .callouts__note,
+  [data-glass] {
+    background: rgb(var(--glass-rgb) / var(--_ga));
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+  }
+}
+
+/* ---------- плашки ---------- */
+.plate {
+  border-radius: var(--glass-radius);
+  padding: var(--space-plate-pad);
+}
+
+/* ---------- шапка: две плашки ---------- */
+.site-header {
+  position: fixed;
+  z-index: var(--z-header);
+  top: var(--header-top);
+  left: var(--M);
+  right: var(--M);
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  pointer-events: none;
+}
+.site-header__plate {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  height: var(--header-h);
+  padding: 0 var(--space-4);
+  /* плотнее листов: под шапкой прокручивается текст */
+  --_ga: var(--glass-alpha-header);
+  --_ga-solid: var(--glass-alpha-header-solid);
+  border-radius: var(--glass-radius);
+  font-size: var(--type-ui-size);
+  font-weight: var(--type-ui-weight);
+  letter-spacing: var(--type-ui-tracking);
+  line-height: var(--type-ui-lh);
+}
+.site-header__brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.site-nav__list {
+  display: flex;
+  gap: var(--space-5);
+}
+.site-nav__link,
+.lang-switch__item,
+.site-header__pdf {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.site-nav__link::after,
+.lang-switch__item::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  height: 2px;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform var(--dur-tap) var(--ease-draw);
+}
+.site-nav__link:hover::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+.lang-switch {
+  display: inline-flex;
+  gap: 10px;
+}
+.lang-switch__item {
+  color: var(--color-ink-muted);
+  min-width: 26px;
+  justify-content: center;
+  transition: color var(--dur-tap) var(--ease-tap);
+}
+.lang-switch__item.is-active {
+  color: var(--color-ink);
+}
+.lang-switch__item.is-active::after {
+  transform: scaleX(1);
+  transition-duration: 0.45s;
+  transition-timing-function: var(--ease-glide);
+}
+.lang-switch__item:not(.is-active):hover {
+  color: var(--color-ink);
+}
+.lang-switch__bar {
+  display: none;
+}
+.motion-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.motion-toggle__icon {
+  /* переключатель-капсула: бегунок справа и акцент — полные анимации (aria-pressed=true) */
+  position: relative;
+  width: 22px;
+  height: 12px;
+  flex: none;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.motion-toggle__icon::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  transition:
+    translate 0.24s var(--ease-tap),
+    background-color 0.24s var(--ease-tap);
+}
+.motion-toggle[aria-pressed='true'] .motion-toggle__icon::after {
+  translate: 10px 0;
+  background: var(--color-accent);
+}
+
+/* Разовая подсказка при системном reduce (src/ui/motion-toggle.ts): стекло под шапкой. */
+.motion-hint {
+  position: absolute;
+  top: calc(var(--header-h) + var(--space-3));
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  max-width: min(30rem, calc(100vw - 2 * var(--M)));
+  padding: var(--space-4) calc(var(--space-4) + 36px) var(--space-4) var(--space-5);
+  border-radius: var(--glass-radius);
+  pointer-events: auto;
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-lh);
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-tap);
+}
+.motion-hint[hidden] {
+  display: none;
+}
+.motion-hint.is-shown {
+  opacity: 1;
+}
+.motion-hint__text {
+  flex: 1 1 14rem;
+}
+.motion-hint__close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+@media (max-width: 1279px) {
+  .motion-toggle__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 767px) {
+  .site-nav {
+    display: none;
+  }
+  .site-header__plate {
+    gap: var(--space-4);
+    padding: 0 var(--space-3);
+  }
+}
+
+/* ---------- фон-окружение (html[data-scene-env], src/prerender/env.ts) ---------- */
+/* CSS-кадр пресета (--env-bg) — сразу из пререндера; WebGL-фон сцены рисуется в этом
+   же слое ([data-scene-env-root]) поверх градиента. Без WebGL, на телефоне, на
+   внутренних страницах и при потере контекста остаётся градиент. Фото не грузится. */
+html[data-scene-env] {
+  background-color: var(--env-bottom, var(--color-paper));
+}
+.stage__env {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sky);
+  pointer-events: none;
+  background: var(--env-bg, var(--color-paper));
+}
+html[data-scene-env] .stage__layer {
+  display: none;
+}
+/* Текст прямо на фоне (имя в герое): цвет по контрасту к кадру пресета (--env-ink). */
+html[data-scene-env] [data-env-text] {
+  color: var(--env-text-color, var(--env-ink, var(--color-ink)));
+}
+
+/* ---------- сцена: фото-слои (DOM) и холст ---------- */
+.stage__layer,
+.scene-root {
+  position: fixed;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+.stage__layer {
+  top: var(--stage-top);
+  height: var(--stage-h);
+  will-change: transform;
+}
+.stage__layer img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover; /* версии до 3840 (16:9) и 2560 (3:4) из оригинала 4510×3627 */
+  object-position: 50% 50%;
+}
+.stage__layer--sky {
+  z-index: var(--z-sky);
+  background: #6f9be8; /* средний цвет неба Bliss, пока картинка не пришла */
+}
+.stage__layer--hill {
+  z-index: var(--z-hill);
+}
+.scene-root {
+  top: 0;
+  height: 100vh;
+  z-index: var(--z-scene);
+}
+.scene-root canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* ---------- секции ---------- */
+.page {
+  position: relative;
+}
+.section {
+  position: relative;
+}
+/* Без «проплешин» (К4): секции стыкуются встык, ритм — полями внутри листа. */
+.section + .section {
+  margin-top: 0;
+}
+
+/* ---------- герой (К3, К5) ---------- */
+.section--hero {
+  height: 100vh;
+  min-height: 560px;
+}
+/* Имя — на небе НАД холмом (z name 2 > hill 1), видно целиком. Коробка по
+   размеру строки: её низ = низ строки (база + 0,0545em при lh 0,92, метрики
+   Commissioner). На коробке data-scene-avoid — сцена держит дрон в стороне;
+   сама коробка не двигается, уход имени при прокрутке — у заголовка внутри. */
+.hero__name-box {
+  position: absolute;
+  z-index: var(--z-name);
+  left: var(--M);
+  top: calc(var(--name-baseline) + 0.0545 * var(--type-name-size));
+  transform: translateY(-100%);
+  max-width: calc(100vw - 2 * var(--M));
+  pointer-events: none;
+}
+.hero__name {
+  font-size: var(--type-name-size);
+  font-weight: var(--type-name-weight);
+  font-style: oblique 12deg;
+  line-height: var(--type-name-lh);
+  letter-spacing: var(--type-name-tracking);
+  margin-inline-start: var(--optical-name-start-a);
+  white-space: nowrap;
+}
+/* Окно дрона (К3, К6): x 0,42–0,955, y 0,09–0,43 окна; низ — не ниже верха имени − 24px.
+   Сцена вписывает дрон в этот прямоугольник (data-scene-zone). */
+.hero__drone-zone {
+  position: absolute;
+  left: 42vw;
+  width: 53.5vw;
+  top: 9vh;
+  height: calc(
+    min(43vh, var(--name-baseline) - (0.92 - 0.0545) * var(--type-name-size) - 24px) - 9vh
+  );
+  pointer-events: none;
+}
+.hero__plate {
+  position: absolute;
+  z-index: var(--z-content);
+  left: calc(var(--off) + var(--M));
+  top: calc(var(--name-baseline) + 0.22 * var(--type-name-size) + var(--size-hero-plate-gap));
+  width: calc(7 * var(--col) + 6 * var(--G));
+  min-width: min(520px, calc(100vw - 2 * var(--M)));
+  padding: 28px;
+}
+.hero__role {
+  font-size: var(--type-role-size);
+  font-weight: var(--type-role-weight);
+  line-height: var(--type-role-lh);
+  letter-spacing: var(--type-role-tracking);
+}
+.hero__lead {
+  font-size: var(--type-lead-size);
+  font-weight: var(--type-lead-weight);
+  line-height: var(--type-lead-lh);
+  letter-spacing: var(--type-lead-tracking);
+  max-width: var(--type-lead-measure);
+  margin-top: var(--space-3);
+}
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+@media (min-width: 1024px) and (max-height: 820px) {
+  .hero__plate {
+    top: calc(
+      var(--name-baseline) + 0.22 * var(--type-name-size) + var(--size-hero-plate-gap-compact)
+    );
+    padding: 22px;
+  }
+  .hero__role,
+  .hero__lead {
+    font-size: 1.1875rem;
+  }
+  .hero__plate .btn {
+    min-height: 44px;
+  }
+}
+.js:not(.intro-ready) .hero__name,
+.js:not(.intro-ready) .hero__plate {
+  opacity: 0;
+  animation: failsafe-show 0.01s 4.5s forwards; /* страховка, если JS не отработал */
+}
+@keyframes failsafe-show {
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- характеристики дрона ---------- */
+/* Без JS и без WebGL: плашка glass со списком <dl> в окне дрона (телефон — в потоке
+   под плашкой героя). Две колонки, чтобы список уместился в окне. */
+.callouts:not(.is-anchored) {
+  --_ga: var(--glass-alpha);
+  --_ga-solid: var(--glass-alpha-solid);
+  background: rgb(var(--glass-rgb) / var(--_ga-solid));
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .callouts:not(.is-anchored) {
+    background: rgb(var(--glass-rgb) / var(--_ga));
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+  }
+}
+.callouts {
+  position: absolute;
+  z-index: var(--z-content);
+  left: 42vw;
+  top: 9vh;
+  width: min(36rem, 53.5vw);
+  padding: var(--space-4) var(--space-5);
+  /* стекло — общий блок выше; data-glass на элементе не нужен */
+  border-radius: var(--radius-plate);
+}
+.callouts__title {
+  font-size: var(--type-small-size);
+  font-weight: var(--type-ui-weight);
+  line-height: var(--type-small-lh);
+  margin-bottom: var(--space-2);
+}
+.callouts__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-5);
+  border-top: 1px solid var(--color-ink);
+}
+.callout {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-rule);
+}
+.callout__name {
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-lh);
+  color: var(--color-ink-muted);
+}
+.callout__value {
+  font-size: var(--type-data-strong-size);
+  font-weight: var(--type-data-strong-weight);
+  line-height: var(--type-data-strong-lh);
+  letter-spacing: var(--type-data-strong-tracking);
+}
+.callouts__note,
+.callouts__fallback {
+  margin-top: var(--space-2);
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-lh);
+  color: var(--color-ink-muted);
+}
+.callouts__fallback {
+  display: none;
+}
+/* Сцена запущена: статичная плашка не показывается, пока не придут чипы (список
+   остаётся в DOM для чтения с экрана; сцена упала — data-scene="static", плашка видна). */
+[data-scene='webgl'] .callouts:not(.is-anchored) {
+  opacity: 0;
+}
+
+/* Со сценой: полупрозрачные чипы рядом с дроном, без линий и точек (К3).
+   Позицию ставит src/ui/callouts.ts через transform; появление — прозрачность
+   и сдвиг 6px (свойство translate), по очереди: --i при появлении, --ri при уходе. */
+.callouts.is-anchored {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-chips);
+  width: auto;
+  padding: 0;
+  background: none;
+  pointer-events: none;
+}
+.callouts.is-anchored .callouts__title,
+.callouts.is-anchored .callouts__fallback {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.callouts.is-anchored .callouts__list {
+  display: block;
+  border: 0;
+}
+.callouts.is-anchored .callout,
+.callouts.is-anchored .callouts__note {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  padding: var(--size-chip-pad);
+  border: 0;
+  border-radius: var(--glass-radius);
+  /* стекло; альфа из drone.config.json → callouts.style.opacity (--chip-alpha) */
+  --_ga: var(--chip-alpha, var(--glass-alpha));
+  --_ga-solid: var(--chip-alpha, var(--glass-alpha-solid));
+  white-space: nowrap;
+  transform: translate3d(-999px, -999px, 0);
+  opacity: 0;
+  translate: 0 var(--chip-rise, 6px);
+  transition:
+    opacity var(--chip-dur, 0.24s) var(--ease-lift),
+    translate var(--chip-dur, 0.24s) var(--ease-lift);
+  transition-delay: calc(var(--ri, 0) * var(--chip-step, 0.06s));
+}
+.callouts.is-anchored .callout:not(.is-placed) {
+  visibility: hidden;
+}
+.callouts.is-anchored.is-near .callout.is-placed,
+.callouts.is-anchored.is-near .callouts__note.is-placed {
+  opacity: 1;
+  translate: none;
+  transition-delay: calc(var(--i, 0) * var(--chip-step, 0.06s));
+}
+.callouts.is-anchored .callouts__note {
+  padding: 4px 10px;
+}
+[data-motion='soft'] .callouts.is-anchored .callout,
+[data-motion='soft'] .callouts.is-anchored .callouts__note {
+  translate: none;
+}
+
+/* ---------- листы поверх пейзажа (К4) ---------- */
+/* Каждая секция после героя — лист glass от оси сетки до края окна. Стороны
+   чередуются (site.json → layout.textSide), низ листа = верх следующего. */
+.sheet {
+  position: relative;
+  z-index: var(--z-content);
+}
+.sheet__paper {
+  position: absolute;
+  inset: 0;
+}
+.sheet__body {
+  position: relative;
+  padding: var(--space-9) calc(var(--off) + var(--M)) var(--space-9) var(--space-plate-pad);
+}
+.sheet--right {
+  margin-left: var(--axis-l);
+}
+.sheet--left {
+  margin-right: calc(100vw - var(--axis-r));
+}
+.sheet--left .sheet__body {
+  padding: var(--space-9) var(--space-plate-pad) var(--space-9) calc(var(--off) + var(--M));
+}
+.sheet .section-title,
+.sheet .statement {
+  margin-bottom: var(--space-7);
+}
+.sheet__lead + .contact-list {
+  margin-top: var(--space-6);
+}
+.sheet__more {
+  margin-top: var(--space-6);
+}
+.subsection-title {
+  margin: var(--space-8) 0 var(--space-5);
+}
+
+/* ---------- индекс проектов ---------- */
+/* Колонки: название | теги | статус | стрелка. Колонки года нет: владелец решил год
+   не показывать, только статус (КТ1); её ширина отдана названию. */
+.pindex {
+  --cols: minmax(0, 1.5fr) minmax(0, 1fr) 8.75rem 2.25rem;
+}
+.pindex__head {
+  display: grid;
+  grid-template-columns: var(--cols);
+  column-gap: var(--space-5);
+  padding-bottom: var(--space-2);
+  font-size: var(--type-small-size);
+  color: var(--color-ink-muted);
+  border-bottom: 1px solid var(--color-ink);
+}
+.prow {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 0fr auto;
+  transition: grid-template-rows 0.5s var(--ease-lift);
+}
+/* разделитель: прорисовывается слева направо при появлении строки */
+.prow::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--color-rule);
+  transform-origin: left;
+  transition:
+    transform 1s var(--ease-draw),
+    background-color var(--dur-tap) var(--ease-tap);
+}
+.js .prow:not(.is-drawn)::after {
+  transform: scaleX(0);
+}
+.prow__head {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--cols);
+  column-gap: var(--space-5);
+  align-items: baseline;
+  min-height: var(--size-index-row-min-h);
+  padding: var(--space-row-y) 0;
+}
+.prow__status,
+.prow__soon,
+.prow__count {
+  font-size: var(--type-data-size);
+  line-height: var(--type-data-lh);
+  letter-spacing: var(--type-data-tracking);
+}
+.prow__title {
+  font-size: var(--type-h3-size);
+  font-weight: var(--type-h3-weight);
+  line-height: var(--type-h3-lh);
+  letter-spacing: var(--type-h3-tracking);
+  justify-self: start;
+}
+.prow__title-text {
+  position: relative;
+  display: inline-block;
+  transition: transform var(--dur-tap) var(--ease-tap);
+}
+.prow__title-text::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 2px;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform calc(0.5s * 0.7) var(--ease-draw);
+}
+/* вся строка — область нажатия (ссылка/кнопка растянута на голову строки) */
+.prow__hit {
+  text-align: left;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.prow__hit::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-focus);
+}
+.prow__hit:focus-visible {
+  outline: none;
+}
+.prow__hit:focus-visible::after {
+  outline: 2px solid var(--color-focus-on-paper);
+  outline-offset: 3px;
+}
+.prow__tags {
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-lh);
+  color: var(--color-ink-muted);
+}
+.prow__status {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+.prow__mark {
+  width: var(--size-status-mark);
+  height: var(--size-status-mark);
+  flex: none;
+  align-self: center;
+  border-radius: var(--radius-mark);
+  background: var(--color-ink);
+}
+.prow__status[data-status='in-progress'] .prow__mark {
+  background: var(--color-accent);
+}
+.prow__status[data-status='done'] .prow__mark {
+  background: transparent;
+  border: 1px solid var(--color-ink);
+}
+.prow__end {
+  justify-self: end;
+}
+.prow__arrow {
+  font-size: 1.375rem;
+  line-height: 1;
+  position: relative;
+  top: var(--optical-arrow-arrow-optical-raise);
+  margin-right: -0.11em;
+  transition: transform var(--dur-tap) var(--ease-tap);
+}
+.prow__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.prow__count {
+  color: var(--color-ink-muted);
+}
+.prow__plus {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  transition: transform 0.5s var(--ease-lift);
+}
+.prow__plus::before,
+.prow__plus::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: currentColor;
+}
+.prow__plus::after {
+  transform: rotate(90deg);
+}
+.prow.is-open .prow__plus {
+  transform: rotate(45deg);
+}
+/* «Репозиторий скоро» — второй строкой под статусом */
+.prow--soon .prow__soon {
+  grid-column: 3 / 5;
+  grid-row: 2;
+  justify-self: start;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+  margin-top: 2px;
+}
+.prow__summary {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  margin-top: var(--space-2);
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-lh);
+  max-width: var(--type-small-measure);
+  color: var(--color-ink);
+}
+/* Описание — в строке-индикаторе внизу листа (мышь); в строке оно скрыто визуально, но
+   остаётся в DOM для aria-describedby. Сенсор, без JS, reduced-motion — описание в строке. */
+@media (hover: hover) and (pointer: fine) {
+  html:not([data-motion='soft']) .has-indicator .prow__summary {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html:not([data-motion='soft']) .prow--link .prow__head:hover .prow__title-text,
+  html:not([data-motion='soft']) .prow--group .prow__head:hover .prow__title-text,
+  html:not([data-motion='soft']) .prow__head:has(.prow__hit:focus-visible) .prow__title-text {
+    transform: translateX(var(--motion-row-shift, 8px));
+  }
+  html:not([data-motion='soft']) .prow--link .prow__head:hover .prow__title-text::after,
+  html:not([data-motion='soft']) .prow--group .prow__head:hover .prow__title-text::after,
+  html:not([data-motion='soft'])
+    .prow__head:has(.prow__hit:focus-visible)
+    .prow__title-text::after {
+    transform: scaleX(1);
+    transform-origin: left;
+    transition-duration: 0.5s;
+  }
+  html:not([data-motion='soft']) .prow--link .prow__head:hover .prow__arrow,
+  html:not([data-motion='soft']) .prow__head:has(.prow__hit:focus-visible) .prow__arrow {
+    transform: translate(4px, -4px);
+  }
+  html:not([data-motion='soft']) .prow--link:has(.prow__head:hover)::after,
+  html:not([data-motion='soft']) .prow--group:has(.prow__head:hover)::after {
+    background: var(--color-accent);
+  }
+}
+[data-motion='soft'] .has-indicator .prow__summary {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+}
+[data-motion='soft'] .pindex__indicator {
+  display: none;
+}
+[data-motion='soft'] .prow__title-text {
+  transform: none !important;
+}
+.prow--soon .prow__head {
+  cursor: default;
+}
+.pindex__indicator {
+  min-height: calc(2 * var(--type-small-lh) * var(--type-small-size) + var(--space-5));
+  padding-top: var(--space-4);
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-lh);
+  max-width: var(--type-small-measure);
+  color: var(--color-ink);
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.3s var(--ease-tap),
+    transform 0.3s var(--ease-tap);
+}
+.pindex__indicator.is-on {
+  opacity: 1;
+  transform: none;
+  transition-duration: 0.42s;
+  transition-delay: 0.05s;
+  transition-timing-function: var(--ease-lift);
+}
+.pindex:not(.has-indicator) .pindex__indicator {
+  display: none;
+}
+@media (hover: none), (pointer: coarse) {
+  .pindex__indicator {
+    display: none;
+  }
+}
+/* список ссылок (несколько репозиториев) */
+.prow__links {
+  grid-column: 1;
+  grid-row: 2;
+  min-height: 0;
+  overflow: hidden;
+  padding-left: 0;
+}
+.js .prow--group:not(.is-open) .prow__links {
+  visibility: hidden;
+  transition: visibility 0s 0.5s;
+}
+.prow.is-open,
+html:not(.js) .prow--group {
+  grid-template-rows: auto 1fr auto;
+}
+.prow__links li {
+  max-width: 70%;
+  border-top: 1px solid var(--color-rule);
+}
+.prow__links li:last-child {
+  margin-bottom: var(--space-5);
+}
+.prow__links a {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  min-height: 44px;
+  align-items: center;
+  font-size: var(--type-ui-size);
+  overflow-wrap: anywhere;
+}
+.prow__links a:hover .prow__link-arrow {
+  transform: translate(3px, -3px);
+}
+.prow__link-arrow {
+  transition: transform var(--dur-tap) var(--ease-tap);
+}
+.prow__extra {
+  grid-row: 3;
+  padding: 0 0 var(--space-4);
+  font-size: var(--type-small-size);
+}
+
+/* ---------- навыки: «характеристика / значение» ---------- */
+.spec {
+  border-top: 1px solid var(--color-ink);
+}
+.spec__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(9rem, 0.36fr) 1fr;
+  column-gap: var(--space-5);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--color-rule);
+}
+.spec__key {
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-lh);
+  color: var(--color-ink-muted);
+  padding-top: 0.3em;
+}
+.spec__value {
+  font-size: var(--type-lead-size);
+  font-weight: var(--type-lead-weight);
+  line-height: 1.35;
+  letter-spacing: var(--type-lead-tracking);
+  text-wrap: pretty;
+}
+.spec--compact .spec__value {
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- опыт и образование ---------- */
+.timeline {
+  border-top: 1px solid var(--color-ink);
+}
+.timeline__item {
+  display: grid;
+  grid-template-columns: minmax(10rem, 0.32fr) 1fr;
+  column-gap: var(--space-5);
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--color-rule);
+}
+.timeline__period {
+  font-size: var(--type-data-size);
+  line-height: var(--type-data-lh);
+  letter-spacing: var(--type-data-tracking);
+  color: var(--color-ink-muted);
+  padding-top: 0.45em;
+}
+.timeline__org {
+  margin-top: var(--space-1);
+  font-size: var(--type-body-size);
+  color: var(--color-ink-muted);
+}
+.timeline__note {
+  margin-top: var(--space-2);
+  font-size: var(--type-body-size);
+  max-width: var(--type-body-measure);
+}
+.timeline__points {
+  margin-top: var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+  max-width: var(--type-body-measure);
+}
+.timeline__points li {
+  position: relative;
+  padding-left: 1.1em;
+}
+.timeline__points li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.72em;
+  width: 0.45em;
+  height: 1px;
+  background: var(--color-ink);
+}
+h4.timeline__title {
+  font-size: var(--type-h3-size);
+}
+
+/* ---------- контакты ---------- */
+.contact-list {
+  margin-top: var(--space-5);
+  border-top: 1px solid var(--color-ink);
+}
+.contact-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 0.32fr) 1fr 2rem;
+  column-gap: var(--space-4);
+  align-items: baseline;
+  padding: var(--space-3) 0;
+  min-height: 56px;
+  border-bottom: 1px solid var(--color-rule);
+}
+.contact-row__label {
+  font-size: var(--type-small-size);
+  color: var(--color-ink-muted);
+}
+.contact-row__value {
+  font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+  font-weight: var(--type-h3-weight);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+a.contact-row__value {
+  position: relative;
+  display: inline-block;
+  justify-self: start;
+}
+a.contact-row__value::before {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
+}
+a.contact-row__value::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2px;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.42s var(--ease-draw);
+}
+a.contact-row__value:hover::after,
+a.contact-row__value:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+.contact-row__arrow {
+  justify-self: end;
+  font-size: 1.25rem;
+  transition: transform var(--dur-tap) var(--ease-tap);
+}
+.contact-row:has(a:hover) .contact-row__arrow {
+  transform: translate(4px, -4px);
+}
+
+/* ---------- подвал: лист ink ---------- */
+.site-footer {
+  position: relative;
+  z-index: var(--z-content);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  padding: var(--space-8) var(--M) var(--space-7);
+  font-size: var(--type-ui-size);
+  line-height: 1.6;
+}
+.site-footer :focus-visible {
+  outline-color: var(--color-focus-on-ink);
+}
+.site-footer__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-6);
+  max-width: var(--grid-max);
+  margin: 0 auto;
+}
+.site-footer__col {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+.site-footer__label {
+  display: block;
+  font-size: var(--type-data-size);
+  color: var(--color-paper-muted);
+}
+.site-footer a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  text-decoration-color: color-mix(in srgb, var(--color-paper) 40%, transparent);
+  transition: text-decoration-color var(--dur-tap) var(--ease-tap);
+}
+.site-footer a:hover {
+  text-decoration-color: var(--color-paper);
+}
+.site-footer__note {
+  color: var(--color-paper-muted);
+  font-size: var(--type-small-size);
+}
+.site-footer__pdf {
+  display: inline-block;
+}
+
+/* ---------- внутренние страницы ---------- */
+.page--inner {
+  min-height: 100vh;
+  padding: calc(var(--header-top) + var(--header-h) + var(--space-7)) 0 0;
+}
+.sheet--page .sheet__body {
+  padding-top: var(--space-7);
+  min-height: calc(100vh - var(--header-h) - var(--space-9));
+}
+.page__back {
+  margin-bottom: var(--space-6);
+}
+.credits-group + .credits-group {
+  margin-top: var(--space-4);
+}
+.credits {
+  border-top: 1px solid var(--color-ink);
+}
+.credits__item {
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--color-rule);
+}
+.credits__item .spec {
+  margin-top: var(--space-3);
+  border-top-color: var(--color-rule);
+}
+.credits__lead {
+  margin-bottom: var(--space-5);
+  max-width: 48ch;
+}
+.credits__note {
+  margin-top: var(--space-2);
+  font-size: var(--type-small-size);
+  color: var(--color-ink-muted);
+}
+
+/* корень (выбор языка) и 404 */
+.page-plain {
+  background: var(--color-paper);
+}
+.page--plain {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-10) var(--M);
+  max-width: 64rem;
+}
+.plain__code {
+  font-size: var(--type-data-size);
+  color: var(--color-ink-muted);
+}
+.plain__block .lead {
+  margin: var(--space-4) 0 var(--space-5);
+}
+
+/* ---------- прелоадер: лог UART ---------- */
+.preloader {
+  display: none;
+}
+.js:not(.no-preloader) .preloader {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-preloader);
+  animation: preloader-failsafe 0.3s 4s forwards;
+}
+.preloader__plate {
+  position: absolute;
+  inset: 0;
+  background: var(--color-paper);
+}
+.preloader__log {
+  position: absolute;
+  left: var(--M);
+  right: var(--M);
+  bottom: var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: max(13px, var(--type-data-size));
+  line-height: var(--type-data-lh);
+  letter-spacing: var(--type-data-tracking);
+  color: var(--color-ink);
+  white-space: pre-wrap;
+}
+.preloader__line {
+  display: block;
+}
+.preloader__line:first-child,
+.preloader__line:nth-child(2) {
+  color: var(--color-ink-muted);
+}
+.preloader__cursor {
+  color: var(--color-accent);
+}
+@keyframes preloader-failsafe {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* ---------- планшет и телефон ---------- */
+/* Планшет 768–1023: листы 6 из 8 колонок (75 % ширины), стороны чередуются,
+   окно для дрона — 25 % (К4 п. 6). */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .sheet--right {
+    margin-left: 25vw;
+  }
+  .sheet--left {
+    margin-right: 25vw;
+  }
+}
+@media (max-width: 1023px) {
+  .sheet--left .sheet__body,
+  .sheet__body {
+    padding: var(--space-9) var(--M);
+  }
+  /* Имя в две строки, базовая линия поднята на 0,24em: выносные «р» остаются на небе.
+     lh 1,0: низ последней строки = база − 0,1455em от --name-baseline. */
+  .hero__name {
+    white-space: normal;
+    max-width: min-content;
+    line-height: 1;
+  }
+  .hero__name-box {
+    top: calc(var(--name-baseline) - 0.1455 * var(--type-name-size));
+  }
+  .hero__drone-zone {
+    height: calc(min(37vh, var(--name-baseline) - 2.1455 * var(--type-name-size) - 24px) - 9vh);
+  }
+  .hero__plate {
+    top: calc(var(--name-baseline) - 0.02 * var(--type-name-size) + 16px);
+    width: auto;
+    right: var(--M);
+  }
+}
+@media (max-width: 767px) {
+  :root {
+    --stage-top: 0px;
+    --stage-h: 100svh;
+    --type-name-size: clamp(3rem, 14vw, 4rem);
+  }
+  /* фото только на первом экране, ниже — сплошная бумага (концепт §4, К4 п. 7) */
+  .stage__layer {
+    position: absolute;
+  }
+  .stage__layer img {
+    object-position: 30% 50%; /* запасной кадр 16:9 (телефон в ландшафте) */
+  }
+  .section--hero {
+    height: auto;
+    min-height: 100svh;
+    padding-bottom: var(--space-5);
+  }
+  .hero__name {
+    font-weight: 220;
+  }
+  .hero__drone-zone {
+    left: 5vw;
+    width: 90vw;
+    top: 9svh;
+    height: calc(min(37svh, var(--name-baseline) - 2.1455 * var(--type-name-size) - 16px) - 9svh);
+  }
+  .hero__plate {
+    position: relative;
+    left: auto;
+    right: auto;
+    top: auto;
+    width: auto;
+    min-width: 0;
+    margin: calc(var(--name-baseline) - 0.02 * var(--type-name-size) + 16px) var(--M) 0;
+    padding: var(--space-5);
+  }
+  .hero__actions {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .callouts {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: auto;
+    margin: var(--space-3) var(--M) 0;
+  }
+  .callouts__list {
+    grid-template-columns: 1fr;
+  }
+  .site-footer__grid {
+    grid-template-columns: 1fr;
+  }
+  .pindex__head {
+    display: none;
+  }
+  .prow__head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'status end'
+      'title end'
+      'tags tags'
+      'sum sum';
+    row-gap: var(--space-2);
+    column-gap: var(--space-4);
+  }
+  .prow__status {
+    grid-area: status;
+  }
+  .prow__title {
+    grid-area: title;
+  }
+  .prow__tags {
+    grid-area: tags;
+  }
+  .prow__end {
+    grid-area: end;
+    align-self: center;
+  }
+  .prow--soon .prow__soon {
+    grid-area: end;
+    grid-column: auto;
+    grid-row: auto;
+    align-self: start;
+    margin: 0;
+  }
+  .prow__summary {
+    grid-area: sum;
+    grid-column: auto;
+    grid-row: auto;
+    margin: 0;
+  }
+  .prow__links,
+  .prow__extra {
+    padding-left: 0;
+  }
+  .prow__links li {
+    max-width: none;
+  }
+  .spec__row,
+  .timeline__item,
+  .contact-row {
+    grid-template-columns: 1fr;
+    row-gap: var(--space-1);
+  }
+  .contact-row {
+    grid-template-columns: 1fr 2rem;
+  }
+  .contact-row__label {
+    grid-column: 1 / -1;
+  }
+  .page--inner {
+    padding-top: calc(var(--header-top) + var(--header-h) + var(--space-4));
+  }
+  .sheet--page .sheet__body {
+    padding-top: var(--space-6);
+  }
+}
+/* Портретный кадр 3:4 (site.json → background.portrait, тот же media, что у <source>):
+   вся высота оригинала, база имени 0,5194 кадра (design-tokens photo.frames.portrait). */
+@media (max-aspect-ratio: 1/1) {
+  :root {
+    --frame-aspect: 133.35vw;
+    --name-k: 0.5194;
+  }
+  .stage__layer img {
+    object-position: 50% 50%;
+  }
+}
+
+/* ---------- мягкий режим: без сдвигов, только цвет и прозрачность ---------- */
+/* html[data-motion='soft'] — выбор посетителя или системная настройка (src/motion/env.ts);
+   без JS атрибута нет — тогда по системной prefers-reduced-motion. */
+html[data-motion='soft'] *,
+html[data-motion='soft'] *::before,
+html[data-motion='soft'] *::after {
+  transition-duration: 0.16s !important;
+  scroll-behavior: auto !important;
+}
+html[data-motion='soft']
+  :is(.prow__title-text, .prow__arrow, .contact-row__arrow, .prow__link-arrow) {
+  transform: none !important;
+}
+html[data-motion='soft'] .callouts.is-anchored :is(.callout, .callouts__note) {
+  translate: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion]) *,
+  html:not([data-motion]) *::before,
+  html:not([data-motion]) *::after {
+    transition-duration: 0.16s !important;
+    scroll-behavior: auto !important;
+  }
+  html:not([data-motion])
+    :is(.prow__title-text, .prow__arrow, .contact-row__arrow, .prow__link-arrow) {
+    transform: none !important;
+  }
+}

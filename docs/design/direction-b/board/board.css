@@ -1,0 +1,253 @@
+/* Направление Б «Обтекание». Доска концепта: стили макетов и самой доски.
+   Шрифт: Geologica (OFL), один вариативный файл, оси wght / slnt / SHRP / CRSV. */
+
+@font-face {
+  font-family: "Geologica B";
+  src: url("fonts/Geologica-var-cyr-lat.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Анимируемые свойства для «конденсации» стекла (сигнатура 5) и скорости букв (сигнатура 2). */
+@property --glass-a { syntax: "<number>"; inherits: true; initial-value: 0.7; }
+@property --glass-blur { syntax: "<length>"; inherits: true; initial-value: 20px; }
+@property --slnt { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --shrp { syntax: "<number>"; inherits: true; initial-value: 0; }
+
+:root {
+  /* Палитра «ночной полёт к рассвету» */
+  --c-ink: #0a1426;        /* верх неба, 20 км */
+  --c-dusk: #1b2c4a;       /* небо у горизонта */
+  --c-earth: #070f1e;      /* ночная сторона Земли */
+  --c-airglow: #9fd8ff;    /* свечение атмосферы, линия горизонта */
+  --c-flow: #8fd3ff;       /* линии потока, фокус, ссылки */
+  --c-dawn: #ffc9a3;       /* рассвет в контактах */
+  --c-frost: #eaf2fa;      /* основной текст («иней») */
+  --c-mist: #c3d0e0;       /* вторичный текст */
+  --c-nav-red: #ff4d5e;    /* бортовой огонь, левая консоль */
+  --c-nav-green: #3ddc97;  /* бортовой огонь, правая консоль */
+
+  /* Стекло: фон плашки = #0A1426 с альфой; см. tools/contrast.py */
+  --glass-rgb: 10 20 38;
+  --glass-edge: rgb(190 215 255 / 0.12);
+  --glass-rim: rgb(220 235 255 / 0.10);
+
+  /* Шкала (≈1,25, база 18) */
+  --fs-13: 13px; --fs-15: 15px; --fs-18: 18px; --fs-22: 22px; --fs-28: 28px;
+  --fs-40: 40px; --fs-56: 56px; --fs-72: 72px; --fs-name: 140px;
+
+  --ease-flow: cubic-bezier(0.2, 0.7, 0, 1);      /* резкий старт, долгий выбег — как поток */
+  --ease-condense: cubic-bezier(0.3, 0, 0.1, 1);
+}
+
+* { box-sizing: border-box; }
+html { background: #0d1729; color: var(--c-frost); }
+body {
+  margin: 0;
+  font-family: "Geologica B", sans-serif;
+  font-weight: 340;
+  font-size: var(--fs-18);
+  line-height: 1.55;
+  font-variation-settings: "slnt" 0, "SHRP" 0, "CRSV" 0;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--c-flow); outline-offset: 3px; border-radius: 6px; }
+
+/* ---------- Шапка доски ---------- */
+.board { max-width: 1520px; margin: 0 auto; padding: 56px 40px 120px; }
+.board-head { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 48px; align-items: end; margin-bottom: 56px; }
+.board-head h1 { font-size: 64px; line-height: 1; font-weight: 180; letter-spacing: -0.03em; margin: 0 0 20px; }
+.board-head p { color: var(--c-mist); max-width: 62ch; margin: 0 0 12px; }
+.board-head p strong { color: var(--c-frost); font-weight: 480; }
+
+.tokens { display: grid; gap: 28px; }
+.swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.sw { border-radius: 12px; padding: 64px 10px 10px; font-size: var(--fs-13); line-height: 1.3; color: var(--c-frost); border: 1px solid rgb(255 255 255 / 0.08); }
+.sw b { display: block; font-weight: 500; }
+.sw--light { color: #0a1426; }
+.specimen { display: grid; gap: 6px; }
+.specimen .s-name { font-size: 76px; line-height: 0.95; font-weight: 150; letter-spacing: -0.04em; }
+.specimen .s-fast { font-size: 76px; line-height: 0.95; font-weight: 150; letter-spacing: -0.04em; font-variation-settings: "slnt" -12, "SHRP" 100; color: var(--c-mist); }
+.specimen .s-meta { font-size: var(--fs-13); color: var(--c-mist); }
+
+.section-title { font-size: 40px; font-weight: 220; letter-spacing: -0.02em; margin: 72px 0 8px; }
+.section-note { color: var(--c-mist); max-width: 70ch; margin: 0 0 24px; }
+
+/* Сигнатурные анимации: список с кнопками */
+.motion-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; margin: 0; padding: 0; list-style: none; counter-reset: m; }
+.motion-list li { padding: 18px 0; border-top: 1px solid rgb(180 200 230 / 0.14); display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; }
+.motion-list h3 { margin: 0; font-size: var(--fs-22); font-weight: 380; }
+.motion-list p { margin: 0; grid-column: 1 / -1; color: var(--c-mist); font-size: var(--fs-15); max-width: 70ch; }
+
+.btn-demo {
+  font: inherit; font-size: var(--fs-15); font-weight: 450; color: var(--c-frost);
+  background: rgb(var(--glass-rgb) / 0.6); border: 1px solid var(--glass-edge);
+  border-radius: 999px; padding: 7px 16px; cursor: pointer;
+}
+.btn-demo:hover { border-color: rgb(143 211 255 / 0.5); }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; margin: 14px 0 0; font-size: var(--fs-15); color: var(--c-mist); }
+.controls label { display: inline-flex; gap: 10px; align-items: center; }
+.controls input[type="range"] { accent-color: var(--c-flow); width: 160px; }
+
+.art-caption { display: flex; justify-content: space-between; gap: 24px; align-items: baseline; margin: 56px 0 14px; }
+.art-caption h2 { margin: 0; font-size: var(--fs-28); font-weight: 300; }
+.art-caption span { color: var(--c-mist); font-size: var(--fs-15); }
+
+/* ---------- Артборды ---------- */
+.frame { position: relative; overflow: hidden; border-radius: 14px; outline: 1px solid rgb(255 255 255 / 0.08); }
+.art { position: absolute; top: 0; left: 0; transform-origin: 0 0; overflow: hidden; background: var(--c-ink); isolation: isolate; }
+.art--desk { width: 1440px; height: 900px; }
+.art--phone { width: 390px; height: 844px; }
+.art canvas.gl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; }
+/* Статичный кадр без WebGL: те же цвета, горизонт — радиальный градиент */
+.art.nogl { background:
+  radial-gradient(240% 120% at 50% 205%, var(--c-earth) 49.6%, var(--c-airglow) 50%, rgb(159 216 255 / 0.18) 50.6%, transparent 56%),
+  linear-gradient(to bottom, var(--c-ink), var(--c-dusk) 85%); }
+.phone-pair { display: grid; grid-template-columns: repeat(2, 390px); gap: 40px; }
+.phone-pair .frame { width: 390px; height: 844px; }
+
+/* ---------- Компоненты сайта (внутри артборда) ---------- */
+.ui { position: absolute; inset: 0; z-index: 2; }
+
+.glass {
+  background:
+    linear-gradient(160deg, rgb(225 238 255 / calc(var(--glass-a) * 0.11)), transparent 42%),
+    rgb(var(--glass-rgb) / var(--glass-a));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.35);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-rim);
+}
+
+/* Навигация: стеклянная капсула справа сверху */
+.nav { position: absolute; top: 28px; right: 40px; display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 999px; --glass-a: 0.56; --glass-blur: 16px; }
+.nav a, .nav button { font: inherit; font-size: var(--fs-15); font-weight: 420; color: var(--c-frost); text-decoration: none; padding: 8px 14px; border-radius: 999px; background: none; border: 0; cursor: pointer; }
+.nav a:hover { background: rgb(143 211 255 / 0.12); }
+.nav .sep { width: 1px; height: 20px; background: rgb(190 215 255 / 0.2); margin: 0 6px; }
+.nav .lang [aria-current="true"] { box-shadow: inset 0 -1.5px 0 var(--c-flow); border-radius: 0; padding-inline: 4px; margin-inline: 8px; }
+.nav .lang a:not([aria-current]) { color: var(--c-mist); padding-inline: 4px; }
+.nav .pause { display: inline-flex; gap: 8px; align-items: center; color: var(--c-mist); }
+.nav .pause i { width: 8px; height: 10px; border-inline: 2.5px solid currentColor; }
+
+/* Герой */
+.hero-name {
+  position: absolute; left: 76px; top: 118px; margin: 0;
+  font-size: var(--fs-name); line-height: 0.92; font-weight: 150; letter-spacing: -0.045em;
+  font-variation-settings: "slnt" var(--slnt), "SHRP" var(--shrp), "CRSV" 0;
+  color: var(--c-frost);
+}
+.hero-name .line { display: block; }
+.hero-name .ch { display: inline-block; }
+.hero-copy { position: absolute; left: 80px; top: 430px; width: 540px; }
+.hero-copy .role { font-size: var(--fs-22); font-weight: 420; line-height: 1.3; margin: 0 0 14px; }
+.hero-copy .dir { font-size: var(--fs-18); color: var(--c-mist); margin: 0 0 28px; max-width: 44ch; }
+.cta { display: flex; gap: 12px; }
+.btn {
+  font: inherit; font-size: var(--fs-15); font-weight: 460; text-decoration: none; color: var(--c-ink);
+  background: var(--c-frost); border-radius: 999px; padding: 13px 24px; border: 1px solid var(--c-frost);
+  transition: background 0.3s, color 0.3s;
+}
+.btn:hover { background: var(--c-flow); border-color: var(--c-flow); }
+.btn--ghost { color: var(--c-frost); background: rgb(var(--glass-rgb) / 0.4); border-color: rgb(190 215 255 / 0.28); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.btn--ghost:hover { color: var(--c-ink); }
+
+/* Чипы характеристик (без линий и якорей) */
+.chips { position: absolute; inset: 0; pointer-events: none; }
+.chip {
+  position: absolute; min-width: 150px; padding: 9px 14px 10px; border-radius: 12px;
+  --glass-a: 0.56; --glass-blur: 14px;
+  opacity: 0; filter: blur(10px); transform: translateY(6px);
+  transition: opacity 0.5s var(--ease-flow), filter 0.6s var(--ease-flow), transform 0.6s var(--ease-flow);
+  overflow: hidden;
+}
+.chip .k { display: block; font-size: var(--fs-13); line-height: 1.25; color: var(--c-mist); }
+.chip .v { display: block; font-size: var(--fs-15); line-height: 1.3; font-weight: 460; color: var(--c-frost); font-feature-settings: "tnum" 1; }
+.chip::after { /* полоса света, пробегающая при проявлении */
+  content: ""; position: absolute; inset: 0; transform: translateX(-110%);
+  background: linear-gradient(100deg, transparent 30%, rgb(159 216 255 / 0.22) 50%, transparent 70%);
+}
+.chips.on .chip { opacity: 1; filter: blur(0); transform: none; transition-delay: calc(var(--i) * 70ms); }
+.chips.on .chip::after { animation: chip-scan 0.9s var(--ease-flow) calc(var(--i) * 70ms + 0.15s) both; }
+@keyframes chip-scan { to { transform: translateX(110%); } }
+.chip--note { min-width: 0; padding: 6px 12px; }
+.chip--note .k { color: var(--c-mist); }
+
+/* Рельсы-плашки секций: во всю высоту, примыкают к краю экрана и друг к другу */
+.rail { position: absolute; top: 0; bottom: 0; --glass-a: 0.64; --glass-blur: 20px; }
+.rail--right { right: 0; left: 560px; border-radius: 28px 0 0 28px; border-right: 0; }
+.rail--left { left: 0; right: 700px; border-radius: 0 28px 28px 0; border-left: 0; }
+.rail.condense { animation: condense 1.1s var(--ease-condense) both; }
+.rail.condense > * { animation: content-in 0.6s var(--ease-flow) 0.35s both; }
+@keyframes condense { from { --glass-a: 0; --glass-blur: 0px; border-color: transparent; } }
+@keyframes content-in { from { opacity: 0; } }
+
+.sec-h {
+  font-size: var(--fs-72); font-weight: 200; letter-spacing: -0.035em; line-height: 1; margin: 0;
+  font-variation-settings: "slnt" var(--slnt), "SHRP" var(--shrp);
+}
+.sec-h .ch { display: inline-block; }
+.wind .ch { animation: wind 0.9s var(--ease-flow) both; animation-delay: calc(var(--i) * 26ms + var(--d, 0ms)); }
+@keyframes wind {
+  from { opacity: 0; transform: translateX(0.45em); filter: blur(6px); font-variation-settings: "slnt" -12, "SHRP" 100, "wght" 100; }
+}
+
+/* Индекс проектов */
+.projects { position: absolute; inset: 0; padding: 52px 64px 40px 72px; display: flex; flex-direction: column; }
+.projects .sec-h { margin-bottom: 26px; }
+.index { list-style: none; margin: 0; padding: 0; border-top: 1px solid rgb(180 200 230 / 0.16); }
+.row { position: relative; display: grid; grid-template-columns: 320px minmax(0, 1fr) 128px; gap: 4px 28px; padding: 13px 4px 12px; border-bottom: 1px solid rgb(180 200 230 / 0.16); text-decoration: none; color: inherit; outline-offset: -2px; }
+.row .t { font-size: var(--fs-22); font-weight: 360; line-height: 1.2; transition: font-variation-settings 0.45s var(--ease-flow), transform 0.45s var(--ease-flow); font-variation-settings: "slnt" 0; }
+.row .tags { grid-column: 1; font-size: var(--fs-13); color: var(--c-mist); }
+.row .s { grid-column: 2; grid-row: 1 / span 2; font-size: var(--fs-15); line-height: 1.45; color: var(--c-mist); align-self: center; }
+.row .st { grid-column: 3; grid-row: 1 / span 2; align-self: center; justify-self: end; font-size: var(--fs-13); color: var(--c-frost); display: inline-flex; gap: 8px; align-items: center; }
+.row .st i { width: 7px; height: 7px; border-radius: 50%; background: var(--c-flow); box-shadow: 0 0 0 3px rgb(143 211 255 / 0.16); }
+.row .repo { font-size: var(--fs-13); color: var(--c-flow); }
+.row::after { /* линия потока, протекающая под строкой (сигнатура 6) */
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+  background: linear-gradient(90deg, rgb(143 211 255 / 0), var(--c-flow) 60%, #fff);
+  transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.55s var(--ease-flow);
+}
+.row:hover::after, .row:focus-visible::after, .row.demo-hover::after { transform: scaleX(1); }
+.row:hover .t, .row:focus-visible .t, .row.demo-hover .t { font-variation-settings: "slnt" -9; transform: translateX(6px); }
+.row:hover .s, .row.demo-hover .s { color: var(--c-frost); }
+.all { margin-top: auto; padding-top: 22px; display: flex; gap: 10px; align-items: baseline; font-size: var(--fs-18); font-weight: 420; text-decoration: none; }
+.all span { color: var(--c-mist); font-size: var(--fs-15); font-feature-settings: "tnum" 1; }
+.all:hover { text-decoration: underline; text-decoration-color: var(--c-flow); text-underline-offset: 6px; }
+
+/* Контакты */
+.contacts { position: absolute; inset: 0; padding: 72px 64px 40px 80px; display: flex; flex-direction: column; }
+.contacts .lead { color: var(--c-mist); margin: 22px 0 40px; max-width: 42ch; }
+.clist { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
+.clist .k { display: block; font-size: var(--fs-13); color: var(--c-mist); margin-bottom: 2px; }
+.clist a { text-decoration: none; position: relative; display: inline-block; }
+.clist .big a { font-size: var(--fs-40); font-weight: 240; letter-spacing: -0.02em; line-height: 1.15; }
+.clist .mid a { font-size: var(--fs-22); font-weight: 340; }
+.clist a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 1px; background: currentColor; opacity: 0.3; transform-origin: 0 50%; transition: transform 0.5s var(--ease-flow), opacity 0.3s; }
+.clist .big a:hover { color: var(--c-flow); } /* акцент цветом — только крупный текст ≥ 24 px */
+.clist a:hover::after { opacity: 1; animation: underline-flow 0.6s var(--ease-flow); }
+@keyframes underline-flow { from { transform: scaleX(0); } }
+.cols { display: flex; gap: 48px; }
+.foot { margin-top: auto; display: flex; gap: 28px; align-items: baseline; font-size: var(--fs-13); color: var(--c-mist); }
+.foot a { color: var(--c-frost); }
+
+/* Телефон */
+.art--phone .nav-m { position: absolute; top: 16px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; }
+.art--phone .pill { padding: 8px 14px; border-radius: 999px; font-size: var(--fs-15); --glass-a: 0.56; --glass-blur: 14px; display: inline-flex; gap: 12px; }
+.art--phone .pill .dim { color: var(--c-mist); }
+.art--phone .hero-name { left: 20px; top: 92px; font-size: 62px; line-height: 0.95; letter-spacing: -0.04em; }
+.art--phone .hero-copy { left: 22px; top: 236px; width: 346px; }
+.art--phone .hero-copy .role { font-size: var(--fs-18); margin-bottom: 8px; }
+.art--phone .hero-copy .dir { font-size: var(--fs-15); margin: 0; }
+.art--phone .chip { min-width: 0; width: 169px; }
+.art--phone .projects-m { position: absolute; left: 0; right: 0; top: 0; bottom: 0; padding: 40px 22px; border-radius: 0; border-inline: 0; }
+.art--phone .projects-m .sec-h { font-size: 48px; margin-bottom: 18px; }
+.art--phone .row { grid-template-columns: 1fr; padding: 14px 0; }
+.art--phone .row .s, .art--phone .row .st { grid-column: 1; grid-row: auto; justify-self: start; }
+
+/* Уменьшенное движение: всё статично, чипы видны сразу */
+.rm *, .rm *::before, .rm *::after { animation: none !important; transition-duration: 0.01s !important; }
+@media (prefers-reduced-motion: reduce) {
+  html:not(.force-motion) *, html:not(.force-motion) *::before, html:not(.force-motion) *::after { animation: none !important; transition-duration: 0.01s !important; }
+}

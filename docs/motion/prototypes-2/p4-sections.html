@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru" data-bg="b">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v2 · p4 · Переходы секций: смена атмосферы, плашки внахлёст без проплешин, HUD, перелёт дрона</title>
+<!--
+  Прототип ДВИЖЕНИЯ (system-v2.md: S7, S8, S3-перелёты, S5, S6). Без сети, GSAP 3.15.1 из ./vendor.
+  Атмосфера — общий контракт motion-tokens.json → atmosphere.sections (tint, exposure, fog, flow, grid, horizonY);
+  фон здесь — заглушка, любой фон дизайнеров А/Б принимает те же 6 параметров.
+  Позиции дрона — из motion-tokens.json → scene.trajectoryProposal (копия drone.config.json); размер hero ×3 здесь условный.
+-->
+<link rel="stylesheet" href="proto.css">
+<style>
+  section { position: relative; height: 150vh; }
+  section + section { margin-top: -38vh; }
+  .plate { position: sticky; top: 14vh; width: min(560px, 44vw); min-height: 52vh; padding: 38px 40px; transform-origin: 50% 0%; }
+  .plate.r { margin-left: auto; margin-right: 6vw; } .plate.l { margin-left: 6vw; }
+  .plate .veil { position: absolute; inset: 0; border-radius: inherit; background: var(--veil); opacity: 0; pointer-events: none; z-index: 2; }
+  .kicker { font: 12px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  h2 { font: 500 clamp(30px, 3.6vw, 56px)/1.05 var(--sans); letter-spacing: -0.015em; margin: 12px 0 16px; }
+  .plate p { margin: 0 0 10px; font-size: 18px; line-height: 1.55; }
+  .hero-name { position: sticky; top: 30vh; margin-left: 6vw; font: 600 clamp(48px, 8vw, 128px)/0.95 var(--sans); letter-spacing: -0.02em; }
+  .drone { position: fixed; z-index: 3; left: 0; top: 0; width: 46vw; margin: -9vw 0 0 -23vw; pointer-events: none; color: var(--ink); will-change: transform; }
+  @media (max-width: 760px) { .plate { width: auto; margin: 0 16px !important; } .drone { width: 70vw; margin: -14vw 0 0 -35vw; } }
+</style>
+</head>
+<body>
+<div class="atmo" id="atmo"><div class="atmo__scale" id="atmoScale"><div class="atmo__glow"></div><div class="atmo__tint"></div><div class="atmo__fog"></div><div class="atmo__grid"></div><div class="atmo__flow"></div><div class="atmo__horizon"></div><div class="atmo__front" id="front"></div></div></div>
+<nav class="bar" aria-label="Управление прототипом">
+  <span>Анимации:</span><button data-set-mode="full">полные</button><button data-set-mode="soft">мягкие</button>
+  <span class="sep"></span><span>Фон:</span><button data-set-bg="a">А</button><button data-set-bg="b">Б</button>
+</nav>
+<div class="hint" role="status"><span>Анимации уменьшены по настройке системы.</span><button data-hint-full>Включить полные</button><button class="x" aria-label="Закрыть">✕</button></div>
+
+<svg class="drone" id="drone" viewBox="0 0 800 340" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+  <path d="M40 150 L760 150 L740 178 L60 178 Z" fill="currentColor" fill-opacity="0.08"/><path d="M330 120 Q400 92 470 120 L480 210 Q400 232 320 210 Z" fill="currentColor" fill-opacity="0.12"/>
+  <path d="M250 164 L250 300 M550 164 L550 300 M240 300 L560 300 M300 300 L300 270 L500 270 L500 300"/>
+  <ellipse cx="250" cy="110" rx="80" ry="7"/><ellipse cx="250" cy="300" rx="80" ry="7"/><ellipse cx="550" cy="110" rx="80" ry="7"/><ellipse cx="550" cy="300" rx="80" ry="7"/>
+  <path d="M250 110 L250 164 M550 110 L550 164 M400 232 L400 250 M370 252 L430 252"/></svg>
+
+<main>
+  <section data-id="hero"><div class="hero-name">Александр<br>Терсков</div></section>
+  <section data-id="ru70"><article class="glass plate l"><div class="glass__bg"></div><div class="glass__glare"></div><div class="glass__edge"></div><div class="glass__edge-draw"></div><div class="veil"></div>
+    <div class="kicker">01 / Факт</div><h2 data-scan>Около 70% компонентов — российские</h2><p>Около 70% компонентов на моих платах российского производства.</p></article></section>
+  <section data-id="projects"><article class="glass plate r"><div class="glass__bg"></div><div class="glass__glare"></div><div class="glass__edge"></div><div class="glass__edge-draw"></div><div class="veil"></div>
+    <div class="kicker">02 / Проекты</div><h2 data-scan>Проекты</h2><p>Полётный контроллер на базе Pixhawk · Вход по отпечатку · Доступ по карте · ter-1 · BSync · Примеры ESP32 · ECSimulator</p></article></section>
+  <section data-id="skills"><article class="glass plate l"><div class="glass__bg"></div><div class="glass__glare"></div><div class="glass__edge"></div><div class="glass__edge-draw"></div><div class="veil"></div>
+    <div class="kicker">03 / Навыки</div><h2 data-scan>Навыки</h2><p>C, C++, ассемблер · ESP32, STM32 · EasyEDA · Компас-3D · пайка по IPC-A-610</p></article></section>
+  <section data-id="experience"><article class="glass plate r"><div class="glass__bg"></div><div class="glass__glare"></div><div class="glass__edge"></div><div class="glass__edge-draw"></div><div class="veil"></div>
+    <div class="kicker">04 / Опыт</div><h2 data-scan>Опыт и образование</h2><p>Петровский колледж: заведующий учебной мастерской, преподаватель.</p></article></section>
+  <section data-id="contacts"><article class="glass plate l"><div class="glass__bg"></div><div class="glass__glare"></div><div class="glass__edge"></div><div class="glass__edge-draw"></div><div class="veil"></div>
+    <div class="kicker">05 / Контакты</div><h2 data-scan>Связаться</h2><p>terskovsasha06@gmail.com · Telegram @kenopk</p></article></section>
+</main>
+
+<div class="hud hud--l"><span>Секция <span id="sec"></span>/06</span><span class="hud__bar"><i id="prog"></i></span></div>
+<div class="hud hud--r"><span>Санкт-Петербург · 59.94 N 30.31 E</span></div>
+
+<script src="vendor/gsap.min.js"></script><script src="vendor/ScrollTrigger.min.js"></script><script src="vendor/SplitText.min.js"></script><script src="vendor/CustomEase.min.js"></script>
+<script src="proto.js"></script>
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+/* motion-tokens.json → atmosphere.sections и scene.trajectoryProposal (x, y, scale, yaw) */
+const ATM = { hero: { tint: 0, exposure: 1, fog: 0.15, flow: 0.6, grid: 0, horizonY: 0.62 }, ru70: { tint: 0.1, exposure: 0.98, fog: 0.2, flow: 0.5, grid: 0.45, horizonY: 0.62 },
+  projects: { tint: 0.25, exposure: 0.95, fog: 0.25, flow: 0.45, grid: 0.3, horizonY: 0.66 }, skills: { tint: 0.2, exposure: 1.06, fog: 0.15, flow: 0.55, grid: 0.2, horizonY: 0.6 },
+  experience: { tint: 0.6, exposure: 0.96, fog: 0.35, flow: 0.4, grid: 0.1, horizonY: 0.68 }, contacts: { tint: 0.85, exposure: 0.9, fog: 0.3, flow: 0.25, grid: 0, horizonY: 0.72 } };
+const TRJ = { hero: { x: 0.68, y: 0.42, s: 1.0, r: 0 }, ru70: { x: 0.72, y: 0.36, s: 0.55, r: 0 }, projects: { x: 0.24, y: 0.53, s: 0.45, r: 0 },
+  skills: { x: 0.74, y: 0.3, s: 0.48, r: 0 }, experience: { x: 0.26, y: 0.38, s: 0.46, r: 0 }, contacts: { x: 0.62, y: 0.48, s: 0.4, r: 0 } };
+const secs = $$('section'), ids = secs.map((s) => s.dataset.id);
+const atmo = $('#atmo'), drone = $('#drone'), front = $('#front');
+const glide = gsap.parseEase('glide');
+const secOdo = P.odometer($('#sec'), 2); secOdo.to(1, { instant: true });
+P.flow(atmo); P.cursor();
+$$('.plate').forEach((p) => P.glassPointer(p, { tilt: false }));
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const mix = (A, B, t) => Object.fromEntries(Object.keys(A).map((k) => [k, lerp(A[k], B[k], t)]));
+function applyAtm(a, soft) {
+  const v = { '--tint': a.tint, '--fog': a.fog, '--flow': a.flow, '--grid-o': a.grid, '--hy': a.horizonY };
+  if (soft) gsap.to(atmo, { ...v, duration: 0.3, overwrite: 'auto' }); else gsap.set(atmo, v);
+  gsap.set('#atmoScale', { filter: `brightness(${a.exposure})` });
+}
+let curIdx = 0, lastY = scrollY, roll = 0, droneSoftIdx = -1;
+
+function frame() {
+  const vh = innerHeight, y = scrollY + vh / 2;
+  const tops = secs.map((s) => s.offsetTop), hs = secs.map((s) => s.offsetHeight);
+  let i = 0; while (i < secs.length - 1 && y >= tops[i + 1]) i++;
+  // ближайшая граница и вес перехода (зона = 15 % высоты секции по обе стороны)
+  let a = ATM[ids[i]], d = TRJ[ids[i]], w = 0, idx = i, from = i, to = i;
+  const zone = 0.15 * hs[i];
+  if (i > 0 && y - tops[i] < zone) { from = i - 1; to = i; w = glide((y - tops[i] + zone) / (2 * zone)); }
+  else if (i < secs.length - 1 && tops[i + 1] - y < zone) { from = i; to = i + 1; w = glide((y - tops[i + 1] + zone) / (2 * zone)); }
+  const inZone = from !== to;
+  if (inZone) { a = mix(ATM[ids[from]], ATM[ids[to]], w); d = mix(TRJ[ids[from]], TRJ[ids[to]], w); idx = w < 0.5 ? from : to; }
+  if (P.soft) {
+    if (idx !== curIdx) { applyAtm(ATM[ids[idx]], true); }
+    if (idx !== droneSoftIdx) { const t = TRJ[ids[idx]]; droneSoftIdx = idx;
+      gsap.timeline().to(drone, { opacity: 0, duration: 0.1 }).set(drone, { x: t.x * innerWidth, y: t.y * vh, scale: t.s, rotation: 0 }).to(drone, { opacity: 1, duration: 0.1 }); }
+    gsap.set(front, { opacity: 0 });
+  } else {
+    applyAtm(a, false);
+    // фронт перехода: проходит снизу вверх, пик прозрачности 0,18 в середине зоны
+    gsap.set(front, { y: lerp(1.1, -0.1, w) * vh - vh * 0.2, opacity: inZone ? 0.18 * Math.sin(Math.PI * w) : 0 });
+    // крен от скорости (bankFromVelocity), сглаживание 0,12
+    const vel = (scrollY - lastY) / vh; roll += (gsap.utils.clamp(-10, 10, vel * 600 * (d.x < 0.5 ? 1 : -1)) - roll) * 0.12;
+    gsap.set(drone, { x: d.x * innerWidth, y: d.y * vh, scale: d.s, rotation: roll * 0.4, opacity: 1 });
+  }
+  if (idx !== curIdx) { curIdx = idx; secOdo.to(idx + 1, { duration: 0.6 }); }
+  lastY = scrollY;
+}
+gsap.ticker.add(frame);
+ScrollTrigger.create({ start: 0, end: 'max', onUpdate: (s) => gsap.set('#prog', { scaleX: s.progress }) });
+
+/* Плашки внахлёст: следующая въезжает поверх, предыдущая уходит в глубину под вуалью */
+let sts = [];
+function build() {
+  sts.forEach((s) => s.kill()); sts = []; P.revertAll();
+  const plates = secs.map((s) => $('.plate', s));
+  plates.forEach((pl, i) => {
+    if (!pl) return;
+    gsap.set(pl, { clearProps: 'transform,opacity,clipPath' }); gsap.set($('.veil', pl), { opacity: 0 });
+    const h = $('[data-scan]', pl); gsap.set(pl, { opacity: 0 });
+    sts.push(ScrollTrigger.create({ trigger: pl.parentElement, start: 'top 75%', once: true, onEnter: () => {
+      gsap.timeline().add(P.glassEnter(pl), 0).add(P.scanReveal(h), 0.2);
+    } }));
+    if (!P.soft) {
+      sts.push(ScrollTrigger.create({ trigger: pl.parentElement, start: 'top bottom', end: 'top 40%', scrub: 1,
+        animation: gsap.fromTo(pl, { y: '12vh' }, { y: 0, ease: 'none', immediateRender: false }) }));
+      const prev = plates[i - 1];
+      if (prev) sts.push(ScrollTrigger.create({ trigger: pl.parentElement, start: 'top 85%', end: 'top 20%', scrub: 1,
+        animation: gsap.timeline().to(prev, { scale: 0.965, opacity: 0.35, ease: 'none' }, 0).to($('.veil', prev), { opacity: 0.4, ease: 'none' }, 0) }));
+    }
+  });
+  ScrollTrigger.refresh();
+}
+P.onMode(() => { curIdx = -1; droneSoftIdx = -1; build(); });
+build();
+</script>
+</body>
+</html>

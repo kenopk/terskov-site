@@ -1,0 +1,399 @@
+# Контраст ink (#15203A) к пикселям фото — оригинал 4510×3627, версии из docs/design/tools/layers.py v2
+# Создано: python3 -I /home/user/site-v2/docs/design/tools/contrast.py screens|<img> … (2026-12-19). Худший = худший пиксель; p1 = 1-й перцентиль контраста.
+
+######## 1. Экраны: раскладка main.css, портрет — кадр 3:4 (рекомендация concept.md §11)
+
+## 1440x900: кадр landscape [1824, 1026] px, object-position 50% 50%, ширины по DPR [1920, 3840]
+  name-ru: кегль 134.4px, прямоугольники [[65, 411, 1247, 506]]
+      ink: худший 5.22 (jpg 3840), в выбранной ширине 5.22, средний фон 7.28, p1 5.68
+  ru70-ru: 4 стр. × 64.8px, [[65, 87, 798, 152], [65, 152, 514, 217], [65, 217, 450, 281], [65, 281, 497, 346]]
+      на небе: худший 3.42 (jpg 3840), в выбранной ширине 3.42, средний фон 6.24, p1 3.66
+      на холме: нет пикселей
+  contacts-ru: 1 стр. × 64.8px, [[65, 87, 340, 152]]
+      на небе: худший 3.77 (webp 2560), в выбранной ширине 4.05, средний фон 6.04, p1 4.41
+      на холме: нет пикселей
+  name-en: кегль 134.4px, прямоугольники [[65, 411, 1118, 506]]
+      ink: худший 5.22 (jpg 3840), в выбранной ширине 5.22, средний фон 7.26, p1 5.65
+  ru70-en: 4 стр. × 64.8px, [[65, 87, 565, 152], [65, 152, 623, 217], [65, 217, 613, 281], [65, 281, 266, 346]]
+      на небе: худший 3.6 (jpg 3840), в выбранной ширине 3.6, средний фон 6.52, p1 3.85
+      на холме: нет пикселей
+  contacts-en: 1 стр. × 64.8px, [[65, 87, 331, 152]]
+      на небе: худший 3.77 (webp 2560), в выбранной ширине 4.05, средний фон 6.02, p1 4.41
+      на холме: нет пикселей
+
+## 1920x1080: кадр landscape [2189, 1231] px, object-position 50% 50%, ширины по DPR [2560, 3840]
+  name-ru: кегль 167.4px, прямоугольники [[86, 488, 1559, 607]]
+      ink: худший 5.22 (jpg 3840), в выбранной ширине 5.22, средний фон 7.32, p1 5.68
+  ru70-ru: 3 стр. × 77.8px, [[86, 92, 1068, 170], [86, 170, 1002, 248], [86, 248, 605, 326]]
+      на небе: худший 3.38 (jpg 2560), в выбранной ширине 3.38, средний фон 5.86, p1 3.64
+      на холме: нет пикселей
+  contacts-ru: 1 стр. × 77.8px, [[86, 92, 417, 170]]
+      на небе: худший 4.02 (webp 960), в выбранной ширине 4.13, средний фон 6.04, p1 4.46
+      на холме: нет пикселей
+  name-en: кегль 167.4px, прямоугольники [[86, 488, 1398, 607]]
+      ink: худший 5.22 (jpg 3840), в выбранной ширине 5.22, средний фон 7.34, p1 5.66
+  ru70-en: 3 стр. × 77.8px, [[86, 92, 686, 170], [86, 170, 1014, 248], [86, 248, 744, 326]]
+      на небе: худший 3.53 (jpg 3840), в выбранной ширине 3.53, средний фон 5.94, p1 3.83
+      на холме: нет пикселей
+  contacts-en: 1 стр. × 77.8px, [[86, 92, 406, 170]]
+      на небе: худший 4.02 (webp 960), в выбранной ширине 4.13, средний фон 6.0, p1 4.48
+      на холме: нет пикселей
+
+## 2560x1440: кадр landscape [2918, 1642] px, object-position 50% 50%, ширины по DPR [3840]
+  name-ru: кегль 168px, прямоугольники [[88, 690, 1565, 809]]
+      ink: худший 5.31 (jpg 2560), в выбранной ширине 5.35, средний фон 7.53, p1 5.75
+  ru70-ru: 3 стр. × 80px, [[400, 103, 1410, 183], [400, 183, 1342, 263], [400, 263, 933, 343]]
+      на небе: худший 3.35 (jpg 3840), в выбранной ширине 3.35, средний фон 5.03, p1 3.57
+      на холме: нет пикселей
+  contacts-ru: 1 стр. × 80px, [[400, 103, 740, 183]]
+      на небе: худший 3.77 (jpg 2560), в выбранной ширине 3.77, средний фон 7.41, p1 4.05
+      на холме: нет пикселей
+  name-en: кегль 168px, прямоугольники [[88, 690, 1404, 809]]
+      ink: худший 5.42 (jpg 3840), в выбранной ширине 5.42, средний фон 7.61, p1 5.88
+  ru70-en: 3 стр. × 80px, [[400, 103, 1017, 183], [400, 183, 1355, 263], [400, 263, 1077, 343]]
+      на небе: худший 3.35 (jpg 3840), в выбранной ширине 3.35, средний фон 5.25, p1 3.71
+      на холме: нет пикселей
+  contacts-en: 1 стр. × 80px, [[400, 103, 729, 183]]
+      на небе: худший 3.77 (webp 2560), в выбранной ширине 3.77, средний фон 7.46, p1 4.07
+      на холме: нет пикселей
+
+## 390x844: кадр portrait [633, 844] px, object-position 50% 50%, ширины по DPR [1920]
+  name-ru: кегль 48px, прямоугольники [[20, 404, 197, 438], [20, 359, 255, 393]]
+      ink: худший 5.51 (jpg 1920), в выбранной ширине 5.51, средний фон 7.47, p1 5.78
+  name-en: кегль 48px, прямоугольники [[20, 404, 182, 438], [20, 359, 225, 393]]
+      ink: худший 5.53 (jpg 2560), в выбранной ширине 5.62, средний фон 7.48, p1 5.89
+
+## 768x1024: кадр portrait [875, 1167] px, object-position 50% 50%, ширины по DPR [960, 1920]
+  name-ru: кегль 80.6px, прямоугольники [[35, 508, 744, 565]] ПЕРЕПОЛНЕНИЕ
+      ink: худший 5.28 (jpg 2560), в выбранной ширине 5.42, средний фон 7.49, p1 5.75
+  ru70-ru: 3 стр. × 48.6px, [[35, 91, 648, 139], [35, 139, 607, 188], [35, 188, 359, 237]]
+      на небе: худший 3.12 (jpg 2560), в выбранной ширине 3.3, средний фон 4.63, p1 3.55
+      на холме: нет пикселей
+  contacts-ru: 1 стр. × 48.6px, [[35, 91, 241, 139]]
+      на небе: худший 3.5 (jpg 1920), в выбранной ширине 3.5, средний фон 4.2, p1 3.77
+      на холме: нет пикселей
+  name-en: кегль 80.6px, прямоугольники [[35, 508, 666, 565]]
+      ink: худший 5.48 (jpg 2560), в выбранной ширине 5.56, средний фон 7.56, p1 5.88
+  ru70-en: 3 стр. × 48.6px, [[35, 91, 693, 139], [35, 139, 592, 188], [35, 188, 185, 237]]
+      на небе: худший 3.12 (jpg 2560), в выбранной ширине 3.3, средний фон 4.59, p1 3.55
+      на холме: нет пикселей
+  contacts-en: 1 стр. × 48.6px, [[35, 91, 234, 139]]
+      на небе: худший 3.5 (jpg 1920), в выбранной ширине 3.5, средний фон 4.21, p1 3.78
+      на холме: нет пикселей
+
+## 1366x768: кадр landscape [1556, 876] px, object-position 50% 50%, ширины по DPR [1920, 3840]
+  name-ru: кегль 119.0px, прямоугольники [[61, 347, 1108, 431]]
+      ink: худший 5.29 (jpg 3840), в выбранной ширине 5.29, средний фон 7.32, p1 5.67
+  ru70-ru: 3 стр. × 55.3px, [[61, 83, 760, 138], [61, 138, 713, 194], [61, 194, 430, 249]]
+      на небе: худший 3.42 (jpg 3840), в выбранной ширине 3.42, средний фон 6.09, p1 3.69
+      на холме: нет пикселей
+  contacts-ru: 1 стр. × 55.3px, [[61, 83, 296, 138]]
+      на небе: худший 4.2 (webp 960), в выбранной ширине 4.22, средний фон 5.86, p1 4.77
+      на холме: нет пикселей
+  name-en: кегль 119.0px, прямоугольники [[61, 347, 994, 431]]
+      ink: худший 5.29 (jpg 3840), в выбранной ширине 5.29, средний фон 7.34, p1 5.65
+  ru70-en: 3 стр. × 55.3px, [[61, 83, 488, 138], [61, 138, 721, 194], [61, 194, 529, 249]]
+      на небе: худший 3.55 (jpg 3840), в выбранной ширине 3.55, средний фон 6.1, p1 3.9
+      на холме: нет пикселей
+  contacts-en: 1 стр. × 55.3px, [[61, 83, 289, 138]]
+      на небе: худший 4.2 (webp 960), в выбранной ширине 4.42, средний фон 5.82, p1 4.79
+      на холме: нет пикселей
+
+## 2560x1080: кадр landscape [2560, 1440] px, object-position 50% 50%, ширины по DPR [2560, 3840]
+  name-ru: кегль 167.4px, прямоугольники [[88, 494, 1560, 612]]
+      ink: худший 5.31 (jpg 2560), в выбранной ширине 5.31, средний фон 7.6, p1 5.71
+  ru70-ru: 3 стр. × 77.8px, [[400, 92, 1382, 170], [400, 170, 1316, 248], [400, 248, 918, 326]]
+      на небе: худший 3.51 (jpg 3840), в выбранной ширине 3.51, средний фон 5.9, p1 3.78
+      на холме: нет пикселей
+  contacts-ru: 1 стр. × 77.8px, [[400, 92, 730, 170]]
+      на небе: худший 4.36 (jpg 3840), в выбранной ширине 4.36, средний фон 5.5, p1 4.63
+      на холме: нет пикселей
+  name-en: кегль 167.4px, прямоугольники [[88, 494, 1400, 612]]
+      ink: худший 5.35 (jpg 3840), в выбранной ширине 5.35, средний фон 7.66, p1 5.82
+  ru70-en: 3 стр. × 77.8px, [[400, 92, 1000, 170], [400, 170, 1328, 248], [400, 248, 1058, 326]]
+      на небе: худший 3.67 (jpg 3840), в выбранной ширине 3.67, средний фон 5.86, p1 4.03
+      на холме: нет пикселей
+  contacts-en: 1 стр. × 77.8px, [[400, 92, 720, 170]]
+      на небе: худший 4.36 (jpg 3840), в выбранной ширине 4.36, средний фон 5.51, p1 4.65
+      на холме: нет пикселей
+
+## 1280x800: кадр landscape [1621, 912] px, object-position 50% 50%, ширины по DPR [1920, 3840]
+  name-ru: кегль 121.6px, прямоугольники [[58, 363, 1127, 449]]
+      ink: худший 5.22 (jpg 3840), в выбранной ширине 5.22, средний фон 7.3, p1 5.67
+  ru70-ru: 4 стр. × 57.6px, [[58, 84, 709, 142], [58, 142, 457, 199], [58, 199, 400, 257], [58, 257, 442, 314]]
+      на небе: худший 3.44 (jpg 3840), в выбранной ширине 3.44, средний фон 6.28, p1 3.68
+      на холме: нет пикселей
+  contacts-ru: 1 стр. × 57.6px, [[58, 84, 302, 142]]
+      на небе: худший 3.94 (webp 2560), в выбранной ширине 4.19, средний фон 5.9, p1 4.47
+      на холме: нет пикселей
+  name-en: кегль 121.6px, прямоугольники [[58, 363, 1010, 449]]
+      ink: худший 5.22 (jpg 3840), в выбранной ширине 5.22, средний фон 7.25, p1 5.65
+  ru70-en: 4 стр. × 57.6px, [[58, 84, 502, 142], [58, 142, 554, 199], [58, 199, 545, 257], [58, 257, 236, 314]]
+      на небе: худший 3.55 (jpg 3840), в выбранной ширине 3.55, средний фон 6.49, p1 3.87
+      на холме: нет пикселей
+  contacts-en: 1 стр. × 57.6px, [[58, 84, 294, 142]]
+      на небе: худший 3.94 (webp 2560), в выбранной ширине 4.19, средний фон 5.89, p1 4.46
+      на холме: нет пикселей
+
+######## 2. Экраны: запасной вариант — портрет на файлах 16:9, object-position 30% 50% (телефон) / 50% 50% (планшет)
+## 390x844: кадр landscape [1500, 844] px, object-position 30% 50%, ширины по DPR [3840]
+  name-ru: кегль 48px, прямоугольники [[20, 412, 197, 445], [20, 366, 255, 400]]
+      ink: худший 5.68 (jpg 3840), в выбранной ширине 5.68, средний фон 7.85, p1 6.07
+  name-en: кегль 48px, прямоугольники [[20, 412, 182, 445], [20, 366, 225, 400]]
+      ink: худший 5.96 (jpg 1920), в выбранной ширине 5.98, средний фон 7.85, p1 6.16
+
+## 768x1024: кадр landscape [2075, 1167] px, object-position 50% 50%, ширины по DPR [2560, 3840]
+  name-ru: кегль 80.6px, прямоугольники [[35, 518, 744, 575]] ПЕРЕПОЛНЕНИЕ
+      ink: худший 5.34 (webp 960), в выбранной ширине 5.39, средний фон 7.23, p1 5.8
+  ru70-ru: 3 стр. × 48.6px, [[35, 91, 648, 139], [35, 139, 607, 188], [35, 188, 359, 237]]
+      на небе: худший 3.38 (jpg 3840), в выбранной ширине 3.38, средний фон 4.24, p1 3.61
+      на холме: нет пикселей
+  contacts-ru: 1 стр. × 48.6px, [[35, 91, 241, 139]]
+      на небе: худший 3.5 (jpg 3840), в выбранной ширине 3.5, средний фон 4.08, p1 3.71
+      на холме: нет пикселей
+  name-en: кегль 80.6px, прямоугольники [[35, 518, 666, 575]]
+      ink: худший 5.34 (webp 960), в выбранной ширине 5.39, средний фон 7.27, p1 5.82
+  ru70-en: 3 стр. × 48.6px, [[35, 91, 693, 139], [35, 139, 592, 188], [35, 188, 185, 237]]
+      на небе: худший 3.15 (jpg 3840), в выбранной ширине 3.15, средний фон 4.31, p1 3.44
+
+######## 3. Зоны кадра 16:9 (координаты при ширине 1920, масштабируются), все форматы и ширины
+### field-3840.avif
+zone A-name-band [160,900,3680,1140]: L mean 0.448, lightest 0.930 rgb[247, 247, 247], darkest 0.275 rgb[91, 142, 234], p99 0.887
+    text ink #15203A: worst 5.00  mean-bg 7.66  p1 5.68
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.01
+zone B-small-text-left [160,940,2000,1140]: L mean 0.447, lightest 0.930 rgb[247, 247, 247], darkest 0.314 rgb[109, 151, 236], p99 0.887
+    text ink #15203A: worst 5.61  mean-bg 7.66  p1 5.88
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone C-phone-30pct [852,900,1852,1140]: L mean 0.416, lightest 0.930 rgb[247, 247, 247], darkest 0.310 rgb[106, 150, 237], p99 0.896
+    text ink #15203A: worst 5.54  mean-bg 7.18  p1 5.78
+    text paper #EEF1F3: worst 1.00  mean-bg 1.98  p1 1.01
+zone top-sky [0,0,1720,192]: L mean 0.230, lightest 0.382 rgb[123, 166, 247], darkest 0.175 rgb[51, 109, 233], p99 0.294
+    text ink #15203A: worst 3.47  mean-bg 4.31  p1 3.62
+    text paper #EEF1F3: worst 2.14  mean-bg 3.31  p1 2.69
+zone right-sky [2200,240,3400,480]: L mean 0.185, lightest 0.757 rgb[210, 227, 253], darkest 0.145 rgb[33, 97, 229], p99 0.352
+    text ink #15203A: worst 3.01  mean-bg 3.61  p1 3.15
+    text paper #EEF1F3: worst 1.15  mean-bg 3.94  p1 2.30
+### field-3840.webp
+zone A-name-band [160,900,3680,1140]: L mean 0.448, lightest 0.938 rgb[245, 248, 255], darkest 0.281 rgb[106, 143, 224], p99 0.888
+    text ink #15203A: worst 5.09  mean-bg 7.66  p1 5.68
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone B-small-text-left [160,940,2000,1140]: L mean 0.447, lightest 0.938 rgb[245, 248, 255], darkest 0.307 rgb[108, 149, 235], p99 0.888
+    text ink #15203A: worst 5.49  mean-bg 7.65  p1 5.89
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone C-phone-30pct [852,900,1852,1140]: L mean 0.416, lightest 0.938 rgb[245, 248, 255], darkest 0.303 rgb[106, 148, 236], p99 0.896
+    text ink #15203A: worst 5.43  mean-bg 7.17  p1 5.75
+    text paper #EEF1F3: worst 1.00  mean-bg 1.99  p1 1.01
+zone top-sky [0,0,1720,192]: L mean 0.230, lightest 0.386 rgb[116, 167, 255], darkest 0.176 rgb[50, 110, 231], p99 0.295
+    text ink #15203A: worst 3.48  mean-bg 4.30  p1 3.66
+    text paper #EEF1F3: worst 2.12  mean-bg 3.31  p1 2.69
+zone right-sky [2200,240,3400,480]: L mean 0.185, lightest 0.698 rgb[201, 219, 247], darkest 0.145 rgb[34, 97, 228], p99 0.353
+    text ink #15203A: worst 3.00  mean-bg 3.61  p1 3.17
+    text paper #EEF1F3: worst 1.24  mean-bg 3.94  p1 2.29
+### field-3840.jpg
+zone A-name-band [160,900,3680,1140]: L mean 0.447, lightest 0.934 rgb[246, 248, 247], darkest 0.266 rgb[90, 139, 234], p99 0.887
+    text ink #15203A: worst 4.86  mean-bg 7.65  p1 5.62
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.01
+zone B-small-text-left [160,940,2000,1140]: L mean 0.446, lightest 0.934 rgb[246, 248, 247], darkest 0.298 rgb[105, 147, 233], p99 0.888
+    text ink #15203A: worst 5.35  mean-bg 7.64  p1 5.82
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone C-phone-30pct [852,900,1852,1140]: L mean 0.415, lightest 0.934 rgb[246, 248, 247], darkest 0.291 rgb[104, 145, 233], p99 0.896
+    text ink #15203A: worst 5.24  mean-bg 7.16  p1 5.75
+    text paper #EEF1F3: worst 1.00  mean-bg 1.99  p1 1.01
+zone top-sky [0,0,1720,192]: L mean 0.229, lightest 0.396 rgb[121, 169, 254], darkest 0.163 rgb[47, 105, 228], p99 0.297
+    text ink #15203A: worst 3.28  mean-bg 4.29  p1 3.57
+    text paper #EEF1F3: worst 2.08  mean-bg 3.32  p1 2.67
+zone right-sky [2200,240,3400,480]: L mean 0.184, lightest 0.732 rgb[206, 224, 248], darkest 0.134 rgb[30, 92, 225], p99 0.353
+    text ink #15203A: worst 2.83  mean-bg 3.61  p1 3.10
+    text paper #EEF1F3: worst 1.18  mean-bg 3.95  p1 2.30
+### field-2560.avif
+zone A-name-band [107,600,2453,760]: L mean 0.448, lightest 0.937 rgb[248, 248, 246], darkest 0.285 rgb[95, 144, 237], p99 0.887
+    text ink #15203A: worst 5.15  mean-bg 7.66  p1 5.69
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone B-small-text-left [107,627,1333,760]: L mean 0.448, lightest 0.937 rgb[248, 248, 246], darkest 0.314 rgb[109, 151, 236], p99 0.888
+    text ink #15203A: worst 5.61  mean-bg 7.66  p1 5.88
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone C-phone-30pct [568,600,1235,760]: L mean 0.416, lightest 0.937 rgb[248, 248, 246], darkest 0.314 rgb[109, 151, 236], p99 0.897
+    text ink #15203A: worst 5.61  mean-bg 7.18  p1 5.81
+    text paper #EEF1F3: worst 1.00  mean-bg 1.98  p1 1.01
+zone top-sky [0,0,1147,128]: L mean 0.230, lightest 0.378 rgb[114, 166, 250], darkest 0.179 rgb[51, 111, 232], p99 0.293
+    text ink #15203A: worst 3.52  mean-bg 4.31  p1 3.67
+    text paper #EEF1F3: worst 2.17  mean-bg 3.31  p1 2.70
+zone right-sky [1467,160,2267,320]: L mean 0.185, lightest 0.717 rgb[200, 222, 255], darkest 0.151 rgb[35, 99, 231], p99 0.352
+    text ink #15203A: worst 3.09  mean-bg 3.61  p1 3.17
+    text paper #EEF1F3: worst 1.21  mean-bg 3.94  p1 2.30
+### field-2560.webp
+zone A-name-band [107,600,2453,760]: L mean 0.448, lightest 0.934 rgb[235, 251, 248], darkest 0.281 rgb[104, 143, 226], p99 0.889
+    text ink #15203A: worst 5.09  mean-bg 7.67  p1 5.71
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone B-small-text-left [107,627,1333,760]: L mean 0.448, lightest 0.934 rgb[235, 251, 248], darkest 0.317 rgb[111, 151, 238], p99 0.890
+    text ink #15203A: worst 5.65  mean-bg 7.66  p1 5.91
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone C-phone-30pct [568,600,1235,760]: L mean 0.417, lightest 0.934 rgb[235, 251, 248], darkest 0.319 rgb[109, 152, 238], p99 0.897
+    text ink #15203A: worst 5.68  mean-bg 7.18  p1 5.81
+    text paper #EEF1F3: worst 1.00  mean-bg 1.98  p1 1.01
+zone top-sky [0,0,1147,128]: L mean 0.230, lightest 0.392 rgb[115, 169, 255], darkest 0.182 rgb[52, 112, 233], p99 0.295
+    text ink #15203A: worst 3.57  mean-bg 4.31  p1 3.68
+    text paper #EEF1F3: worst 2.09  mean-bg 3.31  p1 2.69
+zone right-sky [1467,160,2267,320]: L mean 0.185, lightest 0.707 rgb[197, 221, 254], darkest 0.149 rgb[34, 99, 229], p99 0.352
+    text ink #15203A: worst 3.07  mean-bg 3.62  p1 3.19
+    text paper #EEF1F3: worst 1.22  mean-bg 3.94  p1 2.30
+### field-2560.jpg
+zone A-name-band [107,600,2453,760]: L mean 0.447, lightest 0.941 rgb[248, 249, 241], darkest 0.271 rgb[90, 141, 233], p99 0.887
+    text ink #15203A: worst 4.94  mean-bg 7.65  p1 5.64
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.01
+zone B-small-text-left [107,627,1333,760]: L mean 0.446, lightest 0.941 rgb[248, 249, 241], darkest 0.306 rgb[107, 149, 235], p99 0.887
+    text ink #15203A: worst 5.48  mean-bg 7.64  p1 5.84
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone C-phone-30pct [568,600,1235,760]: L mean 0.415, lightest 0.941 rgb[248, 249, 241], darkest 0.295 rgb[105, 146, 234], p99 0.896
+    text ink #15203A: worst 5.31  mean-bg 7.16  p1 5.75
+    text paper #EEF1F3: worst 1.00  mean-bg 1.99  p1 1.01
+zone top-sky [0,0,1147,128]: L mean 0.229, lightest 0.387 rgb[118, 167, 255], darkest 0.169 rgb[49, 107, 230], p99 0.296
+    text ink #15203A: worst 3.37  mean-bg 4.29  p1 3.60
+    text paper #EEF1F3: worst 2.12  mean-bg 3.32  p1 2.68
+zone right-sky [1467,160,2267,320]: L mean 0.184, lightest 0.714 rgb[201, 221, 255], darkest 0.136 rgb[31, 93, 226], p99 0.353
+    text ink #15203A: worst 2.86  mean-bg 3.61  p1 3.13
+    text paper #EEF1F3: worst 1.21  mean-bg 3.95  p1 2.30
+### field-1920.avif
+zone A-name-band [80,450,1840,570]: L mean 0.448, lightest 0.944 rgb[244, 250, 248], darkest 0.281 rgb[94, 143, 236], p99 0.887
+    text ink #15203A: worst 5.09  mean-bg 7.66  p1 5.71
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone B-small-text-left [80,470,1000,570]: L mean 0.447, lightest 0.944 rgb[244, 250, 248], darkest 0.323 rgb[111, 153, 237], p99 0.888
+    text ink #15203A: worst 5.74  mean-bg 7.65  p1 5.88
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone C-phone-30pct [426,450,926,570]: L mean 0.416, lightest 0.944 rgb[244, 250, 248], darkest 0.319 rgb[110, 152, 237], p99 0.896
+    text ink #15203A: worst 5.68  mean-bg 7.17  p1 5.84
+    text paper #EEF1F3: worst 1.00  mean-bg 1.99  p1 1.01
+zone top-sky [0,0,860,96]: L mean 0.230, lightest 0.369 rgb[112, 164, 250], darkest 0.185 rgb[53, 113, 234], p99 0.293
+    text ink #15203A: worst 3.62  mean-bg 4.31  p1 3.67
+    text paper #EEF1F3: worst 2.21  mean-bg 3.31  p1 2.70
+zone right-sky [1100,120,1700,240]: L mean 0.185, lightest 0.711 rgb[204, 220, 253], darkest 0.153 rgb[36, 100, 232], p99 0.352
+    text ink #15203A: worst 3.13  mean-bg 3.61  p1 3.17
+    text paper #EEF1F3: worst 1.22  mean-bg 3.94  p1 2.30
+### field-1920.webp
+zone A-name-band [80,450,1840,570]: L mean 0.448, lightest 0.954 rgb[240, 252, 255], darkest 0.282 rgb[103, 142, 234], p99 0.888
+    text ink #15203A: worst 5.10  mean-bg 7.67  p1 5.72
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone B-small-text-left [80,470,1000,570]: L mean 0.448, lightest 0.954 rgb[240, 252, 255], darkest 0.319 rgb[109, 152, 238], p99 0.890
+    text ink #15203A: worst 5.68  mean-bg 7.66  p1 5.89
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone C-phone-30pct [426,450,926,570]: L mean 0.417, lightest 0.954 rgb[240, 252, 255], darkest 0.319 rgb[109, 152, 238], p99 0.897
+    text ink #15203A: worst 5.68  mean-bg 7.18  p1 5.81
+    text paper #EEF1F3: worst 1.00  mean-bg 1.98  p1 1.01
+zone top-sky [0,0,860,96]: L mean 0.230, lightest 0.364 rgb[111, 162, 255], darkest 0.180 rgb[51, 111, 234], p99 0.292
+    text ink #15203A: worst 3.54  mean-bg 4.31  p1 3.68
+    text paper #EEF1F3: worst 2.23  mean-bg 3.31  p1 2.71
+zone right-sky [1100,120,1700,240]: L mean 0.185, lightest 0.711 rgb[191, 223, 255], darkest 0.154 rgb[38, 100, 232], p99 0.355
+    text ink #15203A: worst 3.13  mean-bg 3.62  p1 3.19
+    text paper #EEF1F3: worst 1.22  mean-bg 3.94  p1 2.29
+### field-1920.jpg
+zone A-name-band [80,450,1840,570]: L mean 0.447, lightest 0.946 rgb[247, 250, 243], darkest 0.271 rgb[97, 139, 237], p99 0.887
+    text ink #15203A: worst 4.94  mean-bg 7.65  p1 5.65
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.01
+zone B-small-text-left [80,470,1000,570]: L mean 0.446, lightest 0.946 rgb[247, 250, 243], darkest 0.306 rgb[107, 149, 235], p99 0.889
+    text ink #15203A: worst 5.48  mean-bg 7.64  p1 5.88
+    text paper #EEF1F3: worst 1.00  mean-bg 1.87  p1 1.02
+zone C-phone-30pct [426,450,926,570]: L mean 0.415, lightest 0.946 rgb[247, 250, 243], darkest 0.308 rgb[108, 149, 237], p99 0.896
+    text ink #15203A: worst 5.51  mean-bg 7.16  p1 5.78
+    text paper #EEF1F3: worst 1.00  mean-bg 1.99  p1 1.01
+zone top-sky [0,0,860,96]: L mean 0.229, lightest 0.388 rgb[119, 167, 255], darkest 0.169 rgb[49, 107, 230], p99 0.294
+    text ink #15203A: worst 3.37  mean-bg 4.29  p1 3.61
+    text paper #EEF1F3: worst 2.11  mean-bg 3.32  p1 2.69
+zone right-sky [1100,120,1700,240]: L mean 0.184, lightest 0.725 rgb[198, 224, 255], darkest 0.143 rgb[32, 96, 228], p99 0.352
+    text ink #15203A: worst 2.97  mean-bg 3.61  p1 3.14
+    text paper #EEF1F3: worst 1.19  mean-bg 3.95  p1 2.30
+### field-1280.avif
+zone A-name-band [53,300,1227,380]: L mean 0.448, lightest 0.974 rgb[245, 254, 253], darkest 0.284 rgb[95, 144, 235], p99 0.889
+    text ink #15203A: worst 5.14  mean-bg 7.66  p1 5.69
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone B-small-text-left [53,313,667,380]: L mean 0.447, lightest 0.957 rgb[242, 252, 255], darkest 0.325 rgb[109, 154, 238], p99 0.890
+    text ink #15203A: worst 5.78  mean-bg 7.65  p1 5.89
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone C-phone-30pct [284,300,617,380]: L mean 0.416, lightest 0.957 rgb[242, 252, 255], darkest 0.319 rgb[108, 152, 239], p99 0.900
+    text ink #15203A: worst 5.68  mean-bg 7.17  p1 5.81
+    text paper #EEF1F3: worst 1.00  mean-bg 1.99  p1 1.01
+zone top-sky [0,0,573,64]: L mean 0.230, lightest 0.381 rgb[109, 167, 255], darkest 0.188 rgb[55, 114, 234], p99 0.293
+    text ink #15203A: worst 3.66  mean-bg 4.31  p1 3.67
+    text paper #EEF1F3: worst 2.15  mean-bg 3.31  p1 2.70
+zone right-sky [733,80,1133,160]: L mean 0.185, lightest 0.705 rgb[199, 220, 255], darkest 0.153 rgb[36, 100, 232], p99 0.349
+    text ink #15203A: worst 3.13  mean-bg 3.61  p1 3.21
+    text paper #EEF1F3: worst 1.23  mean-bg 3.94  p1 2.32
+### field-1280.webp
+zone A-name-band [53,300,1227,380]: L mean 0.448, lightest 0.963 rgb[241, 254, 247], darkest 0.273 rgb[106, 140, 226], p99 0.888
+    text ink #15203A: worst 4.97  mean-bg 7.67  p1 5.71
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone B-small-text-left [53,313,667,380]: L mean 0.448, lightest 0.963 rgb[241, 254, 247], darkest 0.319 rgb[109, 152, 238], p99 0.886
+    text ink #15203A: worst 5.68  mean-bg 7.66  p1 5.83
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone C-phone-30pct [284,300,617,380]: L mean 0.417, lightest 0.963 rgb[241, 254, 247], darkest 0.320 rgb[109, 152, 240], p99 0.896
+    text ink #15203A: worst 5.69  mean-bg 7.19  p1 5.81
+    text paper #EEF1F3: worst 1.00  mean-bg 1.98  p1 1.01
+zone top-sky [0,0,573,64]: L mean 0.230, lightest 0.340 rgb[100, 157, 255], darkest 0.188 rgb[58, 113, 236], p99 0.292
+    text ink #15203A: worst 3.66  mean-bg 4.31  p1 3.68
+    text paper #EEF1F3: worst 2.37  mean-bg 3.31  p1 2.71
+zone right-sky [733,80,1133,160]: L mean 0.185, lightest 0.711 rgb[195, 222, 255], darkest 0.155 rgb[38, 100, 234], p99 0.349
+    text ink #15203A: worst 3.15  mean-bg 3.61  p1 3.19
+    text paper #EEF1F3: worst 1.22  mean-bg 3.94  p1 2.32
+### field-1280.jpg
+zone A-name-band [53,300,1227,380]: L mean 0.447, lightest 0.957 rgb[242, 252, 254], darkest 0.259 rgb[96, 137, 227], p99 0.886
+    text ink #15203A: worst 4.76  mean-bg 7.65  p1 5.64
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.01
+zone B-small-text-left [53,313,667,380]: L mean 0.446, lightest 0.957 rgb[242, 252, 254], darkest 0.314 rgb[109, 151, 235], p99 0.887
+    text ink #15203A: worst 5.60  mean-bg 7.64  p1 5.88
+    text paper #EEF1F3: worst 1.00  mean-bg 1.87  p1 1.02
+zone C-phone-30pct [284,300,617,380]: L mean 0.415, lightest 0.957 rgb[242, 252, 254], darkest 0.308 rgb[108, 149, 237], p99 0.897
+    text ink #15203A: worst 5.51  mean-bg 7.16  p1 5.78
+    text paper #EEF1F3: worst 1.00  mean-bg 1.99  p1 1.01
+zone top-sky [0,0,573,64]: L mean 0.229, lightest 0.361 rgb[106, 162, 255], darkest 0.175 rgb[51, 109, 232], p99 0.293
+    text ink #15203A: worst 3.46  mean-bg 4.29  p1 3.64
+    text paper #EEF1F3: worst 2.25  mean-bg 3.32  p1 2.70
+zone right-sky [733,80,1133,160]: L mean 0.184, lightest 0.679 rgb[187, 218, 255], darkest 0.146 rgb[35, 97, 230], p99 0.353
+    text ink #15203A: worst 3.02  mean-bg 3.61  p1 3.14
+    text paper #EEF1F3: worst 1.27  mean-bg 3.95  p1 2.30
+### field-960.avif
+zone A-name-band [40,225,920,285]: L mean 0.448, lightest 0.961 rgb[244, 252, 255], darkest 0.267 rgb[92, 139, 235], p99 0.887
+    text ink #15203A: worst 4.88  mean-bg 7.66  p1 5.71
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone B-small-text-left [40,235,500,285]: L mean 0.447, lightest 0.961 rgb[244, 252, 255], darkest 0.327 rgb[112, 154, 238], p99 0.890
+    text ink #15203A: worst 5.81  mean-bg 7.65  p1 5.91
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone C-phone-30pct [213,225,463,285]: L mean 0.416, lightest 0.961 rgb[244, 252, 255], darkest 0.321 rgb[112, 152, 238], p99 0.898
+    text ink #15203A: worst 5.71  mean-bg 7.17  p1 5.82
+    text paper #EEF1F3: worst 1.00  mean-bg 1.99  p1 1.01
+zone top-sky [0,0,430,48]: L mean 0.230, lightest 0.350 rgb[105, 159, 255], darkest 0.187 rgb[55, 114, 232], p99 0.293
+    text ink #15203A: worst 3.64  mean-bg 4.31  p1 3.67
+    text paper #EEF1F3: worst 2.31  mean-bg 3.31  p1 2.70
+zone right-sky [550,60,850,120]: L mean 0.184, lightest 0.661 rgb[189, 214, 255], darkest 0.155 rgb[38, 101, 231], p99 0.352
+    text ink #15203A: worst 3.15  mean-bg 3.61  p1 3.17
+    text paper #EEF1F3: worst 1.30  mean-bg 3.95  p1 2.30
+### field-960.webp
+zone A-name-band [40,225,920,285]: L mean 0.448, lightest 0.982 rgb[245, 255, 255], darkest 0.248 rgb[96, 135, 217], p99 0.889
+    text ink #15203A: worst 4.59  mean-bg 7.67  p1 5.71
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone B-small-text-left [40,235,500,285]: L mean 0.448, lightest 0.982 rgb[245, 255, 255], darkest 0.321 rgb[112, 152, 239], p99 0.889
+    text ink #15203A: worst 5.71  mean-bg 7.66  p1 5.89
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone C-phone-30pct [213,225,463,285]: L mean 0.416, lightest 0.982 rgb[245, 255, 255], darkest 0.317 rgb[111, 151, 238], p99 0.899
+    text ink #15203A: worst 5.65  mean-bg 7.17  p1 5.81
+    text paper #EEF1F3: worst 1.00  mean-bg 1.99  p1 1.01
+zone top-sky [0,0,430,48]: L mean 0.230, lightest 0.332 rgb[98, 155, 254], darkest 0.188 rgb[56, 114, 234], p99 0.295
+    text ink #15203A: worst 3.67  mean-bg 4.30  p1 3.68
+    text paper #EEF1F3: worst 2.42  mean-bg 3.31  p1 2.69
+zone right-sky [550,60,850,120]: L mean 0.185, lightest 0.741 rgb[189, 229, 255], darkest 0.154 rgb[53, 104, 212], p99 0.350
+    text ink #15203A: worst 3.14  mean-bg 3.61  p1 3.19
+    text paper #EEF1F3: worst 1.17  mean-bg 3.94  p1 2.31
+### field-960.jpg
+zone A-name-band [40,225,920,285]: L mean 0.447, lightest 0.967 rgb[244, 253, 255], darkest 0.274 rgb[96, 142, 228], p99 0.886
+    text ink #15203A: worst 4.99  mean-bg 7.65  p1 5.66
+    text paper #EEF1F3: worst 1.00  mean-bg 1.86  p1 1.02
+zone B-small-text-left [40,235,500,285]: L mean 0.446, lightest 0.967 rgb[244, 253, 255], darkest 0.319 rgb[110, 152, 238], p99 0.885
+    text ink #15203A: worst 5.69  mean-bg 7.64  p1 5.89
+    text paper #EEF1F3: worst 1.00  mean-bg 1.87  p1 1.02
+zone C-phone-30pct [213,225,463,285]: L mean 0.415, lightest 0.967 rgb[244, 253, 255], darkest 0.317 rgb[110, 151, 239], p99 0.897
+    text ink #15203A: worst 5.64  mean-bg 7.16  p1 5.82
+    text paper #EEF1F3: worst 1.00  mean-bg 1.99  p1 1.01
+zone top-sky [0,0,430,48]: L mean 0.229, lightest 0.338 rgb[102, 156, 255], darkest 0.181 rgb[53, 111, 234], p99 0.293
+    text ink #15203A: worst 3.55  mean-bg 4.29  p1 3.64
+    text paper #EEF1F3: worst 2.38  mean-bg 3.32  p1 2.70
+zone right-sky [550,60,850,120]: L mean 0.185, lightest 0.696 rgb[192, 220, 255], darkest 0.144 rgb[40, 98, 221], p99 0.351
+    text ink #15203A: worst 2.99  mean-bg 3.61  p1 3.17
+    text paper #EEF1F3: worst 1.24  mean-bg 3.95  p1 2.31

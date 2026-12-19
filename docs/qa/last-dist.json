@@ -1,0 +1,101 @@
+{
+  "dist": "dist",
+  "preview": true,
+  "items": [
+    {
+      "level": "ok",
+      "check": "mode",
+      "msg": "предпросмотр (относительные пути), base /site-v2/"
+    },
+    {
+      "level": "ok",
+      "check": "pages",
+      "msg": "все 10 обязательных файлов на месте"
+    },
+    {
+      "level": "ok",
+      "check": "links",
+      "msg": "локальных ссылок и ассетов проверено: 385, битых нет"
+    },
+    {
+      "level": "ok",
+      "check": "anchors",
+      "msg": "все #якоря ведут на существующие id"
+    },
+    {
+      "level": "ok",
+      "check": "preview",
+      "msg": "абсолютных путей «/…» нет (кроме 404.html, она живёт от base)"
+    },
+    {
+      "level": "ok",
+      "check": "preview",
+      "msg": "внутри JS/CSS нет строки «_app/» (переименование _app→app безопасно)"
+    },
+    {
+      "level": "ok",
+      "check": "seo",
+      "msg": "lang/canonical/hreflang/title проверены на 6 страницах"
+    },
+    {
+      "level": "error",
+      "check": "headings",
+      "msg": "en/projects/index.html: скачок уровня h1 → h3 (заголовок №2)"
+    },
+    {
+      "level": "error",
+      "check": "headings",
+      "msg": "ru/projects/index.html: скачок уровня h1 → h3 (заголовок №2)"
+    },
+    {
+      "level": "ok",
+      "check": "headings",
+      "msg": "единственный h1 и порядок уровней проверены"
+    },
+    {
+      "level": "ok",
+      "check": "a11y",
+      "msg": "alt, id, aria-ссылки, новые вкладки, индекс проектов проверены"
+    },
+    {
+      "level": "warn",
+      "check": "markers",
+      "msg": "en/index.html: 6 × [УТОЧНИТЬ] (допустимо только в характеристиках дрона)"
+    },
+    {
+      "level": "warn",
+      "check": "markers",
+      "msg": "index.html: 6 × [УТОЧНИТЬ] (допустимо только в характеристиках дрона)"
+    },
+    {
+      "level": "warn",
+      "check": "markers",
+      "msg": "ru/index.html: 6 × [УТОЧНИТЬ] (допустимо только в характеристиках дрона)"
+    },
+    {
+      "level": "ok",
+      "check": "words",
+      "msg": "поиск запрещённых слов выполнен (текст, словарь соседнего языка, атрибуты, бандлы)"
+    },
+    {
+      "level": "ok",
+      "check": "weight",
+      "msg": "главная до модели, экран 1920 (ноутбук, DPR 1): 1219.4 КБ (HTML 46.4 КБ, CSS+шрифты 150.4 КБ, JS 905.2 КБ, фон 117.1 КБ [sky-1920-d1a619d1.avif, hill-1920-178ad55e.webp]); после gzip ≈ 514.6 КБ"
+    },
+    {
+      "level": "ok",
+      "check": "weight",
+      "msg": "главная до модели, экран 3840 (4K или DPR 2): 1442.1 КБ (HTML 46.4 КБ, CSS+шрифты 150.4 КБ, JS 905.2 КБ, фон 339.8 КБ [sky-3840-96b52bb8.avif, hill-3840-137a45f2.webp]); после gzip ≈ 737.4 КБ"
+    },
+    {
+      "level": "warn",
+      "check": "weight",
+      "msg": "модели (.glb/.gltf) в dist нет — сцена на заглушке; проверка ≤ 3 МБ отложена"
+    },
+    {
+      "level": "warn",
+      "check": "weight",
+      "msg": "крупный чанк _app/scene-T0SxzBU9.js: 615.0 КБ (gzip 158.2 КБ)"
+    }
+  ]
+}

@@ -108,8 +108,12 @@ export function sunBackground(look: SunDiscLook, r: number): string {
 export class SunSprite {
   readonly el: HTMLDivElement;
   private key = '';
+  private sizeKey = '';
   private shown = false;
   private fadeTimer = 0;
+  /** Последние записанные значения: стиль пишется, только если строка изменилась. */
+  private lastTransform = '';
+  private lastOpacity = '';
 
   constructor(mount: HTMLElement) {
     const el = document.createElement('div');
@@ -123,6 +127,8 @@ export class SunSprite {
       height: '0',
       pointerEvents: 'none',
       opacity: '0',
+      // Свой слой композитора ~ (14 × 7 × 2)² ≈ 200×200 px: двигается transform,
+      // гаснет opacity — без раскладки и без перерисовки соседей.
       willChange: 'transform, opacity',
       contain: 'strict',
     } satisfies Partial<CSSStyleDeclaration>);
@@ -134,6 +140,7 @@ export class SunSprite {
   hide(): void {
     if (!this.shown) return;
     this.shown = false;
+    this.lastOpacity = '0';
     this.el.style.opacity = '0';
   }
 
@@ -142,18 +149,30 @@ export class SunSprite {
       this.hide();
       return;
     }
-    const H = at.r * HALO_RADII;
-    // Квантование: фон пересобирается при сдвиге цвета на ~1/255 или радиуса на 0,1 px.
-    const key = `${Math.round(at.r * 10)}|${look.rgb.map((v) => Math.round(v * 255)).join(',')}`;
+    // Радиус квантуется по 0,5 px: размер слоя, фон и сдвиг считаются от одного rq.
+    const rq = Math.max(0.5, Math.round(at.r * 2) / 2);
+    const H = rq * HALO_RADII;
     const s = this.el.style;
-    if (key !== this.key) {
-      this.key = key;
-      const size = `${(2 * H).toFixed(2)}px`;
+    // Размер слоя — только при смене радиуса на 0,5 px (раскладка одного элемента
+    // в contain: strict); цвет — квантование ~2/255 (перерисовка ~200×200 px).
+    const sizeKey = String(rq);
+    if (sizeKey !== this.sizeKey) {
+      this.sizeKey = sizeKey;
+      this.key = '';
+      const size = `${(2 * H).toFixed(1)}px`;
       s.width = size;
       s.height = size;
-      s.background = sunBackground(look, at.r);
     }
-    s.transform = `translate3d(${(at.x - H).toFixed(2)}px, ${(at.y - H).toFixed(2)}px, 0)`;
+    const key = `${sizeKey}|${look.rgb.map((v) => Math.round(v * 128)).join(',')}`;
+    if (key !== this.key) {
+      this.key = key;
+      s.background = sunBackground(look, rq);
+    }
+    const tr = `translate3d(${(at.x - H).toFixed(1)}px, ${(at.y - H).toFixed(1)}px, 0)`;
+    if (tr !== this.lastTransform) {
+      this.lastTransform = tr;
+      s.transform = tr;
+    }
     if (!this.shown) {
       // Появление — вместе с холстом фона (0,6 с); дальше прозрачность без задержки.
       s.transition = 'opacity 0.6s ease-out';
@@ -162,7 +181,11 @@ export class SunSprite {
         s.transition = '';
       }, 650);
     }
-    s.opacity = look.alpha.toFixed(3);
+    const op = look.alpha.toFixed(2);
+    if (op !== this.lastOpacity) {
+      this.lastOpacity = op;
+      s.opacity = op;
+    }
     this.shown = true;
   }
 

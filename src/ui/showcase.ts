@@ -7,9 +7,13 @@
  *   только класс is-active. Пользовательские свойства (--p, --explode) на элемент
  *   главы каждый кадр больше не пишутся: CSS их не читал, а наследуемое свойство
  *   заставляло пересчитывать стили всего поддерева главы (заявка сцены 01:00).
- * - Прокрутка в главах: html.is-chapter-scroll, пока идёт прокрутка (+150 мс) и
- *   сцена работает, — стекло без backdrop-filter, плотной заливкой той же плашки:
- *   размытие над холстами пересчитывалось каждый кадр холста (заявка сцены 01:00).
+ * - Прокрутка в главах: класс is-scrolling на АКТИВНОЙ главе и на шапке (не на
+ *   корне: переключение класса html пересчитывало стили всего документа), пока идёт
+ *   прокрутка (+150 мс) и сцена работает, — стекло без backdrop-filter, плотной
+ *   заливкой той же плашки: размытие над холстами пересчитывалось каждый кадр холста.
+ * - Геометрия глав (верх и высота в координатах документа) кэшируется: в кадре
+ *   прокрутки — только scrollY, без getBoundingClientRect (сброс — resize, высота
+ *   страницы, page:relayout, прокрутка ленты глав на телефоне).
  * - Модель или постер: глава получает is-live, когда сцена прислала кадр якорей
  *   с ready=true для неё (scene:hotspots); иначе видны постеры «собрано / в
  *   разборе» — без WebGL, до загрузки модели, в мягком режиме, при потере контекста.
@@ -56,8 +60,8 @@ const SNAP_WINDOW = 0.17;
 const SNAP_IDLE_MS = 220;
 /** Подпись «лишняя» столько кадров подряд — уходит в список под заголовком (и обратно). */
 const LIST_AFTER = 10;
-/** Класс корня на время прокрутки в главах и задержка его снятия. */
-const SCROLL_CLASS = 'is-chapter-scroll';
+/** Класс активной главы и шапки на время прокрутки в главах и задержка его снятия. */
+const SCROLL_CLASS = 'is-scrolling';
 const SCROLL_GLASS_MS = 150;
 
 interface Chapter {
@@ -163,14 +167,35 @@ export function initShowcase(): ShowcaseController | null {
   }
 
   /* ---------- прокрутка ---------- */
+  /** Геометрия глав в координатах документа (null — перечитать при следующем кадре). */
+  let geo: Array<{ top: number; height: number; left: number; right: number }> | null = null;
+  const readGeo = () => {
+    const sy = window.scrollY;
+    geo = chapters.map((c) => {
+      const r = c.el.getBoundingClientRect();
+      return { top: r.top + sy, height: r.height, left: r.left, right: r.right };
+    });
+    return geo;
+  };
+  const dropGeo = () => (geo = null);
   const measure = () => {
     const vh = window.innerHeight;
     const mid = vh / 2;
     const midX = window.innerWidth / 2;
+    const sy = window.scrollY;
+    const g = geo ?? readGeo();
     let next: Chapter | null = null;
     let progress = 0;
-    for (const c of chapters) {
-      const r = c.el.getBoundingClientRect();
+    for (let i = 0; i < chapters.length; i++) {
+      const c = chapters[i]!;
+      const gi = g[i]!;
+      const r = {
+        top: gi.top - sy,
+        height: gi.height,
+        bottom: gi.top - sy + gi.height,
+        left: gi.left,
+        right: gi.right,
+      };
       // Прогресс главы: 0 — верх главы у верха окна, 1 — низ главы у низа окна.
       const span = Math.max(1, r.height - vh);
       const p = clamp01(-r.top / span);
@@ -250,16 +275,26 @@ export function initShowcase(): ShowcaseController | null {
     glideTo(next);
   });
 
-  // Стекло без размытия на время прокрутки в главах (над холстами сцены).
-  const root = document.documentElement;
+  // Стекло без размытия на время прокрутки в главах (над холстами сцены): класс —
+  // на активной главе и шапке (узкие поддеревья), не на корне документа.
+  const headerEl = document.querySelector<HTMLElement>('.site-header');
   let scrollGlass = 0;
+  let marked: HTMLElement[] = [];
+  const unmark = () => {
+    for (const el of marked) el.classList.remove(SCROLL_CLASS);
+    marked = [];
+  };
   const markScrolling = () => {
     if (!handle || !active || motion.reduced) return;
-    if (!scrollGlass) root.classList.add(SCROLL_CLASS);
+    if (marked[0] !== active.el) {
+      unmark();
+      marked = headerEl ? [active.el, headerEl] : [active.el];
+      for (const el of marked) el.classList.add(SCROLL_CLASS);
+    }
     clearTimeout(scrollGlass);
     scrollGlass = window.setTimeout(() => {
       scrollGlass = 0;
-      root.classList.remove(SCROLL_CLASS);
+      unmark();
     }, SCROLL_GLASS_MS);
   };
 
@@ -280,13 +315,25 @@ export function initShowcase(): ShowcaseController | null {
     'resize',
     () => {
       labelSize.clear(); // размер шрифта подписей зависит от окна
+      dropGeo();
+      dropObstacles();
       onScroll();
     },
     { passive: true },
   );
-  document
-    .querySelector('[data-chapters]')
-    ?.addEventListener('scroll', onScroll, { passive: true });
+  // Лента глав на телефоне: левый/правый край глав меняются её прокруткой.
+  document.querySelector('[data-chapters]')?.addEventListener(
+    'scroll',
+    () => {
+      dropGeo();
+      onScroll();
+    },
+    { passive: true },
+  );
+  // Высота страницы (постеры, шрифты, индекс) и перекладка после resize.
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(dropGeo).observe(document.body);
+  addEventListener('page:relayout', dropGeo);
+  addEventListener('load', dropGeo, { once: true });
   measure();
 
   /* ---------- якоря модели ---------- */
@@ -346,22 +393,37 @@ export function initShowcase(): ShowcaseController | null {
   const toRect = (r: DOMRect): Rect => ({ x: r.left, y: r.top, w: r.width, h: r.height });
 
   const hideLabel = (el: HTMLElement) => {
-    el.style.opacity = '0';
-    el.classList.remove('is-on');
+    setStyle(el, 'opacity', '0');
+    if (el.classList.contains('is-on')) el.classList.remove('is-on');
   };
 
   const setListed = (c: Chapter, id: string, on: boolean) =>
     c.parts.get(id)?.classList.toggle('is-listed', on);
 
+  /**
+   * Препятствия подписей (шапка, плашка главы, рейка) в координатах окна: читаются
+   * из DOM, только когда сменились прокрутка, глава или окно — кадры якорей в покое
+   * (поворот модели) не заставляют пересчитывать раскладку.
+   */
+  let obst: { key: string; top: number; list: Rect[] } | null = null;
+  const dropObstacles = () => (obst = null);
+  const obstaclesOf = (c: Chapter) => {
+    const key = `${c.id}|${window.scrollY}|${window.innerWidth}|${window.innerHeight}|${headerEl?.className ?? ''}`;
+    if (obst && obst.key === key) return obst;
+    const top = (header?.getBoundingClientRect().bottom ?? 0) + 8;
+    const list: Rect[] = [];
+    const text = c.el.querySelector<HTMLElement>('.chapter__text');
+    if (text) list.push(toRect(text.getBoundingClientRect()));
+    const rr = rail?.getBoundingClientRect();
+    if (rr && rr.width > 0) list.push(toRect(rr));
+    obst = { key, top, list };
+    return obst;
+  };
+
   const placeLabels = (c: Chapter, f: HotspotsFrame) => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const top = (header?.getBoundingClientRect().bottom ?? 0) + 8;
-    const obstacles: Rect[] = [];
-    const text = c.el.querySelector<HTMLElement>('.chapter__text');
-    if (text) obstacles.push(toRect(text.getBoundingClientRect()));
-    const rr = rail?.getBoundingClientRect();
-    if (rr && rr.width > 0) obstacles.push(toRect(rr));
+    const { top, list: obstacles } = obstaclesOf(c);
     const bounds = { x: 8, y: top, w: vw - 16, h: vh - top - 8 };
     // Скрытые сценой якоря (hidden, v6) и фаза поворота — без меток.
     const shown = inTurn(c.p)
@@ -390,11 +452,13 @@ export function initShowcase(): ShowcaseController | null {
         hideLabel(el);
         continue;
       }
-      el.style.transform = `translate3d(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px, 0)`;
-      el.style.setProperty('--dy', `${at.dy.toFixed(0)}px`);
-      el.classList.toggle('is-left', !at.right);
-      el.style.opacity = pt.opacity.toFixed(3);
-      el.classList.toggle('is-on', pt.opacity > 0.05);
+      // Только изменившиеся значения: запись того же стиля тоже инвалидирует стиль.
+      setStyle(el, 'transform', `translate3d(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px, 0)`);
+      setStyle(el, '--dy', `${at.dy.toFixed(0)}px`);
+      if (el.classList.contains('is-left') !== !at.right) el.classList.toggle('is-left', !at.right);
+      setStyle(el, 'opacity', pt.opacity.toFixed(2));
+      if (el.classList.contains('is-on') !== pt.opacity > 0.05)
+        el.classList.toggle('is-on', pt.opacity > 0.05);
     }
     c.hotspots.forEach((el, id) => {
       if (!seen.has(id)) hideLabel(el);
@@ -509,4 +573,9 @@ export function initShowcase(): ShowcaseController | null {
       });
     },
   };
+}
+
+/** Записать свойство стиля, только если значение изменилось. */
+function setStyle(el: HTMLElement, prop: string, value: string): void {
+  if (el.style.getPropertyValue(prop) !== value) el.style.setProperty(prop, value);
 }

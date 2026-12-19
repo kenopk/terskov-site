@@ -18,6 +18,9 @@
  * прозрачность — frame.opacity от сцены (близость). Подложка чипа —
  * полупрозрачная (callouts.style.opacity из конфига → --chip-alpha), без blur.
  * Позиции — только transform.
+ * Кадры подписей приходят каждый кадр висения дрона: препятствия (шапка, строки
+ * имени) читаются из DOM, только когда сменились прокрутка, окно, класс шапки или
+ * фаза входа имени; стили чипов пишутся, только если значение изменилось.
  */
 import { T } from '../motion/env';
 import type { CalloutPoint, CalloutsFrame, DroneRect } from '../scene-api';
@@ -68,6 +71,19 @@ export function createCallouts(box: HTMLElement): CalloutsController {
     return s;
   };
 
+  /** Кэш чтений DOM для кадра подписей (см. шапку файла). */
+  let cache: { key: string; at: number; top: number; obstacles: Rect[] } | null = null;
+  const html = document.documentElement;
+  function layoutReads(): { top: number; obstacles: Rect[] } {
+    const key = `${window.scrollY}|${window.innerWidth}|${window.innerHeight}|${header?.className ?? ''}|${html.classList.contains('intro-done')}`;
+    const now = performance.now();
+    // Раз в секунду — всё равно перечитать (шрифты, смена языка без remeasure).
+    if (cache && cache.key === key && now - cache.at < 1000) return cache;
+    const top = (header?.getBoundingClientRect().bottom ?? 0) + CHIP_GAP;
+    cache = { key, at: now, top, obstacles: obstacles() };
+    return cache;
+  }
+
   /** Препятствия в координатах окна: строки текста имени и остальные data-scene-avoid. */
   function obstacles(): Rect[] {
     const out: Rect[] = [];
@@ -94,6 +110,7 @@ export function createCallouts(box: HTMLElement): CalloutsController {
 
   function attach(): void {
     anchored = true;
+    cache = null;
     box.classList.add('is-anchored');
     sizes.clear();
   }
@@ -116,9 +133,9 @@ export function createCallouts(box: HTMLElement): CalloutsController {
   }
 
   function place(el: HTMLElement, x: number, y: number, i: number, n: number): void {
-    el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-    el.style.setProperty('--i', String(i));
-    el.style.setProperty('--ri', String(n - 1 - i));
+    setStyle(el, 'transform', `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`);
+    setStyle(el, '--i', String(i));
+    setStyle(el, '--ri', String(n - 1 - i));
   }
 
   return {
@@ -126,14 +143,14 @@ export function createCallouts(box: HTMLElement): CalloutsController {
       if (!frame.active || frame.opacity <= 0.01) {
         if (anchored) {
           setNear(false);
-          box.style.opacity = String(Math.max(0, frame.opacity));
+          setStyle(box, 'opacity', String(Math.max(0, frame.opacity)));
         }
         return;
       }
       const rect = frame.rect ?? boundsOf(frame.points);
       if (!rect) return;
       if (!anchored) attach();
-      box.style.opacity = String(Math.min(1, frame.opacity));
+      setStyle(box, 'opacity', String(Math.min(1, frame.opacity)));
 
       const vw = window.innerWidth;
       const vh = window.innerHeight;
@@ -143,13 +160,14 @@ export function createCallouts(box: HTMLElement): CalloutsController {
 
       // Границы: ниже шапки, в окне с полями. Препятствия: строки имени (по тексту,
       // не по блоку h1) и плашка героя — чипы в них не заходят никогда (QA-3 П1-2).
-      const top = (header?.getBoundingClientRect().bottom ?? 0) + CHIP_GAP;
+      const reads = layoutReads();
+      const top = reads.top;
       const margin = Math.min(24, vw * 0.04);
       const layout = placeChips({
         drone: { x: rect.x, y: rect.y, w: rect.width, h: rect.height },
         sizes: items.map(size),
         hasNote: Boolean(note),
-        obstacles: obstacles(),
+        obstacles: reads.obstacles,
         bounds: { x: margin, y: top, w: vw - 2 * margin, h: vh - top - margin },
         mode: screen === 'phone' ? 'row' : 'column',
         gap: CHIP_GAP,
@@ -165,8 +183,8 @@ export function createCallouts(box: HTMLElement): CalloutsController {
         if (el !== note) shown.push(el);
         place(el, at.x, at.y, order++, visible);
       });
-      chips.forEach((el) => el.classList.toggle('is-placed', shown.includes(el)));
-      note?.classList.toggle('is-placed', layout[items.length - 1] != null && Boolean(note));
+      chips.forEach((el) => setClass(el, 'is-placed', shown.includes(el)));
+      if (note) setClass(note, 'is-placed', layout[items.length - 1] != null);
       // Появление — со следующего кадра, чтобы переход начался с позиции, а не с нуля.
       if (!near) requestAnimationFrame(() => setNear(true));
     },
@@ -185,6 +203,7 @@ export function createCallouts(box: HTMLElement): CalloutsController {
     },
     remeasure() {
       sizes.clear();
+      cache = null;
     },
   };
 }
@@ -197,4 +216,13 @@ function boundsOf(points: CalloutPoint[]): DroneRect | null {
   const x = Math.min(...xs);
   const y = Math.min(...ys);
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
+/** Записать свойство стиля, только если значение изменилось. */
+function setStyle(el: HTMLElement, prop: string, value: string): void {
+  if (el.style.getPropertyValue(prop) !== value) el.style.setProperty(prop, value);
+}
+
+function setClass(el: HTMLElement, name: string, on: boolean): void {
+  if (el.classList.contains(name) !== on) el.classList.toggle(name, on);
 }

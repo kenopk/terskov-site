@@ -40,6 +40,11 @@ import { MOON_DIR } from './terrain-model.ts';
 import { droneLighting, type DroneLighting } from './lighting.ts';
 import { applyEnvFallback } from './fallback.ts';
 import { placeSun, SunSprite, sunDiscLook } from './sun-sprite.ts';
+
+/** Флаг замера ?nosun (ставит каркас в html[data-perf], src/lib/debug-flags.ts). */
+const noSunFlag = (): boolean =>
+  typeof document !== 'undefined' &&
+  (document.documentElement.dataset.perf ?? '').split(' ').includes('nosun');
 import { Governor, frameDue, QUALITY, type Quality } from '../perf.ts';
 import {
   DOME_FRAG,
@@ -339,7 +344,9 @@ export function initEnvironment(
     }
     dome = flowMesh = echelonMesh = terrain = particles = null;
     const defines = featureDefines(def, Q);
-    const wantSun = !def.features.flow && !def.features.echelon && def.features.physicalSky;
+    // ?nosun (html[data-perf~='nosun']): диск снова рисует шейдер, DOM-слоя нет — для замера.
+    const wantSun =
+      !noSunFlag() && !def.features.flow && !def.features.echelon && def.features.physicalSky;
     if (wantSun && !sun) sun = new SunSprite(mount);
     else if (!wantSun && sun) {
       sun.destroy();
@@ -570,6 +577,10 @@ export function initEnvironment(
         (particleU.uColor?.value as Vector3).set(...a.lineColor);
         (particleU.uSize as IUniform).value = 34 * dpr * scale;
       }
+      // Сначала чтения DOM (маска имени/плашек), потом запись стиля солнца: иначе
+      // getBoundingClientRect после записи заставлял пересчитать стили в кадре.
+      if (flowMesh) writeFlow(a, yaw);
+      if (dome) writeTextMask();
       if (sun) {
         sunView.set(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).transformDirection(camera.matrixWorldInverse);
         const P = camera.projectionMatrix.elements;
@@ -579,8 +590,6 @@ export function initEnvironment(
           canvas.style.opacity !== '0',
         );
       }
-      if (flowMesh) writeFlow(a, yaw);
-      if (dome) writeTextMask();
       if (echelonMesh) {
         const buf = renderer.getDrawingBufferSize(new Vector2());
         (echelonU.uRes?.value as Vector2).copy(buf);
@@ -638,25 +647,42 @@ export function initEnvironment(
    * под ним звёзды гаснут, лучи ×0,25 (дизайнер Б: textMask, контраст имени).
    */
   const textRect = new Vector4();
-  /** Прямоугольник имени в координатах документа (по последнему чтению; сброс при resize). */
-  let textDoc: { top: number; bottom: number } | null = null;
+  /**
+   * Прямоугольник имени в координатах документа (по последнему чтению; сброс при
+   * resize). DOM читается не чаще раза в TEXT_READ_MS: между чтениями прямоугольник
+   * в окне = документный − scrollY (без getBoundingClientRect в кадре фона).
+   */
+  let textDoc: { left: number; right: number; top: number; bottom: number; at: number } | null =
+    null;
+  let textMissAt = -1e9;
+  const TEXT_READ_MS = 400;
   const bufSize = new Vector2();
   function writeTextMask(): void {
     const u = uniforms.uTextRect?.value as Vector4 | undefined;
     if (!u) return;
+    const top = window.scrollY;
+    const now = performance.now();
     // Имя далеко от окна (главы, контакты) — не читать DOM: getBoundingClientRect
     // в кадре прокрутки заставляет браузер пересчитать раскладку (QA-4 П2-6).
-    const top = window.scrollY;
     if (textDoc && (textDoc.bottom - top < -height || textDoc.top - top > 2 * height)) {
       u.set(-1e4, -1e4, -1e4, -1e4);
       return;
     }
-    rectOf('[data-env-text]', textRect);
-    textDoc = textRect.x < -9e3 ? null : { top: textRect.y + top, bottom: textRect.w + top };
-    if (textRect.x < -9e3) {
+    if (!textDoc && now - textMissAt < TEXT_READ_MS) {
       u.set(-1e4, -1e4, -1e4, -1e4);
       return;
     }
+    if (!textDoc || now - textDoc.at > TEXT_READ_MS) {
+      rectOf('[data-env-text]', textRect);
+      if (textRect.x < -9e3) {
+        textDoc = null;
+        textMissAt = now;
+        u.set(-1e4, -1e4, -1e4, -1e4);
+        return;
+      }
+      textDoc = { left: textRect.x, right: textRect.z, top: textRect.y + top, bottom: textRect.w + top, at: now };
+    }
+    textRect.set(textDoc.left, textDoc.top - top, textDoc.right, textDoc.bottom - top);
     renderer.getDrawingBufferSize(bufSize);
     const sx = bufSize.x / width;
     const sy = bufSize.y / height;

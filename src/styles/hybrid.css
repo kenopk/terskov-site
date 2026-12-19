@@ -14,14 +14,17 @@
  */
 
 /* ---------- основа ---------- */
-/* Альфа стекла меняется по фазе неба (html[data-sky], src/ui/rail.ts) плавно, 600 мс. */
+/* Альфа стекла меняется по фазе неба (html[data-sky], src/ui/rail.ts). Раньше —
+   transition зарегистрированного НАСЛЕДУЕМОГО --glass-alpha на html: 600 мс каждой
+   смены фазы браузер пересчитывал стили всего документа в каждом кадре. Теперь
+   значение меняется сразу, а плавно (background-color) — только у плашек шапки. */
 @property --glass-alpha {
   syntax: '<number>';
   inherits: true;
   initial-value: 0.72;
 }
-html {
-  transition: --glass-alpha 0.6s var(--ease-glide, ease);
+.site-header__plate {
+  transition: background-color 0.6s var(--ease-glide, ease);
 }
 html {
   color-scheme: dark;
@@ -62,6 +65,12 @@ body {
 html[data-sky='night'] .stage__env::before,
 html[data-sky='dawn'] .stage__env::after {
   opacity: 1;
+}
+/* Под непрозрачным холстом WebGL-фона слои фаз не видны — не держать их (лишний
+   полноэкранный слой композитора и переход прозрачности при каждой смене фазы). */
+html[data-scene-env-state='webgl'] .stage__env::before,
+html[data-scene-env-state='webgl'] .stage__env::after {
+  display: none;
 }
 
 /* ---------- кнопки ---------- */
@@ -916,6 +925,12 @@ html[data-scene='static'] .sheet__paper {
   translate: calc(var(--hotspot-ring-size, 14px) / -2) -50%;
   transition: opacity 0.2s linear;
 }
+/* Подписи и чипы двигаются transform каждый кадр модели/дрона: свой небольшой слой,
+   иначе каждый сдвиг перерисовывал область в общем слое поверх холстов. */
+.chapter.is-active.has-anchors .hotspot.is-on,
+html[data-scene='webgl'] .callouts.is-anchored.is-near :is(.callout, .callouts__note).is-placed {
+  will-change: transform;
+}
 /* Раскладка без наложений (src/ui/place.ts): подпись слева от кольца и/или на строку
    выше-ниже (--dy); кольцо всегда на якоре. */
 .chapter.has-anchors .hotspot.is-left {
@@ -1083,26 +1098,35 @@ html[data-scene='static'] .sheet__paper {
 }
 /* Стекло главы «конденсируется» при входе (motion S5, F6): clip-path + прозрачность;
    backdrop-filter статичен (не анимируется — дорого). */
+/* Появление плашки — только opacity и scale (композитор). Было clip-path 0,9 с:
+   перерисовка плашки с размытием в каждом кадре входа в главу. Скругление —
+   статичный clip-path (не анимируется). */
 .js .chapter__text.plate {
   opacity: 0;
-  clip-path: inset(6% 6% 6% 6% round var(--radius-plate));
+  scale: 0.94;
+  clip-path: inset(0 round var(--radius-plate));
   transition:
     opacity 0.6s var(--ease-lift),
-    clip-path 0.9s var(--ease-thrust, var(--ease-lift));
+    scale 0.9s var(--ease-thrust, var(--ease-lift));
 }
 .js .chapter.is-active .chapter__text.plate,
 .js .chapter:focus-within .chapter__text.plate {
   opacity: 1;
-  clip-path: inset(0 round var(--radius-plate));
+  scale: none;
 }
-/* Прокрутка через главы (html.is-chapter-scroll, src/ui/showcase.ts; заявка сцены 01:00):
+/* Прокрутка через главы (.is-scrolling на активной главе и шапке, src/ui/showcase.ts):
    размытие над холстами пересчитывалось каждый кадр холста — на время прокрутки стекло
    той же плашки становится плотной заливкой без backdrop-filter, через 150 мс после
-   остановки размытие возвращается. */
-html.is-chapter-scroll :is(.plate, .site-header__plate, [data-glass]) {
+   остановки размытие возвращается. Класс — на узких элементах, не на html: смена
+   класса корня пересчитывала стили всего документа дважды за каждый жест. */
+.chapter.is-scrolling :is(.plate, [data-glass]),
+.site-header.is-scrolling .site-header__plate {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   background: rgb(var(--glass-rgb) / var(--_ga-solid));
+}
+.site-header.is-scrolling .site-header__plate {
+  transition: none;
 }
 /* Блик-«конденсат» (glass.sheen) один раз пробегает по стеклу при появлении. */
 .chapter__text.plate::before {
@@ -1612,6 +1636,7 @@ html[data-motion='soft'] .chapter__poster {
 }
 html[data-motion='soft'] .chapter__text.plate {
   clip-path: none !important;
+  scale: none !important;
 }
 html[data-motion='soft'] .js .chapter__text > *,
 html[data-motion='soft'] .chapter__text > *,
@@ -1640,6 +1665,9 @@ html[data-motion='soft'] .chapter .hotspot {
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.22s var(--ease-tap);
+}
+/* Свой слой — только пока кадр показан (иначе постоянный слой 380×253 над страницей). */
+.pindex__peek.is-on {
   will-change: transform;
 }
 html:not(.js) .pindex__peek {
@@ -1985,4 +2013,30 @@ html:not([data-motion='soft']) .pcard:hover .pcard__poster {
   .pcard:hover .pcard__poster:not(.pcard__poster--exploded) {
     opacity: 1;
   }
+}
+
+/* ---------- флаги замера производительности (src/lib/debug-flags.ts) ---------- */
+/* Только из адресной строки: ?noglass ?noheaderfx ?nobgfx (?nosun — в сцене). В
+   интерфейс не входят; html[data-perf] ставится один раз при загрузке. */
+html[data-perf~='noglass'] :is(.plate, .site-header__plate, .motion-hint, .menu, [data-glass]) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: rgb(var(--glass-rgb) / var(--_ga-solid, 0.9)) !important;
+}
+html[data-perf~='noheaderfx'] .site-header {
+  transition: none !important;
+  translate: none !important;
+}
+html[data-perf~='nobgfx'] .stage__env::before,
+html[data-perf~='nobgfx'] .stage__env::after,
+html[data-perf~='nobgfx'] .page--projects::before {
+  display: none !important;
+}
+html[data-perf~='nobgfx'] :is(.sheet__paper, .chapter__poster, .hero__still) {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  filter: none !important;
+}
+html[data-perf~='nobgfx'] .site-footer {
+  background: rgb(var(--glass-rgb) / 0.92) !important;
 }

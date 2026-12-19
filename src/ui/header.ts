@@ -17,6 +17,7 @@
 import { motion } from '../motion/env';
 import { getLenis } from '../motion/smooth';
 import { headerHidden, headingNudge, type Span } from './page-math';
+import { perfFlag } from '../lib/debug-flags';
 
 const BIG = '.hero__name, .odo, .section-title';
 const IDLE_MS = 200;
@@ -27,6 +28,8 @@ const GAP = 16;
 export function initHeader(): void {
   const header = document.querySelector<HTMLElement>('.site-header');
   if (!header) return;
+  // ?noheaderfx — шапка неподвижна (замер: без обработчиков прокрутки и докрутки).
+  if (perfFlag('noheaderfx')) return;
   const menu = document.querySelector<HTMLElement>('[data-menu]');
   const plates = Array.from(header.querySelectorAll<HTMLElement>('.site-header__plate'));
 

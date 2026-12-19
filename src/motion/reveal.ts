@@ -202,10 +202,12 @@ function scanHeadingTl(el: HTMLElement): gsap.core.Timeline {
     const dur = SC.heading.duration * k();
     tl.to(state, { s: 100, duration: dur, ease: SC.line.ease, onUpdate: paint }, at)
       .fromTo(line, { y: SC.heading.riseFrom }, { y: 0, duration: dur, ease: SC.rise.ease }, at)
+      // Луч едет transform-ом (x в px ширины строки, считается при старте), не left:
+      // left в каждом кадре — пересчёт раскладки строки.
       .fromTo(
         beam,
-        { left: '0%', opacity: 1 },
-        { left: '100%', duration: dur, ease: SC.line.ease },
+        { x: 0, opacity: 1 },
+        { x: () => holder.clientWidth, duration: dur, ease: SC.line.ease },
         at,
       )
       .to(beam, { opacity: 0, duration: SC.line.fadeOut, ease: 'none' }, at + dur - 0.05);

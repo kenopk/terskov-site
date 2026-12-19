@@ -27,6 +27,8 @@ import { initRail } from './ui/rail';
 import { initResizeAnchor } from './ui/resize-anchor';
 import { initShowcase } from './ui/showcase';
 import { initOdometers } from './motion/odometer';
+import { applyPerfFlags } from './lib/debug-flags';
+import { createDebugHud } from './scene/debug-hud';
 
 /** Фон для строки прелоадера: фото (размер и формат) или пресет окружения WebGL/CSS. */
 function bgSignal(): Promise<{ w: number; h: number; fmt: string } | { env: string } | null> {
@@ -117,6 +119,10 @@ const hooks: SwitchHooks = { beforeSwap: finishReveals };
 function boot(): void {
   const html = document.documentElement;
   html.classList.add('js');
+  // Флаги замера (?nosun ?noglass ?noheaderfx ?nobgfx) — один раз, до инициализаций.
+  safe('perfFlags', () => applyPerfFlags(html));
+  // ?debug=fps: HUD и без сцены (?scene=off) — сцена, если запустится, добавит свои строки.
+  safe('debugHud', () => void createDebugHud());
   const data = readPageData();
   if (!data) return; // корень и 404 обходятся без клиентского кода
 

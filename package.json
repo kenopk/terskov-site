@@ -35,7 +35,7 @@
     "test:scene": "node --experimental-strip-types src/scene/test/run.mjs && node --experimental-strip-types src/scene/test/env.mjs",
     "demo:env": "node docs/scene/env-demo/build.mjs",
     "check": "npm run validate && npm run typecheck && npm run lint && npm run build && npm run test:static && npm run test:ui",
-    "test:ui": "node --experimental-strip-types --test tests/unit/place.test.ts tests/unit/page-math.test.ts"
+    "test:ui": "node --experimental-strip-types --test tests/unit/place.test.ts tests/unit/page-math.test.ts tests/unit/debug-flags.test.ts"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

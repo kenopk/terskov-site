@@ -41,10 +41,18 @@ export function initIndexPeek(): void {
     let tx = 0;
     let ty = 0;
     let raf = 0;
-    const size = () => ({ w: box.offsetWidth, h: box.offsetHeight });
+    // Размер кадра читается один раз (и после resize): offsetWidth после записи
+    // transform в tick заставлял пересчитывать раскладку на каждом pointermove.
+    let sized: { w: number; h: number } | null = null;
+    const size = () => (sized ??= { w: box.offsetWidth, h: box.offsetHeight });
+    addEventListener('resize', () => (sized = null), { passive: true });
 
+    let painted = '';
     const paint = () => {
-      box.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      const t = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      if (t === painted) return;
+      painted = t;
+      box.style.transform = t;
     };
     const tick = () => {
       raf = 0;

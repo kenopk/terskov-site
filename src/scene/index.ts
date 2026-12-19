@@ -61,7 +61,13 @@ import { loadDroneModel, type DroneModel } from './model.ts';
 import { SkyEnvBaker, initEnvironment, type EnvironmentHandle } from './environment/index.ts';
 import { Governor, detectGpu, machineQuality } from './perf.ts';
 import { createDebugHud } from './debug-hud.ts';
-import { Showcase, measureShowcaseZone } from './showcase.ts';
+import {
+  MODEL_READY_EVENT,
+  Showcase,
+  measureShowcaseZone,
+  type HotspotsFrameV6,
+  type ModelReadyDetail,
+} from './showcase.ts';
 import {
   ALTITUDE_EVENT,
   CALLOUTS_EVENT,
@@ -87,6 +93,8 @@ export {
   PROJECT_READY_EVENT,
 } from './types.ts';
 export { ENV_LOST_EVENT, ENV_READY_EVENT } from './environment/index.ts';
+export { MODEL_READY_EVENT } from './showcase.ts';
+export type { HotspotsFrameV6, HotspotPointV6, ModelReadyDetail } from './showcase.ts';
 
 const DEG = Math.PI / 180;
 
@@ -386,7 +394,10 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   let heroFit = 1;
   let lastScrollAt = 0;
   let showcaseDirty = false;
-  let lastHotspots: HotspotsFrame | null = null;
+  let lastHotspots: HotspotsFrameV6 | null = null;
+  /** Дрон в главах-витринах: 0 — на позе секции, 1 — ушёл из кадра модели (сглажено). */
+  let courier = 0;
+  let lastModelReady: ModelReadyDetail | null = null;
   const hotspotListeners = new Set<(f: HotspotsFrame) => void>();
   let apiAvoid: AvoidRect[] = [];
   let apiZone: AvoidRect | null = null;
@@ -796,6 +807,18 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
       const heroRange = ranges[0] ?? { top: 0, height };
       p.y += (2 * Math.max(0, scrollY() - heroRange.top)) / height;
     }
+    // Главы-витрины: дрон не летает в кадре модели — уходит вверх-вдаль за кадр
+    // главы и возвращается «курьером» только на стыке глав (QA отчёт 3, П2-4).
+    const courierT = showcase && !heroOnly ? showcase.courier : 0;
+    courier = reduced ? courierT : damp(courier, courierT, 0.35, Math.min(0.1, dt));
+    if (Math.abs(courier - courierT) > 0.002) animating = true;
+    else courier = courierT;
+    if (courier > 0) {
+      const k = courier * courier * (3 - 2 * courier);
+      p.y += 2.2 * k; // выше верхней кромки окна (NDC +1) с запасом на размер силуэта
+      p.x += (p.x <= 0 ? -0.35 : 0.35) * k; // от зоны модели, к своему краю
+      p.depth *= 1 + 0.9 * k; // и вдаль — мельче
+    }
     const fit = aspectFit(aspect);
     const pos = ndcToView(p.x, p.y, p.depth, cfg.camera.fovDeg, aspect);
     posNode.position.set(pos.x, pos.y, pos.z);
@@ -928,12 +951,14 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   }
 
   /** Кадр якорей витрины: событие scene:hotspots и подписчики — только при изменении. */
-  function emitHotspots(f: HotspotsFrame): void {
+  function emitHotspots(f: HotspotsFrameV6): void {
+    emitModelReady(f);
     const prev = lastHotspots;
     let changed =
       !prev ||
       prev.project !== f.project ||
       prev.ready !== f.ready ||
+      prev.inFrame !== f.inFrame ||
       Math.abs(prev.explode - f.explode) > 0.004 ||
       prev.points.length !== f.points.length;
     if (!changed && prev) {
@@ -946,7 +971,8 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
           a.id !== b.id ||
           Math.abs(a.x - b.x) > 0.5 ||
           Math.abs(a.y - b.y) > 0.5 ||
-          Math.abs(a.opacity - b.opacity) > 0.01
+          Math.abs(a.opacity - b.opacity) > 0.01 ||
+          a.hidden !== b.hidden
         ) {
           changed = true;
           break;
@@ -957,6 +983,18 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     lastHotspots = f;
     container.dispatchEvent(new CustomEvent(HOTSPOTS_EVENT, { detail: f, bubbles: true }));
     for (const cb of hotspotListeners) cb(f);
+  }
+
+  /**
+   * «Модель в кадре главы» (v6): событие scene:model-ready при смене главы,
+   * готовности или прилёта — страница гасит постер только после прилёта модели.
+   */
+  function emitModelReady(f: HotspotsFrameV6): void {
+    const d: ModelReadyDetail = { id: f.project, ready: f.ready, inFrame: f.ready && f.inFrame };
+    const p = lastModelReady;
+    if (p && p.id === d.id && p.ready === d.ready && p.inFrame === d.inFrame) return;
+    lastModelReady = d;
+    container.dispatchEvent(new CustomEvent(MODEL_READY_EVENT, { detail: d, bubbles: true }));
   }
 
   /**

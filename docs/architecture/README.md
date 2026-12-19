@@ -161,14 +161,24 @@ scripts/build.mjs ── 1) vite build (src/main.ts + CSS → dist/_app/, ман
 
 **Герой** — поток (grid), а не слои от кадра фото: имя (две строки, `width: min-content`, z 6) → текст на небе → кнопки; зона дрона `[data-scene-zone]` справа-снизу (доли окна из токенов `hero.droneZone`), ниже 1024 px и при высоте ≤ 600 px — в потоке. Имя ничто не перекрывает по построению. Без сцены (`html[data-scene='static']`) и без JS в зоне — статичный кадр дрона (`drone.config.json → fallback.still`, запасной — `assets/models/preview/hero.webp`), характеристики — компактный ряд чипов под зоной; значения `[УТОЧНИТЬ]`, в EN — `[TBD]` (пререндер, `home.ts → tbd()`).
 
-**Витрина** (`docs/ux/showcase.md`): `project.json → showcase` (схема `showcaseSchema`): `model` — ключ в `assets/models/projects/manifest.json`, `shortTitle` (рейка/меню), `tagline`, `hotspots[{id, label}]` (id = узел `hotspot_<id>`), `poster`, `temporaryModel`; чего нет — берётся из manifest (`load.ts → chapterOf`). Главная: заголовок «Проекты» + «Пропустить проекты» → 7 глав `<article data-chapter>` (130svh, кадр `[data-chapter-frame]` sticky 100svh, `[data-scene-showcase]` — зона модели для сцены) → индекс всех 11 (`#projects-index`, у глав — ссылка «Смотреть») → `/projects/` как был. `src/ui/showcase.ts` считает активную главу и прогресс, зовёт `showProject`, ставит подписи узлов по `scene:hotspots`, «Разобрать» (`aria-pressed`) → `setExploded`. Без сцены и в мягком режиме — постеры «собрано / в разборе» (`preview/*.webp`), в полном режиме без сцены взрыв постеров идёт по прокрутке (`animation-timeline: view()`, где поддерживается). Телефон: главы — горизонтальная лента со `scroll-snap`.
+**Витрина** (`docs/ux/showcase.md`): `project.json → showcase` (схема `showcaseSchema`): `model` — ключ в `assets/models/projects/manifest.json`, `shortTitle` (рейка/меню), `tagline`, `hotspots[{id, label}]` (id = узел `hotspot_<id>`), `poster`, `temporaryModel`; чего нет — берётся из manifest (`load.ts → chapterOf`). Главная: заголовок «Проекты» + «Пропустить проекты» → 7 глав `<article data-chapter>` (250svh, кадр `[data-chapter-frame]` sticky 100svh, `[data-scene-showcase]` — зона модели для сцены) → индекс всех 11 (`#projects-index`, у глав — ссылка «Смотреть») → `/projects/` как был. `src/ui/showcase.ts` считает активную главу и прогресс, зовёт `showProject`, ставит подписи узлов по `scene:hotspots`, «Разобрать» (`aria-pressed`) → `setExploded`. Без сцены и в мягком режиме — постеры «собрано / в разборе» (`preview/*.webp`), в полном режиме без сцены взрыв постеров идёт по прокрутке (`animation-timeline: view()`, где поддерживается). Телефон: главы — горизонтальная лента со `scroll-snap`.
 
 **Рейка-высотомер** (`src/prerender/pages/showcase.ts → rail`, `src/ui/rail.ts`): 13 якорей-засечек, `aria-current`, счётчик «01 / 13», заполнение — `animation-timeline: scroll(root)` или `--rail-p`. От 1024 px. **Меню** < 1024 px — `popover` (работает без JS), `src/ui/menu.ts` закрывает после выбора и даёт запасной путь без Popover API. **404** — тот же CSS-кадр фона и стекло.
 
 **Движение** (system-v2.md): S1 прелоадер «Предполётная проверка» (`src/motion/preloader.ts`: 4 строки по реальным событиям, линейка 96 штрихов, счётчик, выход «линейка → горизонт → стекло вверх»), S2 имя «на скорости» (`reveal.ts → nameSpeedTl`), S6 скан заголовков (`scanHeadingTl`), S5 конденсация стекла главы (CSS), S8 одометр «70» (`src/motion/odometer.ts`). В мягком режиме — только прозрачность.
 
+## Сцена v6, подписи узлов и PDF-резюме (2026-12-19, ночь)
+
+**scene-api v6** (`src/scene-api.ts`, все поля необязательны): `HotspotPoint.hidden` / `reason` ('front' | 'back' | 'occluded' | 'faded'), `HotspotsFrame.inFrame`, событие `SCENE_EVENTS.modelReady` = `scene:model-ready` (`ModelReadyDetail { id, ready, inFrame }`). `src/ui/showcase.ts`: метка узла не показывается при `hidden` и в фазе поворота (`chapter-rest.ts → TURN` = 0,15–0,40, = `PHASES.turn` сцены); постер гаснет по `inFrame` (кадр якорей и `scene:model-ready`), у сцены v5 — по центру `rect`.
+
+**Подписи узлов синхронно с 3D**: на сайт идут только подписи, у которых в `manifest.json` есть `label` (3D ставят его только подтверждённым). Иначе `validate` пишет предупреждение «подпись не подтверждена». Ждут ответа владельца (убраны из `project.json`): ecsimulator `scope`, ter-1 `usb`, bsync `adapter`, pixhawk `sensors`, все 4 у pcb-business-card.
+
+**Шов на рассвете**: `.sheet__paper` растушёвана по вертикали `mask-image` (длина `--sheet-fade` = min(`--space-9`, `--space-section-y`), на внутренних страницах `--space-6`).
+
+**PDF-резюме**: `site.json → resume { ru, en }` (пути `assets/…pdf`). Сборка кладёт PDF в `dist/files/<имя>.pdf` без хэша (стабильный адрес; `scripts/media.mjs`, расширения из `STABLE`). Ссылки «Резюме, PDF» (`ui.buttons.resume`): шапка (1024–1279 px — «PDF», < 768 — нет), меню, строка «Резюме — Открыть PDF» в контактах, подвал; кнопка героя — «Скачать резюме (PDF)». Пока `resume: null` — ссылок нет.
+
 ## Что дальше (следующий этап full-stack)
 
-- PDF-резюме из того же контента (reportlab, отдельный скрипт) → `site.json → resume`; ссылки «PDF» появятся сами;
+- PDF-резюме: когда дизайнер положит `assets/resume/*.pdf` — заполнить `site.json → resume`;
 - `og:image` — скриншот главной (поле `site.meta.ogImage`);
 - проверка в браузере (QA) и правки по замечаниям.

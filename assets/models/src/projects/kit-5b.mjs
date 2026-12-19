@@ -31,6 +31,7 @@ import {
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   Object3D,
+  PerspectiveCamera,
   Quaternion,
   QuaternionKeyframeTrack,
   Scene,
@@ -51,6 +52,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 // KHR_mesh_quantization — общий модуль группы 3D-5А (lib/export.mjs)
 import { quantizeGLB, exportLite, liteBudget } from './lib/export.mjs';
 import { finishMaterials } from './lib/finish.mjs';
+import { applyCopyLabels } from './lib/labels.mjs';
 
 export const DEG = Math.PI / 180;
 export const UNIT = 0.01; // мм → единицы модели
@@ -436,7 +438,12 @@ export async function exportShowcase({ slug, out, meta, build, passport }) {
     .applyAxisAngle(new Vector3(1, 0, 0), -pp.pitch * DEG)
     .applyAxisAngle(new Vector3(0, 1, 0), -pp.yaw * DEG);
   cam.position.copy(dir.multiplyScalar(dist));
-  cam.lookAt(0, 0, 0);
+  // Object3D.lookAt разворачивает к цели +Z, а камера three смотрит вдоль −Z —
+  // ориентацию берём у PerspectiveCamera (иначе «паспорт» смотрел от модели, 180°).
+  const look = new PerspectiveCamera(30);
+  look.position.copy(cam.position);
+  look.lookAt(0, 0, 0);
+  cam.quaternion.copy(look.quaternion);
   cam.userData = { fov: 30, target: [0, 0, 0], note: 'камера three.js: смотрит вдоль −Z узла' };
   root.add(cam);
   const scene = new Scene();
@@ -453,6 +460,7 @@ export async function exportShowcase({ slug, out, meta, build, passport }) {
     tris += (g.index ? g.index.count : g.getAttribute('position').count) / 3;
   });
   finishMaterials(scene);
+  applyCopyLabels(scene, slug);
   const raw = Buffer.from(await new GLTFExporter().parseAsync(scene, { binary: true, onlyVisible: true, animations: clips }));
   const { glb, quantized } = quantizeGLB(raw);
   mkdirSync(dirname(out), { recursive: true });

@@ -18,40 +18,7 @@
       "ru": "Моя визитка будет печатной платой",
       "en": "My business card will be a printed circuit board"
     },
-    "hotspots": [
-      {
-        "id": "contacts",
-        "label": {
-          "ru": "контакты разъёма",
-          "en": "connector contacts"
-        },
-        "_check": "Разъёма нет в фактах; деталь придумана для модели. [УТОЧНИТЬ] у владельца."
-      },
-      {
-        "id": "touch_pads",
-        "label": {
-          "ru": "круглые площадки",
-          "en": "round pads"
-        },
-        "_check": "Назначение площадок неизвестно, поэтому подпись описывает форму, а не функцию. [УТОЧНИТЬ]."
-      },
-      {
-        "id": "leds",
-        "label": {
-          "ru": "ряд светодиодов",
-          "en": "row of LEDs"
-        },
-        "_check": "Светодиодов нет в фактах. [УТОЧНИТЬ]."
-      },
-      {
-        "id": "battery",
-        "label": {
-          "ru": "держатель батарейки",
-          "en": "coin cell holder"
-        },
-        "_check": "Батарейки нет в фактах. [УТОЧНИТЬ]."
-      }
-    ],
+    "hotspots": [],
     "temporaryModel": true
   }
 }

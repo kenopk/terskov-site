@@ -58,6 +58,18 @@
       "ru": "Скачать резюме (PDF)",
       "en": "Download CV (PDF)"
     },
+    "resume": {
+      "ru": "Резюме, PDF",
+      "en": "CV, PDF"
+    },
+    "resumeRow": {
+      "ru": "Резюме",
+      "en": "CV"
+    },
+    "resumeOpen": {
+      "ru": "Открыть PDF",
+      "en": "Open PDF"
+    },
     "backToTop": {
       "ru": "Наверх",
       "en": "Back to top"

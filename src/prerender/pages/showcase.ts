@@ -135,12 +135,7 @@ function chapter(ctx: Ctx, p: Project, i: number, total: number): SafeHtml {
       </figure>
       ${
         ch.hotspots.length
-          ? html`<ul
-              class="chapter__hotspots"
-              data-hotspots
-              role="list"
-              ${ta(ctx, { 'aria-label': S.hotspots })}
-            >
+          ? html`<ul class="chapter__hotspots" data-hotspots aria-hidden="true">
               ${ch.hotspots.map(
                 (hs, k) =>
                   html`<li class="hotspot" data-hotspot="${hs.id}" style="--k: ${String(k)}">
@@ -158,6 +153,21 @@ function chapter(ctx: Ctx, p: Project, i: number, total: number): SafeHtml {
         </p>
         <h3 class="chapter__title" id="${titleId}">${tx(ctx, p.title)}</h3>
         <p class="chapter__tagline">${tx(ctx, ch.tagline)}</p>
+        ${
+          ch.hotspots.length
+            ? html`<ul
+                class="chapter__parts"
+                data-parts
+                role="list"
+                ${ta(ctx, { 'aria-label': S.hotspots })}
+              >
+                ${ch.hotspots.map(
+                  (hs) =>
+                    html`<li class="chapter__part" data-part="${hs.id}">${tx(ctx, hs.label)}</li>`,
+                )}
+              </ul>`
+            : null
+        }
         <div class="chapter__meta">
           <p class="chapter__status" data-status="${p.status}">
             <i class="chapter__mark" aria-hidden="true"></i>${tx(ctx, ui.status[p.status])}

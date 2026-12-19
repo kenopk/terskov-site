@@ -1,6 +1,6 @@
 import { html, type SafeHtml } from '../html';
 import { tx, type Ctx } from '../context';
-import { layout, pageHrefs, resumeLink } from '../layout';
+import { layout, pageHrefs, resumeHrefs, resumeLink } from '../layout';
 import { ta } from '../context';
 import { projectIndex } from './project-list';
 import { chapterProjects, chapters, rail, railItems, showcaseData, skipProjects } from './showcase';
@@ -227,9 +227,24 @@ export function renderHome(ctx: Ctx): string {
                 }
               </li>`;
             })}
+            ${resumeRow()}
           </ul>`,
       ),
   };
+
+  /** Строка «Резюме — Открыть PDF» в контактах (только когда есть site.resume). */
+  function resumeRow(): SafeHtml | null {
+    const hrefs = resumeHrefs(ctx);
+    if (!hrefs) return null;
+    return html`<li class="contact-row contact-row--link contact-row--resume" data-reveal-item>
+      <span class="contact-row__label">${tx(ctx, ui.buttons.resumeRow)}</span>
+      <a class="contact-row__value" target="_blank" rel="noopener" ${ta(ctx, { href: hrefs })}
+        >${tx(ctx, ui.buttons.resumeOpen)}<span class="visually-hidden">
+          (${tx(ctx, ui.buttons.resume)}, ${tx(ctx, ui.buttons.opensInNewTab)})</span
+        ></a
+      ><span class="contact-row__arrow" aria-hidden="true">↗</span>
+    </li>`;
+  }
 
   /**
    * Статичный кадр дрона без WebGL (QA П2-2): рендер модели из drone.config.json →

@@ -168,7 +168,8 @@ function build(asm) {
   mesh(brd, 'tht_wetting_top', M.tin, wetTop);
   const bj = part(asm, 'tht_joints', [0, -8, 0]);
   mesh(bj, 'tht_bottom_fillets', M.tin, jointsBot);
-  hotspot(bj, 'tht_joint', [DIP[0] - 3.81, -2.4, DIP[1] + 3.81], 'Выводной монтаж', 'Through-hole joint');
+  // Якорь — у вывода на лицевой стороне (галтель снизу из «паспорта» не видна).
+  hotspot(bj, 'tht_joint', [DIP[0] - 3.81, 8 + T + 0.7, DIP[1] + 3.81], 'Выводной монтаж', 'Through-hole joint');
 
   /* ---------------- поверхностный монтаж ---------------- */
   const smd = part(asm, 'smd_parts', [0, 9, 0]);

@@ -46,7 +46,10 @@
     "ogImage": null
   },
   "domain": null,
-  "resume": null,
+  "resume": {
+    "ru": "assets/resume/terskov-resume-ru.pdf",
+    "en": "assets/resume/terskov-resume-en.pdf"
+  },
   "background": {
     "author": "Charles O'Rear",
     "rightsHolder": "Microsoft",

@@ -211,7 +211,8 @@ function build(asm) {
     place(box(3, 0.3, 6), [BX + 13.3, -1.75, BZ]),
   ];
   mesh(bat, 'battery_clip', M.steelDark, clip);
-  hotspot(bat, 'battery', [BX, -5.6, BZ], 'Держатель батарейки', 'Coin cell holder');
+  // Якорь — на лицевой стороне над держателем (сам держатель на тыле, из «паспорта» не виден).
+  hotspot(bat, 'battery', [BX, 12 + T + 0.4, BZ], 'Держатель батарейки', 'Coin cell holder');
 
   return (assembly) => {
     const keys = [

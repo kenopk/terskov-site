@@ -190,8 +190,11 @@ export function showcasePhase(
   const scrollExplode =
     smooth(PHASES.explode[0], PHASES.explode[1], v) - smooth(PHASES.assemble[0], PHASES.assemble[1], v);
   const explode = clamp01(manualExplode ?? scrollExplode);
-  // Поворот: прилёт с разворотом −70° → 0, вертушка 0 → 200° (поворот) → 360° (сборка в «паспорт»).
-  const yaw = -70 * (1 - a) + 200 * turn + 160 * asm + 40 * lv;
+  // Поворот: прилёт с разворотом −70° → 0, вертушка — полный оборот 0 → 360° на повороте,
+  // так что раскрытие и подписи (0,40–0,70) идут ЛИЦОМ к зрителю («паспорт» + 0°);
+  // сборка — в том же ракурсе, уход — с доворотом +40°. (Было 0 → 200° → 360°: в точке
+  // покоя модель стояла на 200° — тыльной стороной, QA отчёт 3, П2-3.)
+  const yaw = -70 * (1 - a) + 360 * turn + 40 * lv;
   // Тангаж: 0 → +10° на повороте (видна «крыша»), обратно к паспорту при сборке.
   const pitch = 10 * turn * (1 - asm);
   return {
@@ -207,6 +210,28 @@ export function showcasePhase(
     arrive: a,
     leave: lv,
   };
+}
+
+/**
+ * Отклонение «лица» модели от зрителя на фазе p, ° (0 — анфас «паспорта»,
+ * 180 — тыльной стороной): по модулю 360, в диапазоне 0…180.
+ */
+export function faceOffsetDeg(p: number, reduced = false): number {
+  const y = showcasePhase(p, reduced).yawDeg;
+  const m = ((y % 360) + 360) % 360;
+  return m > 180 ? 360 - m : m;
+}
+
+/**
+ * Дрон в главах-витринах: насколько он «ушёл» из кадра модели (0 — на своей
+ * позе секции, 1 — улетел вверх-вдаль за кадр главы). Курьер: виден только
+ * на стыке глав (прогресс 0 и 1 — кадр главы ещё/уже не закреплён, модели нет),
+ * уходит, как только модель начинает прилёт, и возвращается, когда модель
+ * уже улетела. p = null — вне глав.
+ */
+export function courierAway(p: number | null): number {
+  if (p === null || !Number.isFinite(p)) return 0;
+  return smooth(0, 0.03, p) * (1 - smooth(0.985, 1, p));
 }
 
 /* ---------- лидар-скан (по времени, design-tokens.json → lidar) ---------- */
@@ -371,12 +396,27 @@ export class Lru {
     this.cap = cap;
   }
 
+  /**
+   * Ключ использован (модель загружена / показана). Если места нет, а все
+   * остальные защищены (текущая глава и соседи), выгружается сам ключ —
+   * так поздно догрузившаяся «чужая» модель не держит 4-ю в памяти (QA П3).
+   */
   touch(key: string, protect: readonly string[] = []): string[] {
     this.order = this.order.filter((k) => k !== key);
     this.order.push(key);
+    const out = this.trim(protect, key);
+    if (this.order.length > this.cap && !protect.includes(key)) {
+      this.order = this.order.filter((k) => k !== key);
+      out.push(key);
+    }
+    return out;
+  }
+
+  /** Выгрузить лишнее по давности (кроме защищённых и keep); вызывать при смене главы. */
+  trim(protect: readonly string[] = [], keep?: string): string[] {
     const out: string[] = [];
     while (this.order.length > this.cap) {
-      const victim = this.order.find((k) => k !== key && !protect.includes(k));
+      const victim = this.order.find((k) => k !== keep && !protect.includes(k));
       if (!victim) break;
       this.order = this.order.filter((k) => k !== victim);
       out.push(victim);

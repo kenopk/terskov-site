@@ -236,7 +236,7 @@ function build(asm) {
   for (const [x, z] of [[4, -7], [4, -5], [-6, -12], [-6, -6], [2, -15], [-2, -15]]) smd(mp, null, X(x), T + 0.8, z, 1.0, 0.5, 0.45, 0);
   mesh(mod, 'module_passives', M.ceramic, mp.body);
   mesh(mod, 'module_passive_ends', M.tin, mp.ends);
-  hotspot(mod, 'module', [X(-1.5), T + 2.2, -9.5], 'Микроконтроллер', 'Microcontroller');
+  hotspot(mod, 'module', [X(-1.5), T + 3.6, -9.5], 'Микроконтроллер', 'Microcontroller');
 
   const shield = part(asm, 'shield', [0, 16, 0]);
   const sh = [place(rbox(16.4, 2.5, 17.6, 0.5, 2), [X(0), T + 0.8 + 1.25, -9.9])];
@@ -318,7 +318,7 @@ function build(asm) {
     ];
     mesh(wires, `wire_${i}`, WIRES[i], tube(pts, 0.55, 56, 6));
   }
-  hotspot(wires, 'bus', [(rowX[1] + padX) / 2, T + 11, (devPadZ[1] + imuPadZ[2]) / 2], 'Линии связи', 'Bus wires');
+  hotspot(wires, 'bus', [(rowX[1] + padX) / 2, T + 13.5, (devPadZ[1] + imuPadZ[2]) / 2], 'Линии связи', 'Bus wires');
 
   /* ---------------- гизмо осей ---------------- */
   const axes = part(asm, 'axes', [10, 22, 0], [CHIP[0], IT + 0.9, CHIP[2]]);

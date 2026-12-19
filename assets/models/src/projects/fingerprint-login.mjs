@@ -111,7 +111,7 @@ export function build() {
   const board = ctx.finish();
   board.add(mod, usb, b1, b2, ldo, xt, hTop, hBot, port, passives);
   board.position.set(14, 0, 0);
-  hotspot(board, 'board', [22, 1, 9], { ru: 'плата', en: 'board' });
+  hotspot(board, 'board', [24, 1.4, 2], { ru: 'плата', en: 'board' });
 
   const sensor = sensorModule();
   // Кабель: от разъёма датчика к разъёму на плате (в координатах корня).

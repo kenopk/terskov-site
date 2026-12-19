@@ -10,8 +10,9 @@
  * сатиновой основы, ENIG — тёплое золото, медь, олово и сталь — металл с
  * узким бликом, стекло — физический материал (ior 1,5, лак), чёрные
  * пластики и эпоксид чуть светлее «чёрной дыры», чтобы контровой свет их
- * обводил. Альбедо неметаллов (линейное) не ниже ≈ 0,012 (иначе на тёмном фоне деталь
- * пропадает), не выше ≈ 0,72 (иначе белое пересвечено под ключом 2,4).
+ * обводил. Альбедо неметаллов (линейное) не ниже 0,025 (иначе на тёмном фоне деталь
+ * пропадает), не выше ≈ 0,72 (иначе белое пересвечено под ключом 2,4); металлов — не
+ * ниже 0,12.
  *
  * makeLite — кластеризация вершин (сетка + корзина нормали, площадь < ε —
  * треугольник выпадает). Шаг сетки подбирается двоичным поиском под бюджет.
@@ -29,42 +30,56 @@ import { BufferAttribute, BufferGeometry, Color, MeshPhysicalMaterial, Vector3 }
  */
 const RULES = [
   // Паяльная маска: сатиновая основа + толстый лак (зеркальный блик ключа и софтбокса).
-  [/^pcb_mask_navy$/, { c: '#17305F', r: 0.5, cc: 1, ccr: 0.05 }],
-  [/^pcb_mask_graphite$/, { c: '#20242B', r: 0.5, cc: 1, ccr: 0.05 }],
-  [/^pcb_mask_black$/, { c: '#1D2026', r: 0.5, cc: 1, ccr: 0.05 }],
-  [/^pcb_mask_wine$/, { c: '#4A1028', r: 0.5, cc: 1, ccr: 0.05 }],
+  // Отчёт QA 3 (П2-5): на тёмной сцене маски и корпуса читались «чёрной дырой» —
+  // альбедо тёмных неметаллов подняты до различимого графита (линейное ≥ 0,025…0,05).
+  [/^pcb_mask_navy$/, { c: '#22417C', r: 0.5, cc: 1, ccr: 0.05 }],
+  [/^pcb_mask_graphite$/, { c: '#353B45', r: 0.5, cc: 1, ccr: 0.05 }],
+  [/^pcb_mask_black$/, { c: '#2A2E35', r: 0.48, cc: 1, ccr: 0.05 }],
+  [/^pcb_mask_wine$/, { c: '#5E1A35', r: 0.5, cc: 1, ccr: 0.05 }],
   [/^pcb_mask_white$/, { c: '#D6DBE0', r: 0.45, cc: 1, ccr: 0.06 }],
-  [/^pcb_mask_/, { r: 0.5, cc: 1, ccr: 0.05 }],
-  // Дорожки под маской — тот же лак, медь чуть просвечивает.
-  [/^pcb_trace_navy$/, { c: '#284682', r: 0.4, cc: 1, ccr: 0.05 }],
-  [/^pcb_trace_graphite$/, { c: '#323843', r: 0.4, cc: 1, ccr: 0.05 }],
-  [/^pcb_trace_wine$/, { c: '#6C1F3C', r: 0.4, cc: 1, ccr: 0.05 }],
-  [/^pcb_trace/, { r: 0.4, cc: 1, ccr: 0.05 }],
+  [/^pcb_mask_/, { r: 0.5, cc: 1, ccr: 0.05, minL: 0.03 }],
+  // Дорожки под маской — тот же лак, медь чуть просвечивает (светлее маски).
+  [/^pcb_trace_navy$/, { c: '#33599E', r: 0.4, cc: 1, ccr: 0.05 }],
+  [/^pcb_trace_graphite$/, { c: '#464D59', r: 0.4, cc: 1, ccr: 0.05 }],
+  [/^pcb_trace_wine$/, { c: '#80284A', r: 0.4, cc: 1, ccr: 0.05 }],
+  [/^pcb_trace/, { r: 0.4, cc: 1, ccr: 0.05, minL: 0.04 }],
   [/^fr4_edge$/, { c: '#8C7E58', r: 0.62, m: 0 }],
   // Металлы: золото ENIG, медь, олово, сталь.
   [/^pad_enig$/, { c: '#F4C672', r: 0.2, m: 1 }],
   [/copper/, { c: '#E59A6A', r: 0.24, m: 1 }],
   [/^solder_tin$/, { c: '#E1E5EA', r: 0.14, m: 1 }],
   [/^metal_steel$/, { c: '#D3D8DE', r: 0.2, m: 1 }],
-  [/^metal_dark$|^metal_graphite$|graphite$/, { minL: 0.035 }],
+  // Тёмный металл — «оружейная сталь», а не чёрный: на тёмном фоне его видно по блику.
+  [/^metal_dark$|^metal_graphite$/, { c: '#7A828C', r: 0.34, m: 0.6 }],
+  [/^metal_.*graphite$/, { minL: 0.16 }],
   [/^metal_/, { r: 0.26 }],
   // Корпуса микросхем: тёмный эпоксид с лёгким лаком (не «дыра» на тёмном фоне).
-  [/^ic_epoxy$/, { c: '#202227', r: 0.55, cc: 0.35, ccr: 0.35 }],
-  [/^ic_mark$/, { c: '#383C44', r: 0.75 }],
+  [/^ic_epoxy$/, { c: '#2A2D33', r: 0.55, cc: 0.35, ccr: 0.35 }],
+  [/^ic_mark$/, { c: '#454A53', r: 0.75 }],
   [/^ic_ceramic|^ceramic_mlcc$/, { r: 0.5 }],
-  // Пластики: чёрный и графит чуть светлее, белый — лак.
-  [/^plastic_black$/, { c: '#202228', r: 0.48, cc: 0.25, ccr: 0.4 }],
-  [/^plastic_graphite$/, { c: '#353B45', r: 0.42, cc: 0.3, ccr: 0.35 }],
+  // Пластики: чёрный — тёмно-серый, графит — различимый серо-синий графит под лаком.
+  [/^plastic_black$/, { c: '#33373F', r: 0.46, cc: 0.3, ccr: 0.35 }],
+  [/^plastic_graphite$/, { c: '#5B6371', r: 0.4, cc: 0.4, ccr: 0.3 }],
+  [/^plastic_.*graphite$/, { minL: 0.09 }],
   [/^plastic_white$/, { c: '#D9DEE3', r: 0.38, cc: 0.6, ccr: 0.15 }],
   [/^plastic_accent$/, { r: 0.34, cc: 0.7, ccr: 0.12 }],
-  [/^plastic_/, { minL: 0.03 }],
-  [/^sensor_face$/, { c: '#10141B', r: 0.2, cc: 1, ccr: 0.04 }],
-  [/^screen_black$/, { c: '#07090D', r: 0.05, cc: 1, ccr: 0.02 }],
-  // Стекло: физический материал, узкий блик, лак.
+  [/^plastic_/, { minL: 0.035 }],
+  [/graphite$/, { minL: 0.05 }],
+  [/^sensor_face$/, { c: '#1C232E', r: 0.2, cc: 1, ccr: 0.04 }],
+  [/^screen_black$/, { c: '#0B0E14', r: 0.05, cc: 1, ccr: 0.02 }],
+  // Экран: панель окна светится сама (монитор читается и без ключевого света).
+  [/^screen_panel$/, { c: '#1A2840', r: 0.4, e: ['#203C68', 1.35] }],
+  [/^screen_bar$/, { c: '#26364F', r: 0.4, e: ['#2B4A7A', 1.3] }],
+  // Стекло: физический материал, узкий блик, лак; дымчатое — светлее, чтобы крышка не была чёрной.
+  [/^glass_smoke$/, { c: '#4C5A6E', r: 0.03, m: 0, cc: 1, ccr: 0.02, ior: 1.5, spec: 1 }],
   [/^glass_/, { r: 0.03, m: 0, cc: 1, ccr: 0.02, ior: 1.5, spec: 1 }],
   // Светящиеся: сила ×1,25 (≤ 4) — для bloom сцены и постера.
   [/^led_|^screen_glow|^nav_/, { em: 1.25 }],
 ];
+
+/** Нижние пределы линейного альбедо (отчёт QA 3, П2-5). */
+export const MIN_DIELECTRIC = 0.025;
+export const MIN_METAL = 0.12;
 
 const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
@@ -99,14 +114,19 @@ export function finishMaterials(scene) {
         m.specularIntensity = rule.spec ?? 1;
       }
       if (rule.em && m.emissiveIntensity) m.emissiveIntensity = Math.min(4, m.emissiveIntensity * rule.em);
+      if (rule.e) {
+        m.emissive = new Color(rule.e[0]);
+        m.emissiveIntensity = rule.e[1];
+      }
       if (rule.minL && lum(m.color) < rule.minL) m.color.multiplyScalar(rule.minL / Math.max(1e-4, lum(m.color)));
     }
-    // Общие пределы альбедо неметаллов (линейные): ≥ 0,012, ≤ 0,72.
+    // Общие пределы альбедо (линейные): неметаллы ≥ 0,025 и ≤ 0,72, металлы ≥ 0,12
+    // (тёмный металл на тёмной сцене без яркого окружения выглядит чёрным).
+    const L = lum(m.color);
     if ((m.metalness ?? 0) < 0.5 && !/^fx_|^glass_|^screen_black$/.test(m.name ?? '')) {
-      const L = lum(m.color);
-      if (L < 0.012) m.color.multiplyScalar(0.012 / Math.max(1e-4, L)).addScalar(L < 1e-4 ? 0.012 : 0);
+      if (L < MIN_DIELECTRIC) m.color.multiplyScalar(MIN_DIELECTRIC / Math.max(1e-4, L)).addScalar(L < 1e-4 ? MIN_DIELECTRIC : 0);
       if (L > 0.72) m.color.multiplyScalar(0.72 / L);
-    }
+    } else if ((m.metalness ?? 0) >= 0.5 && L < MIN_METAL) m.color.multiplyScalar(MIN_METAL / Math.max(1e-4, L));
     done.set(src, m);
     o.material = m;
   });

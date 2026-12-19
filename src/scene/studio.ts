@@ -23,9 +23,12 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   RGBAFormat,
+  Raycaster,
   RingGeometry,
   Scene,
   Vector3,
+  type Camera,
+  type Intersection,
   type Material,
   type Object3D,
   type Texture,
@@ -54,6 +57,13 @@ export interface ScanUniforms {
   uScanColor: { value: Color };
   uScanCore: { value: Color };
   uScanGrid: { value: number };
+  /**
+   * Контровой «rim» по силуэту (Френель): тёмные материалы (считыватель,
+   * монитор, эпоксид) не сливаются с ночным фоном (QA отчёт 3, П2-5).
+   * Сила ×(0,35 + 0,65 · «темнота» альбедо) — светлые детали почти не меняются.
+   */
+  uRimColor: { value: Color };
+  uRimStrength: { value: number };
 }
 
 /** design-tokens.json → lidar: цвет #8FD3FF × 1,6, ядро #EAF2FA. */
@@ -66,6 +76,8 @@ export function makeScanUniforms(color = '#8FD3FF', core = '#EAF2FA'): ScanUnifo
     uScanColor: { value: new Color(color).multiplyScalar(1.6) },
     uScanCore: { value: new Color(core) },
     uScanGrid: { value: 40 },
+    uRimColor: { value: new Color('#9FD8FF') },
+    uRimStrength: { value: 0.55 },
   };
 }
 
@@ -78,8 +90,17 @@ uniform vec3 uScanAxis;
 uniform vec3 uScanColor;
 uniform vec3 uScanCore;
 uniform float uScanGrid;
+uniform vec3 uRimColor;
+uniform float uRimStrength;
 `;
 const SCAN_FRAG = `
+  {
+    // Rim по силуэту: 1 − |N·V|, степень 3; сильнее у тёмных материалов.
+    vec3 rimV = normalize(vViewPosition);
+    float rimF = 1.0 - clamp(abs(dot(normal, rimV)), 0.0, 1.0);
+    float rimDark = 1.0 - smoothstep(0.04, 0.30, dot(diffuseColor.rgb, vec3(0.3333)));
+    totalEmissiveRadiance += uRimColor * (uRimStrength * rimF * rimF * rimF * (0.35 + 0.65 * rimDark) * diffuseColor.a);
+  }
   if (uScanAmount > 0.001) {
     // Плоскость скана идёт снизу вверх по «верху» модели; мягкий край ×(1 + 0,12/0,018).
     float sd = dot(vScanW, uScanAxis) - uScanPos;
@@ -114,7 +135,7 @@ export function patchScan(material: Material, u: ScanUniforms): boolean {
       '#include <emissivemap_fragment>\n' + SCAN_FRAG,
     );
   };
-  m.customProgramCacheKey = () => 'scan-v1';
+  m.customProgramCacheKey = () => 'scan-v2';
   m.needsUpdate = true;
   return true;
 }
@@ -304,6 +325,85 @@ export function applyExplode(m: PreparedModel, e: number, showFx = true): void {
   for (const o of m.fx) o.visible = showFx && ee < 0.5;
 }
 
+/* ---------- видимость якорей ---------- */
+
+/**
+ * Видимость якоря. facing — косинус между «от центра модели к якорю» и
+ * направлением на камеру (−1…1; < 0 — якорь на дальней стороне); occluded —
+ * луч камера → якорь упирается в видимую непрозрачную деталь. Решает луч:
+ * у плоских плат якорь сбоку-сзади сверху виден, хотя facing < 0.
+ */
+export interface HotspotVis {
+  facing: number;
+  occluded: boolean;
+}
+
+const _c = new Vector3();
+const _w = new Vector3();
+const _cam = new Vector3();
+const _n = new Vector3();
+const _v = new Vector3();
+
+/** Узел и все его родители видимы (Raycaster видимость не проверяет). */
+function shown(o: Object3D | null): boolean {
+  for (let x = o; x; x = x.parent) if (!x.visible) return false;
+  return true;
+}
+
+/**
+ * Видимость якорей модели для камеры (мировые координаты уже обновлены):
+ * occluded — луч камера → якорь упирается в видимую непрозрачную деталь
+ * раньше якоря (допуск 8 % радиуса: якоря стоят у поверхности, иногда чуть
+ * под ней); facing — для причины «задняя сторона». checkOcclusion = false —
+ * лучи не пускать, оставить прежнее occluded (лучи — не чаще 10 Гц, showcase.ts).
+ */
+export function hotspotVisibility(
+  m: PreparedModel,
+  camera: Camera,
+  raycaster: Raycaster,
+  checkOcclusion: boolean,
+  out: HotspotVis[] = [],
+): HotspotVis[] {
+  camera.getWorldPosition(_cam);
+  m.root.getWorldPosition(_c);
+  const worldR = m.root.matrixWorld.getMaxScaleOnAxis();
+  const hits: Intersection[] = [];
+  m.hotspots.forEach((h, i) => {
+    const prev = out[i];
+    h.object.getWorldPosition(_w);
+    _n.subVectors(_w, _c);
+    _v.subVectors(_cam, _w);
+    const nl = _n.length();
+    const dist = _v.length();
+    // Якорь почти в центре модели — направление «от центра» ненадёжно.
+    const facing = nl < 0.08 * worldR || dist < 1e-6 ? 1 : _n.dot(_v) / (nl * dist);
+    let occluded = prev?.occluded ?? false;
+    if (checkOcclusion && dist > 1e-6) {
+      hits.length = 0;
+      raycaster.set(_cam, _v.multiplyScalar(-1 / dist));
+      raycaster.near = 0;
+      raycaster.far = Math.max(0, dist - 0.08 * worldR);
+      raycaster.intersectObject(m.root, true, hits);
+      occluded = hits.some((hit) => {
+        const mesh = hit.object as Mesh;
+        if (!mesh.isMesh || !shown(mesh)) return false;
+        if (/^fx_/.test(mesh.name) || /^fx_/.test(mesh.parent?.name ?? '')) return false;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        // Стекло и дымчатые крышки якорь не закрывают (сквозь них видно).
+        return mats.some((x) => !x.transparent || x.opacity > 0.6);
+      });
+    }
+    out[i] = { facing, occluded };
+  });
+  out.length = m.hotspots.length;
+  return out;
+}
+
+/** Общий Raycaster витрины (лучи только по видимым деталям — см. shown()). */
+export function makeHotspotRaycaster(): Raycaster {
+  return new Raycaster();
+}
+
 /* ---------- студия ---------- */
 
 /** Мягкая круглая тень (альфа-градиент), без DOM: DataTexture 64×64. */
@@ -372,7 +472,12 @@ const STUDIO_LIGHTS = [
 const SOFTBOXES = [
   { color: '#FFFFFF', intensity: 6, pos: [-2, 2.5, 1.5], size: [3, 0.6] },
   { color: '#9FD8FF', intensity: 3, pos: [2.5, 1.2, -2], size: [0.4, 3] },
+  // Фронтальный заполняющий софтбокс (низко, со стороны зрителя): блик на тёмных
+  // глянцевых лицевых панелях (экран монитора, окно считывателя) — QA П2-5.
+  { color: '#DCE8FF', intensity: 1.6, pos: [0.6, 0.2, 3], size: [2.4, 1.1] },
 ] as const;
+/** Заполняющий свет студии (полусфера) и сила отражений: подняты для тёмных материалов. */
+export const STUDIO_FILL = { sky: '#7F9CCB', ground: '#141B29', hemi: 0.75, env: 0.8 } as const;
 
 /** «Тёмная студия» для PMREM: чёрный фон и два софтбокса-полосы (блики на ENIG, олове, стекле). */
 function softboxScene(): { scene: Scene; dispose(): void } {
@@ -416,7 +521,7 @@ export function createStudio(fovDeg = 30): Studio {
     scene.add(d, d.target);
     return { light: d, dir: new Vector3(l.dir[0], l.dir[1], l.dir[2]).normalize() };
   });
-  const hemi = new HemisphereLight(new Color('#6F8FC0'), new Color('#05070D'), 0.35);
+  const hemi = new HemisphereLight(new Color(STUDIO_FILL.sky), new Color(STUDIO_FILL.ground), STUDIO_FILL.hemi);
   scene.add(hemi);
 
   const shadowTex = shadowTexture();
@@ -474,7 +579,7 @@ export function createStudio(fovDeg = 30): Studio {
       box.dispose();
       pmrem.dispose();
       scene.environment = envTex;
-      scene.environmentIntensity = 0.55;
+      scene.environmentIntensity = STUDIO_FILL.env;
     },
     setModel(m) {
       if (current === m) return;

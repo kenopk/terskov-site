@@ -220,9 +220,18 @@ function chapterOf(
       .filter((h) => h.label)
       .slice(0, 4)
       .map((h) => ({ id: h.node.replace(/^hotspot_/, ''), label: h.label! }));
+  // Синхронно с 3D: подпись выводится, только если 3D подтвердили её в manifest
+  // (label у узла есть). Узел без label — подпись ждёт ответа владельца.
+  const confirmed = new Set(
+    (entry.hotspots ?? []).filter((h) => h.label).map((h) => h.node.replace(/^hotspot_/, '')),
+  );
   for (const h of hotspots)
     if (!nodeIds.includes(h.id))
       warnings.push(`${file} → showcase.hotspots: «${h.id}» — в модели нет узла hotspot_${h.id}`);
+    else if (!confirmed.has(h.id))
+      warnings.push(
+        `${file} → showcase.hotspots: «${h.id}» — в manifest.json у hotspot_${h.id} нет label (подпись не подтверждена)`,
+      );
   if (!sc.tagline) warnings.push(`${file} → showcase.tagline: нет — выводится summary`);
   return {
     key: sc.model,

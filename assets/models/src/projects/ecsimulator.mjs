@@ -6,7 +6,7 @@
  *   node assets/models/src/projects/ecsimulator.mjs [--out file.glb]
  */
 import { AnimationClip, Group } from 'three';
-import { Batch, hotspot, part, slab, quad, disc, flatRing, lathe, tube, box, cyl } from './lib/parts.mjs';
+import { Batch, hotspot, part, slab, quad, disc, flatRing, lathe, tube, box, cyl, rectFrame } from './lib/parts.mjs';
 import { exportShowcase, posTrack, rotTrack } from './lib/export.mjs';
 import { outPath, isMain } from './lib/cli.mjs';
 
@@ -91,6 +91,14 @@ function monitor() {
   fb.add('screen_black', slab(154, 0.6, 90, { r: 2.5, curve: 6 }), { pos: [0, 3.4, -2] });
   fb.add('plastic_accent', box(40, 0.4, 0.8), { pos: [0, 3.6, 48.6] });
   fb.add('metal_dark', slab(60, 4, 40, { r: 6, bevel: 1, curve: 6 }), { pos: [0, -5, 0] });
+  // Светлые акценты (отчёт QA 3, П2-5): полированная кромка лицевой рамки, светлая
+  // тыльная крышка со стальным кольцом крепления и тонкая полоса подсветки по
+  // периметру тыла — монитор читается на тёмном фоне и при развороте спиной.
+  fb.add('metal_steel', rectFrame(160.8, 100.8, 5.4, 1.1, 1.0, 8), { pos: [0, 2.9, 0] });
+  fb.add('plastic_white', slab(118, 0.8, 70, { r: 8, bevel: 0.3, curve: 8 }), { pos: [0, -3.75, 0] });
+  fb.add('metal_steel', rectFrame(64, 44, 7, 1.0, 0.6, 8), { pos: [0, -7.1, 0] });
+  fb.add('screen_glow_dim', rectFrame(150, 90, 4.5, 0.9, 0.3, 8), { pos: [0, -3.62, 0] });
+  fb.add('led_cyan', slab(10, 0.6, 1.2, { r: 0.5, curve: 4 }), { pos: [56, 3.7, 48.4] });
   fb.build('display_frame', frame);
   mon.add(frame, ...screenLayers());
   hotspot(frame, 'monitor', [70, 4, 40], { ru: 'окно программы', en: 'app window' });

@@ -8,12 +8,19 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Governor, QUALITY, classifyGpu, frameDue, median, percentile, qualityFor } from '../perf.ts';
 import * as S from '../showcase-math.ts';
 import { PRESETS, hexToLinear } from '../environment/presets.ts';
-import { applyExplode, createStudio, makeScanUniforms, prepareModel } from '../studio.ts';
+import {
+  applyExplode,
+  createStudio,
+  hotspotVisibility,
+  makeHotspotRaycaster,
+  makeScanUniforms,
+  prepareModel,
+} from '../studio.ts';
 
 const root = new URL('../../../', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('assets/models/projects/manifest.json', root), 'utf8'));
@@ -148,6 +155,30 @@ export async function runShowcaseTests(test, near) {
     }
   });
 
+  test('ориентация: подписи (взрыв 0,40–0,85) — лицом к зрителю, полный оборот на повороте', () => {
+    for (let p = 0.4; p <= 0.85; p += 0.01)
+      assert.ok(S.faceOffsetDeg(p) < 1, `p=${p.toFixed(2)}: отклонение ${S.faceOffsetDeg(p).toFixed(1)}°`);
+    near(S.faceOffsetDeg(S.PHASES.rest), 0, 1e-6, 'точка покоя — анфас «паспорта»');
+    // На повороте модель показывает и тыл (полный оборот), но не на подписях.
+    let maxOff = 0;
+    for (let p = 0.15; p <= 0.4; p += 0.005) maxOff = Math.max(maxOff, S.faceOffsetDeg(p));
+    assert.ok(maxOff > 170, 'поворот проходит через тыл');
+    near(S.faceOffsetDeg(0.3, true), 0, 1e-9, 'мягкий режим — анфас');
+  });
+
+  test('дрон-курьер в главах: виден только на стыке глав, уходит до прилёта модели', () => {
+    near(S.courierAway(null), 0, 1e-9, 'вне глав — на позе секции');
+    near(S.courierAway(0), 0, 1e-9, 'стык глав (кадр ещё не закреплён)');
+    near(S.courierAway(1), 0, 1e-9, 'стык глав (кадр уже уехал)');
+    for (let p = 0.04; p <= 0.985; p += 0.005) near(S.courierAway(p), 1, 1e-9, `p=${p.toFixed(3)} — ушёл`);
+    // Пока модель хоть немного в зоне (прилёт > 30 % … уход < 95 %) — дрон ушёл полностью.
+    for (let p = 0.001; p < 0.999; p += 0.001) {
+      const ph = S.showcasePhase(p);
+      if (ph.visible && ph.arrive > 0.9 && ph.leave < 0.6)
+        assert.ok(S.courierAway(p) > 0.9, `p=${p.toFixed(3)}: модель в зоне, дрон ${S.courierAway(p).toFixed(2)}`);
+    }
+  });
+
   test('мягкий режим: без движения, «паспорт», взрыв только кнопкой; ручной взрыв главнее прокрутки', () => {
     const r = S.showcasePhase(0.3, true);
     assert.ok(r.visible && r.x === 0 && r.yawDeg === 0 && r.explode === 0);
@@ -209,10 +240,99 @@ export async function runShowcaseTests(test, near) {
     assert.deepEqual(l.touch('d', ['d', 'c']), ['a']);
     assert.deepEqual(l.touch('e', ['e', 'b']), ['c']);
     assert.deepEqual(l.keys().length, 3);
+    // Поздняя «чужая» модель, когда все 3 места — у текущей главы и соседей: выгружается сама.
+    const l2 = new S.Lru(3);
+    l2.touch('c5');
+    l2.touch('c6');
+    l2.touch('c7');
+    assert.deepEqual(l2.touch('c4', ['c6', 'c5', 'c7']), ['c4']);
+    assert.equal(l2.keys().length, 3);
+    // Смена главы: защита сменилась — trim выгружает лишнее.
+    const l3 = new S.Lru(2);
+    l3.touch('a');
+    l3.touch('b', ['a', 'b']);
+    l3.touch('c', ['a', 'b', 'c']); // всё защищено, c — новая и защищена: временно 3
+    assert.equal(l3.keys().length, 3);
+    assert.deepEqual(l3.trim(['c']), ['a']);
+    assert.equal(l3.keys().length, 2);
     const order = ['p1', 'p2', 'p3'];
     assert.deepEqual(S.neighbours(order, 'p1'), [null, 'p2']);
     assert.deepEqual(S.neighbours(order, 'p2'), ['p1', 'p3']);
     assert.deepEqual(S.neighbours(order, 'x'), [null, null]);
+  });
+
+  test('кэш моделей: прокрутка 7 глав вперёд/назад с поздними загрузками — в памяти ≤ 3', () => {
+    const chapters = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'];
+    const lru = new S.Lru(3);
+    const loaded = new Set();
+    const pending = [];
+    let id = null;
+    const protect = () => (id ? [id, ...S.neighbours(chapters, id).filter(Boolean)] : []);
+    const evict = (v) => v.forEach((k) => loaded.delete(k));
+    const done = (k) => {
+      loaded.add(k);
+      evict(lru.touch(k, protect()));
+    };
+    const show = (next, p) => {
+      if (next !== id) {
+        id = next;
+        evict(lru.trim(protect()));
+      }
+      if (!loaded.has(id) && !pending.includes(id)) pending.push(id);
+      const [, after] = S.neighbours(chapters, id);
+      if (p >= 0.5 && after && !loaded.has(after) && !pending.includes(after)) pending.push(after);
+    };
+    let max = 0;
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const path = [...chapters, ...chapters.slice().reverse(), ...chapters];
+    for (const c of path)
+      for (const p of [0.1, 0.6, 0.95]) {
+        show(c, p);
+        // Загрузки завершаются с опозданием и не по порядку.
+        while (pending.length && rnd() < 0.6) done(pending.splice(Math.floor(rnd() * pending.length), 1)[0]);
+        max = Math.max(max, loaded.size);
+      }
+    while (pending.length) {
+      done(pending.shift());
+      max = Math.max(max, loaded.size);
+    }
+    assert.ok(max <= 3, `в памяти было ${max}`);
+  });
+
+  test('видимость якорей: задняя сторона → hidden, за деталью → occluded, лицом → виден', () => {
+    const cam = new PerspectiveCamera(30, 16 / 9, 0.05, 100);
+    cam.position.set(0, 0, 5);
+    cam.updateMatrixWorld();
+    const root = new Group();
+    const box = new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial());
+    root.add(box);
+    const mk = (name, x, y, z) => {
+      const o = new Object3D();
+      o.name = name;
+      o.position.set(x, y, z);
+      root.add(o);
+      return { node: name, id: name, label: null, object: o };
+    };
+    const hotspots = [mk('front', 0.2, 0.1, 0.5), mk('back', 0, 0, -0.5), mk('top', 0.3, 0.5, -0.45)];
+    const m = { root, hotspots };
+    root.updateMatrixWorld(true);
+    const vis = hotspotVisibility(m, cam, makeHotspotRaycaster(), true);
+    assert.ok(vis[0].facing > 0.8 && !vis[0].occluded, 'лицом — виден');
+    assert.ok(vis[1].facing < -0.9 && vis[1].occluded, 'задняя сторона закрыта кубом');
+    // Верхняя грань у дальнего края: «от центра» смотрит назад, но камера сверху её видит.
+    cam.position.set(0, 4, 3);
+    cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld();
+    const top = hotspotVisibility(m, cam, makeHotspotRaycaster(), true);
+    assert.ok(!top[2].occluded, 'верхняя грань у дальнего края видна сверху');
+    cam.position.set(0, 0, 5);
+    cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld();
+    // Невидимая деталь не закрывает.
+    box.visible = false;
+    const vis2 = hotspotVisibility(m, cam, makeHotspotRaycaster(), true);
+    assert.ok(!vis2[1].occluded, 'скрытая деталь не загораживает');
   });
 
   test('вписывание модели в зону: сфера = доля меньшей стороны, центр — в центре зоны', () => {
@@ -281,6 +401,38 @@ export async function runShowcaseTests(test, near) {
         for (const x of mats) if (x.emissive) assert.ok(x.userData.scanPatched, `${L.k}: скан на ${x.name}`);
       });
       m.dispose();
+    }
+  });
+
+  test('все модели: в точке покоя лицевая сторона (+Z GLB) к зрителю, подписи не на тыльной стороне', () => {
+    const W = 1920;
+    const H = 953;
+    const zone = S.defaultShowcaseZone(W, H);
+    const place = S.placeInZone(zone, { width: W, height: H }, 30, 1, 1.0);
+    const ray = makeHotspotRaycaster();
+    for (const L of loaded) {
+      if (L.error) continue;
+      const studio = createStudio(30);
+      studio.camera.aspect = W / H;
+      studio.camera.updateProjectionMatrix();
+      const m = prepareModel(L.gltf.scene.clone(true), L.spec, studio.scan);
+      studio.setModel(m);
+      const ph = S.showcasePhase(S.PHASES.rest);
+      applyExplode(m, ph.explode);
+      studio.pose(m, ph, place, { width: zone.x1 - zone.x0, height: zone.y1 - zone.y0, viewHeight: H });
+      studio.scene.updateMatrixWorld(true);
+      studio.camera.updateMatrixWorld();
+      const front = new Vector3(0, 0, 1).transformDirection(m.root.children[0].matrixWorld);
+      const c = new Vector3().setFromMatrixPosition(m.root.matrixWorld);
+      const toCam = new Vector3().sub(c).normalize();
+      const ang = (Math.acos(Math.min(1, front.dot(toCam))) * 180) / Math.PI;
+      const vis = hotspotVisibility(m, studio.camera, ray, true);
+      const shown = vis.filter((v) => !v.occluded).length;
+      console.log(`    ${L.k}: лицо к зрителю ${ang.toFixed(0)}°, подписей видно ${shown}/${vis.length}`);
+      assert.ok(ang < 65, `${L.k}: лицевая сторона отвёрнута на ${ang.toFixed(0)}°`);
+      assert.ok(shown >= Math.min(2, vis.length), `${L.k}: видно ${shown} подписей из ${vis.length}`);
+      m.dispose();
+      studio.dispose();
     }
   });
 

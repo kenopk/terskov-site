@@ -205,6 +205,9 @@ function menu(ctx: Ctx, page: PageId, chapters: MenuChapter[]): SafeHtml {
               <a class="menu__link" ${sectionHref(n.id)}>${tx(ctx, ui.nav[n.key])}</a>
             </li>`,
         )}
+        ${resumeHrefs(ctx)
+          ? html`<li>${resumeLink(ctx, 'menu__link menu__link--pdf', ui.buttons.resume)}</li>`
+          : null}
       </ul>
     </nav>
     ${
@@ -272,7 +275,12 @@ function header(ctx: Ctx, page: PageId, chapters: MenuChapter[] = []): SafeHtml 
         })}
         <span class="lang-switch__bar" aria-hidden="true"></span>
       </div>
-      ${resumeLink(ctx, 'site-header__pdf')}
+      ${resumeLink(
+        ctx,
+        'site-header__pdf',
+        html`<span class="site-header__pdf-long">${tx(ctx, ui.buttons.resume)}</span
+          ><span class="site-header__pdf-short" aria-hidden="true">PDF</span>`,
+      )}
       <button class="motion-toggle" type="button" aria-pressed="true" data-motion-toggle>
         <span class="motion-toggle__icon" aria-hidden="true"></span
         ><span class="motion-toggle__label">${tx(ctx, ui.motion.label)}</span>
@@ -315,13 +323,28 @@ function motionHint(ctx: Ctx): SafeHtml {
   </div>`;
 }
 
-/** Ссылка «PDF» на резюме текущего языка; нет файла — нет ссылки. */
-export function resumeLink(ctx: Ctx, cls: string, label?: I18nText): SafeHtml | null {
-  const { site, ui } = ctx.content;
+/** Адреса PDF-резюме по языкам (стабильные имена в dist/files/); нет файла — null. */
+export function resumeHrefs(ctx: Ctx): { ru: string; en: string } | null {
+  const { site } = ctx.content;
   if (!site.resume) return null;
-  const hrefs = { ru: media(ctx, site.resume.ru), en: media(ctx, site.resume.en) };
+  return { ru: media(ctx, site.resume.ru), en: media(ctx, site.resume.en) };
+}
+
+/**
+ * Ссылка на PDF-резюме текущего языка (label — пара ru/en или готовая разметка);
+ * нет файла — нет ссылки.
+ */
+export function resumeLink(
+  ctx: Ctx,
+  cls: string,
+  label?: I18nText | SafeHtml,
+): SafeHtml | null {
+  const { ui } = ctx.content;
+  const hrefs = resumeHrefs(ctx);
+  if (!hrefs) return null;
+  const text = !label ? 'PDF' : 'ru' in label ? tx(ctx, label) : label;
   return html`<a class="${cls}" target="_blank" rel="noopener" ${ta(ctx, { href: hrefs })}
-    >${label ? tx(ctx, label) : 'PDF'}<span class="visually-hidden">
+    >${text}<span class="visually-hidden">
       (${tx(ctx, ui.buttons.downloadCv)}, ${tx(ctx, ui.buttons.opensInNewTab)})</span
     ></a
   >`;
@@ -389,7 +412,7 @@ function footer(ctx: Ctx): SafeHtml {
       </ul>
       <div class="site-footer__col">
         <p><a ${ta(ctx, { href: pageHrefs(ctx, 'credits') })}>${tx(ctx, ui.footer.credits)}</a></p>
-        ${resumeLink(ctx, 'site-footer__pdf', ui.buttons.downloadCv)}
+        ${resumeLink(ctx, 'site-footer__pdf', ui.buttons.resume)}
         <p class="site-footer__note">
           ${tx(ctx, envFrame(ctx.content) ? ui.footer.envNote : ui.footer.photoNote)}
         </p>

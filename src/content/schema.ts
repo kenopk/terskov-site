@@ -350,6 +350,11 @@ export const uiSchema = strictWithNotes({
     'openRepo',
     'reposCount',
     'downloadCv',
+    /** «Резюме, PDF» — ссылка в шапке, контактах и подвале (есть site.resume). */
+    'resume',
+    /** Подпись строки контактов и текст её ссылки. */
+    'resumeRow',
+    'resumeOpen',
     'backToTop',
     'backHome',
     'opensInNewTab',

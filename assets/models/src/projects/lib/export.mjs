@@ -31,6 +31,7 @@ import {
 } from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { finishMaterials, makeLite } from './finish.mjs';
+import { applyCopyLabels } from './labels.mjs';
 
 // Node ≥ 22: Blob есть, FileReader нет — полифил для GLTFExporter.
 if (typeof globalThis.FileReader === 'undefined') {
@@ -369,6 +370,7 @@ export async function exportShowcase(root, { out, clips = () => [], quantize = t
   scene.add(root);
   scene.updateMatrixWorld(true);
   finishMaterials(scene);
+  applyCopyLabels(scene, root.name);
   const animations = [explodeClip(root), ...clips(root)];
   const tris = countTriangles(scene);
   const raw = Buffer.from(await new GLTFExporter().parseAsync(scene, { binary: true, onlyVisible: true, animations }));

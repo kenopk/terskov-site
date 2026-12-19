@@ -9,7 +9,9 @@
  * - десктоп и планшет: 4 чипа столбиком слева от дрона, правый край = левый
  *   край дрона − 24px, по центру дрона по вертикали;
  * - телефон: 2 чипа рядом, по центру под дроном;
- * - чипы не заходят в имя (+16px) и под шапку;
+ * - чипы не заходят в строки имени и плашку героя (+16px, проверка пересечения
+ *   прямоугольников, src/ui/place.ts) и под шапку; не помещаются у дрона слева —
+ *   справа, под или над ним; совсем тесно — лишние чипы снимаются с конца;
  * - «модель временная» — строкой под чипами.
  * Появление: прозрачность 0→1 и сдвиг 6px за 240 мс, по очереди через 60 мс
  * (motion-tokens → callouts.chips); при отлёте — в обратном порядке. Общая
@@ -19,6 +21,7 @@
  */
 import { T } from '../motion/env';
 import type { CalloutPoint, CalloutsFrame, DroneRect } from '../scene-api';
+import { placeChips, type Rect } from './place';
 
 const GAP_TO_DRONE = 24; // px: design-tokens size.chip-to-drone
 const CHIP_GAP = 8; // px: design-tokens size.chip-gap
@@ -46,6 +49,7 @@ export function createCallouts(box: HTMLElement): CalloutsController {
   const note = box.querySelector<HTMLElement>('[data-callouts-note]');
   const header = document.querySelector<HTMLElement>('.site-header');
   const name = document.querySelector<HTMLElement>('.hero__name');
+  const avoid = Array.from(document.querySelectorAll<HTMLElement>('[data-scene-avoid]'));
   const sizes = new Map<HTMLElement, Size>();
   let anchored = false;
   let near = false;
@@ -63,6 +67,30 @@ export function createCallouts(box: HTMLElement): CalloutsController {
     }
     return s;
   };
+
+  /** Препятствия в координатах окна: строки текста имени и остальные data-scene-avoid. */
+  function obstacles(): Rect[] {
+    const out: Rect[] = [];
+    const vh = window.innerHeight;
+    const add = (r: DOMRect) => {
+      if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh)
+        out.push({ x: r.left, y: r.top, w: r.width, h: r.height });
+    };
+    for (const el of avoid) {
+      if (name && el.contains(name) && document.documentElement.classList.contains('intro-done')) {
+        // Строки имени по самому тексту (блок h1 шире строк); во время входа буквы
+        // сдвинуты transform-ом — тогда берётся весь блок.
+        const range = document.createRange();
+        range.selectNodeContents(name);
+        const lines = Array.from(range.getClientRects());
+        if (lines.length) lines.forEach(add);
+        else add(name.getBoundingClientRect());
+        range.detach();
+      } else add(el.getBoundingClientRect());
+    }
+    if (name && !avoid.some((el) => el.contains(name))) add(name.getBoundingClientRect());
+    return out;
+  }
 
   function attach(): void {
     anchored = true;
@@ -108,58 +136,37 @@ export function createCallouts(box: HTMLElement): CalloutsController {
       box.style.opacity = String(Math.min(1, frame.opacity));
 
       const vw = window.innerWidth;
+      const vh = window.innerHeight;
       const screen: Screen = vw < 768 ? 'phone' : vw < 1024 ? 'tablet' : 'desktop';
-      const shown = pick(frame.points, screen);
-      const items = note ? [...shown, note] : shown;
-      const dims = items.map(size);
-      const n = items.length;
+      const candidates = pick(frame.points, screen);
+      const items = note ? [...candidates, note] : candidates;
 
-      // Границы: ниже шапки, выше имени (визуальное положение — с учётом ухода имени).
+      // Границы: ниже шапки, в окне с полями. Препятствия: строки имени (по тексту,
+      // не по блоку h1) и плашка героя — чипы в них не заходят никогда (QA-3 П1-2).
       const top = (header?.getBoundingClientRect().bottom ?? 0) + CHIP_GAP;
-      const nr = name?.getBoundingClientRect();
-      const nameTop = nr && nr.width > 0 ? nr.top - CLEAR_NAME : Infinity;
       const margin = Math.min(24, vw * 0.04);
-
-      if (screen === 'phone') {
-        // Ряд чипов по центру под дроном, «модель временная» — под рядом.
-        const row = dims.slice(0, shown.length);
-        const rowW = row.reduce((a, d) => a + d.w, 0) + CHIP_GAP * Math.max(0, row.length - 1);
-        const rowH = Math.max(0, ...row.map((d) => d.h));
-        const noteH = note ? (dims[n - 1]?.h ?? 0) + CHIP_GAP : 0;
-        let y = rect.y + rect.height + CHIP_GAP;
-        y = Math.max(top, Math.min(y, nameTop - rowH - noteH));
-        let x = Math.max(margin, Math.min(rect.x + rect.width / 2 - rowW / 2, vw - margin - rowW));
-        shown.forEach((el, i) => {
-          place(el, x, y, i, n);
-          x += (dims[i]?.w ?? 0) + CHIP_GAP;
-        });
-        if (note) {
-          const d = dims[n - 1]!;
-          place(
-            note,
-            Math.max(margin, rect.x + rect.width / 2 - d.w / 2),
-            y + rowH + CHIP_GAP,
-            n - 1,
-            n,
-          );
-        }
-      } else {
-        // Столбик слева от дрона: правые края на rect.x − 24, по центру дрона.
-        const colH = dims.reduce((a, d) => a + d.h, 0) + CHIP_GAP * Math.max(0, n - 1);
-        const colW = Math.max(0, ...dims.map((d) => d.w));
-        let right = rect.x - GAP_TO_DRONE;
-        if (right - colW < margin)
-          right = Math.min(vw - margin, rect.x + rect.width + GAP_TO_DRONE + colW); // мало места слева — справа
-        let y = rect.y + rect.height / 2 - colH / 2;
-        y = Math.max(top, Math.min(y, nameTop - colH));
-        items.forEach((el, i) => {
-          const d = dims[i]!;
-          place(el, right - d.w, y, i, n);
-          y += d.h + CHIP_GAP;
-        });
-      }
+      const layout = placeChips({
+        drone: { x: rect.x, y: rect.y, w: rect.width, h: rect.height },
+        sizes: items.map(size),
+        hasNote: Boolean(note),
+        obstacles: obstacles(),
+        bounds: { x: margin, y: top, w: vw - 2 * margin, h: vh - top - margin },
+        mode: screen === 'phone' ? 'row' : 'column',
+        gap: CHIP_GAP,
+        gapToDrone: GAP_TO_DRONE,
+        clear: CLEAR_NAME,
+      });
+      const shown: HTMLElement[] = [];
+      let order = 0;
+      const visible = layout.filter(Boolean).length;
+      items.forEach((el, i) => {
+        const at = layout[i];
+        if (!at) return;
+        if (el !== note) shown.push(el);
+        place(el, at.x, at.y, order++, visible);
+      });
       chips.forEach((el) => el.classList.toggle('is-placed', shown.includes(el)));
-      note?.classList.add('is-placed');
+      note?.classList.toggle('is-placed', layout[items.length - 1] != null && Boolean(note));
       // Появление — со следующего кадра, чтобы переход начался с позиции, а не с нуля.
       if (!near) requestAnimationFrame(() => setNear(true));
     },

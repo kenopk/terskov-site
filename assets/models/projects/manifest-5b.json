@@ -10,7 +10,7 @@
         "ru": "Драйвер IMU для ESP32 — временная витрина",
         "en": "IMU driver for ESP32 — temporary showcase"
       },
-      "bytes": 363292,
+      "bytes": 363280,
       "triangles": 17112,
       "size": [
         0.815,
@@ -34,15 +34,15 @@
           "id": "module",
           "node": "hotspot_module",
           "label": {
-            "ru": "Микроконтроллер",
-            "en": "Microcontroller"
+            "ru": "плата ESP32",
+            "en": "ESP32 board"
           }
         },
         {
           "id": "imu",
           "node": "hotspot_imu",
           "label": {
-            "ru": "Датчик IMU",
+            "ru": "датчик IMU",
             "en": "IMU sensor"
           }
         },
@@ -50,15 +50,15 @@
           "id": "bus",
           "node": "hotspot_bus",
           "label": {
-            "ru": "Линии связи",
-            "en": "Bus wires"
+            "ru": "провода связи",
+            "en": "connecting wires"
           }
         },
         {
           "id": "axes",
           "node": "hotspot_axes",
           "label": {
-            "ru": "Оси X, Y, Z",
+            "ru": "оси X, Y, Z",
             "en": "X, Y, Z axes"
           }
         }
@@ -94,7 +94,7 @@
         "ru": "Плата-визитка программиста — временная витрина",
         "en": "Programmer's PCB business card — temporary showcase"
       },
-      "bytes": 180580,
+      "bytes": 180240,
       "triangles": 8444,
       "size": [
         1.02,
@@ -114,35 +114,19 @@
       "hotspots": [
         {
           "id": "contacts",
-          "node": "hotspot_contacts",
-          "label": {
-            "ru": "Контакты разъёма",
-            "en": "Connector contacts"
-          }
+          "node": "hotspot_contacts"
         },
         {
           "id": "touch_pads",
-          "node": "hotspot_touch_pads",
-          "label": {
-            "ru": "Сенсорные площадки",
-            "en": "Touch pads"
-          }
+          "node": "hotspot_touch_pads"
         },
         {
           "id": "leds",
-          "node": "hotspot_leds",
-          "label": {
-            "ru": "Светодиоды",
-            "en": "LEDs"
-          }
+          "node": "hotspot_leds"
         },
         {
           "id": "battery",
-          "node": "hotspot_battery",
-          "label": {
-            "ru": "Держатель батарейки",
-            "en": "Coin cell holder"
-          }
+          "node": "hotspot_battery"
         }
       ],
       "posePassport": "pose_passport",
@@ -176,7 +160,7 @@
         "ru": "RFID-чип в ремешке часов — временная витрина",
         "en": "RFID chip in a watch strap — temporary showcase"
       },
-      "bytes": 284904,
+      "bytes": 284900,
       "triangles": 18812,
       "size": [
         0.433,
@@ -200,32 +184,32 @@
           "id": "watch_case",
           "node": "hotspot_watch_case",
           "label": {
-            "ru": "Корпус часов",
-            "en": "Watch case"
+            "ru": "корпус часов",
+            "en": "watch case"
           }
         },
         {
           "id": "strap",
           "node": "hotspot_strap",
           "label": {
-            "ru": "Полупрозрачный ремешок",
-            "en": "Translucent strap"
+            "ru": "прозрачный ремешок",
+            "en": "clear strap"
           }
         },
         {
           "id": "coil",
           "node": "hotspot_coil",
           "label": {
-            "ru": "Катушка-антенна",
-            "en": "Antenna coil"
+            "ru": "катушка антенны",
+            "en": "antenna coil"
           }
         },
         {
           "id": "chip",
           "node": "hotspot_chip",
           "label": {
-            "ru": "Чип метки",
-            "en": "Tag chip"
+            "ru": "чип RFID-метки",
+            "en": "RFID tag chip"
           }
         }
       ],
@@ -265,7 +249,7 @@
         "ru": "Методичка и лабораторная по пайке — временная витрина",
         "en": "Soldering guide and lab — temporary showcase"
       },
-      "bytes": 281108,
+      "bytes": 281076,
       "triangles": 15900,
       "size": [
         0.7727,
@@ -288,7 +272,7 @@
           "id": "smd_joint",
           "node": "hotspot_smd_joint",
           "label": {
-            "ru": "Поверхностный монтаж",
+            "ru": "пайка SMD",
             "en": "SMD joint"
           }
         },
@@ -296,24 +280,24 @@
           "id": "gullwing",
           "node": "hotspot_gullwing",
           "label": {
-            "ru": "Выводы «крыло чайки»",
-            "en": "Gull-wing leads"
+            "ru": "выводы «крыло чайки»",
+            "en": "gull-wing leads"
           }
         },
         {
           "id": "tht_joint",
           "node": "hotspot_tht_joint",
           "label": {
-            "ru": "Выводной монтаж",
-            "en": "Through-hole joint"
+            "ru": "выводной монтаж",
+            "en": "through-hole joint"
           }
         },
         {
           "id": "iron_tip",
           "node": "hotspot_iron_tip",
           "label": {
-            "ru": "Жало паяльника",
-            "en": "Soldering iron tip"
+            "ru": "жало паяльника",
+            "en": "soldering iron tip"
           }
         }
       ],

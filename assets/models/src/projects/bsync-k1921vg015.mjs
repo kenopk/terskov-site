@@ -81,7 +81,7 @@ function adapterBoard() {
   board.position.set(-24, 0, -2);
   board.rotation.y = 0.1;
   board.userData.explode = [-10, 0, 0];
-  hotspot(board, 'adapter', [-10, 1, -9], { ru: 'адаптер прошивки', en: 'programming adapter' });
+  hotspot(board, 'adapter', [-10, 2.4, -9], { ru: 'адаптер прошивки', en: 'programming adapter' });
   return board;
 }
 

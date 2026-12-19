@@ -7,7 +7,8 @@
  *  1) заголовок GLB (магия, версия, длина, чанки JSON/BIN), JSON парсится;
  *  2) размер ≤ 600 000 Б, треугольников 5–40 тыс., текстур нет;
  *  3) узлы: корень = slug, `assembly`, ≥ 2 `part_*` с extras.explode,
- *     ≥ 3 `hotspot_*` с extras.label {ru,en}, нет имён logo/text/decal;
+ *     3–4 `hotspot_*`, extras.label — только подтверждённая подпись копирайтера
+ *     (docs/copy/showcase.json, без `_check`), нет имён logo/text/decal;
  *  4) клипы: `explode` + собственный клип; каждый трек ссылается на узел;
  *  5) загрузка через GLTFLoader (three), центр габарита ≈ 0, AnimationMixer
  *     проигрывает каждый клип без ошибок;
@@ -20,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import { AnimationMixer, Box3, Matrix4, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { copyLabel } from './lib/labels.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dir = resolve(here, '../../projects');
@@ -92,9 +94,11 @@ for (const slug of list) {
   ok(parts.length >= 2 && parts.every((n) => Array.isArray(n.extras?.explode)), `части part_*: ${parts.length}, у всех extras.explode`);
   const hs = json.nodes.filter((n) => n.name?.startsWith('hotspot_'));
   ok(
-    hs.length >= 3 && hs.length <= 4 && hs.every((n) => n.extras?.label?.ru && n.extras?.label?.en && n.mesh === undefined),
-    `якоря hotspot_*: ${hs.length} (3–4), пустые, с extras.label {ru,en}`,
+    hs.length >= 3 && hs.length <= 4 && hs.every((n) => n.mesh === undefined),
+    `якоря hotspot_*: ${hs.length} (3–4), пустые`,
   );
+  const lbBad = hs.filter((n) => JSON.stringify(n.extras?.label ?? null) !== JSON.stringify(copyLabel(slug, n.name.replace(/^hotspot_/, ''))));
+  ok(lbBad.length === 0, `extras.label = подтверждённые подписи docs/copy/showcase.json (без подписи: ${hs.filter((n) => !n.extras?.label).map((n) => n.name).join(', ') || '—'})${lbBad.length ? '; расходятся: ' + lbBad.map((n) => n.name).join(', ') : ''}`);
   for (const h of spec?.hotspots ?? []) ok(names.includes(h), `якорь ${h}`);
   for (const h of spec?.nodes ?? []) ok(names.includes(h), `узел ${h}`);
   const pp = json.nodes.find((n) => n.name === 'pose_passport');
@@ -161,7 +165,7 @@ for (const slug of list) {
     up: '+Y',
     front: '+Z',
     explodeNodes: json.nodes.filter((n) => Array.isArray(n.extras?.explode)).map((n) => n.name),
-    hotspots: hs.map((n) => ({ id: n.name.replace(/^hotspot_/, ''), node: n.name, label: n.extras.label })),
+    hotspots: hs.map((n) => ({ id: n.name.replace(/^hotspot_/, ''), node: n.name, ...(n.extras?.label ? { label: n.extras.label } : {}) })),
     posePassport: 'pose_passport',
     clips: gltf.animations.map((c) => ({ name: c.name, duration: +c.duration.toFixed(3), loop: c.name !== 'explode' })),
     previews: [],

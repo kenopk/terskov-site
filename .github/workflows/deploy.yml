@@ -53,6 +53,9 @@ jobs:
       - name: Тесты сцены (node, без браузера)
         run: npm run test:scene
 
+      - name: Тесты раскладки подписей (node, без браузера)
+        run: npm run test:ui
+
       - name: Сборка сайта
         run: npm run build
         env:

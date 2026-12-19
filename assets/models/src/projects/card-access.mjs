@@ -6,7 +6,7 @@
  */
 import { AnimationClip, Group, Vector3 } from 'three';
 import {
-  Batch, makeBoard, qfn, crystal, jst, led, passiveRow, sot23, hotspot, part, slab, rectFrame, flatRing, box,
+  Batch, makeBoard, qfn, crystal, jst, led, passiveRow, sot23, hotspot, part, slab, rectFrame, flatRing, box, disc, cyl,
 } from './lib/parts.mjs';
 import { shelf, row } from './lib/route.mjs';
 import { exportShowcase, posTrack, scaleTrack, rotTrack } from './lib/export.mjs';
@@ -49,6 +49,13 @@ function reader() {
   cb.add('plastic_graphite', slab(62, 7, 96, { r: 9, bevel: 1.8, seg: 2, curve: 8 }));
   cb.add('metal_dark', slab(8, 0.3, 3, { r: 1.5, curve: 4 }), { pos: [0, 3.6, -40] });
   cb.add('metal_dark', slab(8, 0.3, 3, { r: 1.5, curve: 4 }), { pos: [0, 3.6, 40] });
+  // Светлые акценты (отчёт QA 3, П2-5): полированная кромка по тыльному краю — силуэт
+  // читается на тёмном фоне с любой стороны; световод индикатора на верхнем торце
+  // (виден спереди, сбоку и сзади); подложка крепления светлее корпуса.
+  cb.add('metal_steel', rectFrame(62.8, 96.8, 9.4, 1.2, 0.9, 8), { pos: [0, -3.0, 0] });
+  cb.add('led_cyan', slab(16, 1.4, 1.2, { r: 0.6, curve: 4 }), { pos: [0, 1.2, -48.3] });
+  cb.add('plastic_white', slab(34, 0.6, 58, { r: 5, bevel: 0.25, curve: 6 }), { pos: [0, -3.75, 0] });
+  for (const z of [-22, 22]) cb.add('metal_steel', cyl(2.2, 0.5, 20), { pos: [0, -4.15, z] });
   cb.build('case_back', caseB);
   caseB.userData.explode = [0, -10, 0];
 
@@ -88,6 +95,9 @@ function reader() {
   fb.add('plastic_accent', rectFrame(62.2, 96.2, 9.1, 1.0, 0.6), { pos: [0, -1.5, 0] });
   for (const r of [5, 9, 13]) fb.add('silk_white', flatRing(r, r + 0.35, 48), { pos: [0, 1.72, -14] });
   fb.add('led_white', box(22, 0.2, 1.2), { pos: [0, 1.72, 38] });
+  // Индикатор считывателя над зоной прикладывания и тонкая стальная кромка лицевой рамки.
+  fb.add('led_cyan', disc(1.5, 20), { pos: [0, 1.74, -42] });
+  fb.add('metal_steel', rectFrame(62.4, 96.4, 9.2, 0.7, 0.5, 8), { pos: [0, 1.5, 0] });
   fb.build('case_front', caseF);
   caseF.userData.explode = [0, 26, 0];
   hotspot(caseF, 'tap', [0, 2, -14], { ru: 'зона прикладывания', en: 'tap zone' });

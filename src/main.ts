@@ -14,6 +14,7 @@ import { ScrollTrigger } from './motion/gsap';
 import { initAnchors, startSmooth, stopSmooth } from './motion/smooth';
 import { finishReveals, heroIntro, initScrollReveals, killScrollReveals } from './motion/reveal';
 import { initParallax, killParallax } from './motion/parallax';
+import { watchLayout } from './motion/layout-watch';
 import { initMagnet } from './motion/magnet';
 import { runPreloader } from './motion/preloader';
 import { initProjectIndex } from './ui/project-index';
@@ -127,6 +128,8 @@ function boot(): void {
   void fontsSettled().then(() => {
     safe('scrollReveals', () => initScrollReveals());
     safe('odometers', () => initOdometers());
+    // Высота страницы меняется и после этого — старты появлений пересчитываются.
+    safe('layoutWatch', watchLayout);
   });
   motion.onChange(() => {
     safe('killReveals', killScrollReveals);
@@ -141,7 +144,6 @@ function boot(): void {
   else {
     html.classList.add('intro-ready', 'intro-done');
   }
-  addEventListener('load', () => ScrollTrigger.refresh());
 }
 
 boot();

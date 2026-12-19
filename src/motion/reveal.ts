@@ -17,6 +17,65 @@ const splits = new Set<SplitText>();
 const intros = new Set<gsap.core.Animation>();
 let created: ScrollTrigger[] = [];
 
+/**
+ * Страховка появлений (QA-3 П1-1): элемент в окне, а его анимация не стартовала за
+ * FAILSAFE_MS — запускаем сами. Так последние секции (контакты) появляются, даже
+ * если старт триггера оказался за пределом прокрутки или посчитан до
+ * окончательной высоты страницы.
+ */
+const FAILSAFE_MS = 600;
+interface Pending {
+  play: () => void;
+  timer: number;
+}
+const pending = new Map<Element, Pending[]>();
+let watcher: IntersectionObserver | null = null;
+
+function watch(el: Element, play: () => void): void {
+  watcher ??= new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        const list = pending.get(e.target);
+        if (!list) continue;
+        for (const rec of list) {
+          clearTimeout(rec.timer);
+          if (e.isIntersecting) rec.timer = window.setTimeout(rec.play, FAILSAFE_MS);
+        }
+      }
+    },
+    // «В окне» — хоть край элемента виден (rootMargin не берём: в iframe он не работает).
+    { threshold: 0 },
+  );
+  const list = pending.get(el);
+  if (list) list.push({ play, timer: 0 });
+  else {
+    pending.set(el, [{ play, timer: 0 }]);
+    watcher.observe(el);
+  }
+}
+
+function unwatch(el: Element, play: () => void): void {
+  const list = pending.get(el);
+  if (!list) return;
+  const rest = list.filter((r) => {
+    if (r.play !== play) return true;
+    clearTimeout(r.timer);
+    return false;
+  });
+  if (rest.length) pending.set(el, rest);
+  else {
+    pending.delete(el);
+    watcher?.unobserve(el);
+  }
+}
+
+function stopWatching(): void {
+  pending.forEach((list) => list.forEach((r) => clearTimeout(r.timer)));
+  pending.clear();
+  watcher?.disconnect();
+  watcher = null;
+}
+
 const k = () => motion.k;
 const px = (v: string) => parseFloat(v);
 
@@ -58,7 +117,13 @@ function headingTl(el: HTMLElement): gsap.core.Timeline {
  */
 function nameSpeedTl(el: HTMLElement): gsap.core.Timeline {
   const tl = gsap.timeline({ paused: true });
-  const split = SplitText.create(el, { type: 'words,chars', aria: 'auto' });
+  // Слово — неразрывное (hybrid.css .name-word): иначе буквы при width: min-content
+  // переносятся по одной и имя на миг встаёт в столбик (QA-3 П1-3).
+  const split = SplitText.create(el, {
+    type: 'words,chars',
+    wordsClass: 'name-word',
+    aria: 'auto',
+  });
   splits.add(split);
   const chars = split.chars;
   const each = Math.min(NS.stagger, NS.staggerMaxTotal / Math.max(1, chars.length));
@@ -217,8 +282,24 @@ function staggerTl(items: HTMLElement[], rows: boolean): gsap.core.Timeline {
   return tl;
 }
 
+/**
+ * Появление один раз: по триггеру прокрутки или по страховке, что раньше.
+ * Старт в clamp(): если «top 82%» недостижим (элемент у самого низа страницы),
+ * триггер срабатывает на максимальной прокрутке, а не никогда.
+ */
 function onEnter(trigger: Element, start: string, play: () => void): void {
-  created.push(ScrollTrigger.create({ trigger, start, once: true, onEnter: play }));
+  let done = false;
+  let st: ScrollTrigger | null = null;
+  const fire = () => {
+    if (done) return;
+    done = true;
+    unwatch(trigger, fire);
+    st?.kill();
+    play();
+  };
+  st = ScrollTrigger.create({ trigger, start: `clamp(${start})`, once: true, onEnter: fire });
+  created.push(st);
+  if (!done) watch(trigger, fire);
 }
 
 /** Секции ниже героя: вешается один раз после загрузки. */
@@ -412,6 +493,7 @@ export function finishReveals(): void {
 
 /** Снять все триггеры (смена режима движения) — состояние элементов конечное. */
 export function killScrollReveals(): void {
+  stopWatching();
   finishReveals();
   created.forEach((st) => {
     st.animation?.progress(1);

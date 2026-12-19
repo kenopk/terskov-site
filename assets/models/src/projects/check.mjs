@@ -13,6 +13,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Box3, Vector3 } from 'three';
 import { loadGLB } from './lib/preview.mjs';
+import { copyLabel } from './lib/labels.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dir = resolve(here, '../../projects');
@@ -54,7 +55,10 @@ for (const [slug, e] of Object.entries(manifest.projects)) {
   const miss = [...e.explode.map((x) => x.node), ...e.hotspots.map((h) => h.node), ...(e.fx ?? []), ...(e.hideOnExplode ?? [])].filter((n) => !names.has(n));
   ok(miss.length === 0, `узлы из manifest есть в GLB${miss.length ? ': нет ' + miss.join(', ') : ''}`);
   ok(e.hotspots.length >= 1 && e.hotspots.length <= 4, `якорей ${e.hotspots.length} (1–4)`);
-  ok(e.hotspots.every((h) => h.label?.ru && h.label?.en), 'у якорей подписи ru/en');
+  const lbBad = e.hotspots.filter((h) => JSON.stringify(h.label ?? null) !== JSON.stringify(copyLabel(slug, h.node.replace(/^hotspot_/, ''))));
+  ok(lbBad.length === 0, `подписи якорей = подтверждённые тексты docs/copy/showcase.json (без подписи: ${e.hotspots.filter((h) => !h.label).map((h) => h.node).join(', ') || '—'})${lbBad.length ? '; расходятся: ' + lbBad.map((h) => h.node).join(', ') : ''}`);
+  const glbLb = json.nodes.filter((n) => n.name?.startsWith('hotspot_')).filter((n) => JSON.stringify(n.extras?.label ?? null) !== JSON.stringify(copyLabel(slug, n.name.replace(/^hotspot_/, ''))));
+  ok(glbLb.length === 0, `extras.label в GLB = manifest${glbLb.length ? '; расходятся: ' + glbLb.map((n) => n.name).join(', ') : ''}`);
   ok(!e.posePassport || names.has('pose_passport'), 'pose_passport');
   // Анимация только групп: мешы-листья не должны быть целями каналов.
   const meshNodes = new Set(json.nodes.map((n, i) => (n.mesh !== undefined ? i : -1)).filter((i) => i >= 0));

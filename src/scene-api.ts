@@ -25,6 +25,12 @@
  * якорей hotspot_<id> каждый кадр, только видимых), scene:project-ready и
  * renderPoster (кадр модели для мягкого режима). Каркас работает и без них:
  * без сцены и в мягком режиме главы показывают постеры (assets/…/preview/*.webp).
+ *
+ * v6 (сцена, docs/scene/README.md «v6»): в кадре якорей — все якоря в кадре с
+ * hidden/reason (скрытые: opacity 0, метку не показывать) и inFrame (модель
+ * долетела и не улетает); событие scene:model-ready { id, ready, inFrame } при
+ * изменении — по нему страница гасит постер. Все поля необязательны: каркас
+ * работает и со сценой v5 (тогда постер гаснет по центру rect).
  */
 import type { Lang, SectionId } from './content/schema';
 
@@ -78,6 +84,10 @@ export interface HotspotPoint {
   y: number;
   /** 0…1: видимость подписи (раскрытие узла по фазе главы, загороженность, край кадра). */
   opacity: number;
+  /** v6: метку не показывать (задняя сторона, закрыт деталью, ещё не раскрыт); opacity тогда 0. */
+  hidden?: boolean;
+  /** v6: почему скрыт; 'front' — виден. */
+  reason?: 'front' | 'back' | 'occluded' | 'faded';
 }
 
 /** v5: кадр якорей текущей главы; сцена шлёт при изменении, не чаще кадра. */
@@ -88,10 +98,22 @@ export interface HotspotsFrame {
   ready: boolean;
   /** 0…1 — фаза взрыва (0 — собрана). */
   explode: number;
-  /** Только видимые якоря. */
+  /** v5: только видимые якоря; v6: все якоря в кадре, скрытые — с hidden = true. */
   points: HotspotPoint[];
   /** v5: экранный прямоугольник модели (для безопасной зоны текста); null — нет. */
   rect?: DroneRect | null;
+  /** v6: модель долетела до зоны главы (прилёт ≥ 90 %) и ещё не улетает (уход < 50 %). */
+  inFrame?: boolean;
+}
+
+/** v6: detail события scene:model-ready (шлётся при изменении). */
+export interface ModelReadyDetail {
+  /** Глава, к которой относится состояние (null — вне глав). */
+  id: string | null;
+  /** Модель загружена (есть что рисовать). */
+  ready: boolean;
+  /** Модель в кадре главы — постер можно гасить. */
+  inFrame: boolean;
 }
 
 /** Одна выноска в координатах окна (CSS px от левого верхнего угла). */
@@ -161,6 +183,8 @@ export const SCENE_EVENTS = {
   hotspots: 'scene:hotspots',
   /** v5: модель главы загружена и показана; detail: { id: string }. */
   projectReady: 'scene:project-ready',
+  /** v6: модель главы в кадре или нет; detail: ModelReadyDetail. */
+  modelReady: 'scene:model-ready',
 } as const;
 
 export interface SceneHandle {

@@ -7,7 +7,8 @@ export const LANG_STORAGE_KEY = 'site.lang';
 
 /**
  * Корень «/»: выбор языка. С JS — сразу редирект (запомненный выбор → язык
- * браузера → en). Без JS — две ссылки. Скрипт встроен, чтобы сработать до
+ * браузера → en); параметры (?debug, ?quality, ?motion, ?scene…) и #якорь
+ * переносятся на страницу языка. Без JS — две ссылки. Скрипт встроен, чтобы сработать до
  * загрузки остального.
  */
 export function renderRoot(ctx: Ctx): string {
@@ -15,7 +16,7 @@ export function renderRoot(ctx: Ctx): string {
   const targets = Object.fromEntries(LANGS.map((l) => [l, href(ctx, l, 'home')]));
   const script = `(function(){try{var t=${JSON.stringify(targets)};var s=localStorage.getItem(${JSON.stringify(
     LANG_STORAGE_KEY,
-  )});var l=t[s]?s:null;if(!l){var n=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']);for(var i=0;i<n.length;i++){var c=String(n[i]).toLowerCase().slice(0,2);if(t[c]){l=c;break}}}location.replace(t[l||'en']+location.hash)}catch(e){}})();`;
+  )});var l=t[s]?s:null;if(!l){var n=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']);for(var i=0;i<n.length;i++){var c=String(n[i]).toLowerCase().slice(0,2);if(t[c]){l=c;break}}}location.replace(t[l||'en']+location.search+location.hash)}catch(e){}})();`;
 
   return tidy(
     html`<!doctype html>

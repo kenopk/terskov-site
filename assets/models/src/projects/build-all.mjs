@@ -110,7 +110,7 @@ manifest.version = 1;
 manifest.conventions = {
   units: '1 ед. = 10 см (мм × 0,01); центр габарита в собранном виде — (0,0,0); верх +Y; «лицо» к камере +Z',
   explode: 'узлы с extras.explode [dx,dy,dz] (в ед. модели, в системе родителя) — смещение при полном разборе; extras.hideOnExplode — спрятать при разборе; клип `explode` 0→1 с делает то же',
-  hotspots: 'пустые узлы hotspot_* c extras.label {ru,en} — нейтральные названия частей, без характеристик',
+  hotspots: 'пустые узлы hotspot_*; extras.label {ru,en} — только подтверждённая подпись копирайтера (docs/copy/showcase.json без `_check`), у неподтверждённых якорей подписи нет — сайт их не подписывает',
   fx: 'узлы fx_* (extras.fx) — эффекты (свечение, кольца, импульсы), их можно гасить в режиме soft',
   camera: 'azimuthDeg — от +Z к +X, elevationDeg — над горизонтом, distance — в радиусах описанной сферы собранной модели, target — центр габарита',
   materials: 'общие имена PBR: pcb_mask_*, pcb_trace_*, fr4_edge, pad_enig, solder_tin, silk_white, ic_epoxy, metal_*, plastic_*, glass_* (прозрачные), led_*/screen_glow* (эмиссия), fx_* (эффекты)',

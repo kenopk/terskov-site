@@ -3,7 +3,7 @@
   "projects": {
     "bsync-k1921vg015": {
       "file": "bsync-k1921vg015.glb",
-      "bytes": 352728,
+      "bytes": 352680,
       "triangles": 11866,
       "size": [
         0.897,
@@ -148,8 +148,8 @@
         {
           "node": "hotspot_mcu",
           "label": {
-            "ru": "микроконтроллер",
-            "en": "microcontroller"
+            "ru": "российский микроконтроллер",
+            "en": "Russian microcontroller"
           }
         },
         {
@@ -162,16 +162,12 @@
         {
           "node": "hotspot_bridge",
           "label": {
-            "ru": "мост USB → JTAG",
-            "en": "USB → JTAG bridge"
+            "ru": "микросхема адаптера",
+            "en": "adapter chip"
           }
         },
         {
-          "node": "hotspot_adapter",
-          "label": {
-            "ru": "адаптер прошивки",
-            "en": "programming adapter"
-          }
+          "node": "hotspot_adapter"
         }
       ],
       "clips": [
@@ -187,7 +183,7 @@
       "signatureClip": "flash",
       "lite": {
         "file": "bsync-k1921vg015-lite.glb",
-        "bytes": 205768,
+        "bytes": 205720,
         "triangles": 6977
       },
       "poster": {
@@ -196,8 +192,8 @@
         "width": 1200,
         "height": 800,
         "bytes": [
-          34174,
-          25096
+          34394,
+          25296
         ]
       },
       "previews": [
@@ -208,12 +204,12 @@
     },
     "card-access": {
       "file": "card-access.glb",
-      "bytes": 247660,
-      "triangles": 7648,
+      "bytes": 295900,
+      "triangles": 9468,
       "size": [
-        1.134,
-        0.962,
-        0.716
+        1.137,
+        0.973,
+        0.725
       ],
       "group": "3D-5А",
       "temporary": true,
@@ -343,15 +339,15 @@
         {
           "node": "hotspot_antenna",
           "label": {
-            "ru": "антенна-катушка",
+            "ru": "катушка антенны",
             "en": "antenna coil"
           }
         },
         {
           "node": "hotspot_tap",
           "label": {
-            "ru": "зона прикладывания",
-            "en": "tap zone"
+            "ru": "место для карты",
+            "en": "card tap zone"
           }
         },
         {
@@ -375,8 +371,8 @@
       "signatureClip": "tap",
       "lite": {
         "file": "card-access-lite.glb",
-        "bytes": 143440,
-        "triangles": 4573
+        "bytes": 169336,
+        "triangles": 5675
       },
       "poster": {
         "assembled": "poster/card-access.webp",
@@ -384,8 +380,8 @@
         "width": 1200,
         "height": 800,
         "bytes": [
-          19652,
-          26028
+          20954,
+          27234
         ]
       },
       "previews": [
@@ -396,11 +392,11 @@
     },
     "ecsimulator": {
       "file": "ecsimulator.glb",
-      "bytes": 219040,
-      "triangles": 8042,
+      "bytes": 280264,
+      "triangles": 10354,
       "size": [
-        1.6,
-        1.22,
+        1.608,
+        1.224,
         0.806
       ],
       "group": "3D-5А",
@@ -501,28 +497,24 @@
         {
           "node": "hotspot_monitor",
           "label": {
-            "ru": "окно программы",
-            "en": "app window"
+            "ru": "окно симулятора",
+            "en": "simulator window"
           }
         },
         {
           "node": "hotspot_schematic",
           "label": {
-            "ru": "схема",
-            "en": "circuit"
+            "ru": "схема на экране",
+            "en": "on-screen circuit"
           }
         },
         {
-          "node": "hotspot_scope",
-          "label": {
-            "ru": "осциллограмма",
-            "en": "waveform"
-          }
+          "node": "hotspot_scope"
         },
         {
           "node": "hotspot_components",
           "label": {
-            "ru": "компоненты схемы",
+            "ru": "детали схемы",
             "en": "circuit parts"
           }
         }
@@ -540,8 +532,8 @@
       "signatureClip": "assemble",
       "lite": {
         "file": "ecsimulator-lite.glb",
-        "bytes": 127164,
-        "triangles": 4824
+        "bytes": 159460,
+        "triangles": 6188
       },
       "poster": {
         "assembled": "poster/ecsimulator.webp",
@@ -549,8 +541,8 @@
         "width": 1200,
         "height": 800,
         "bytes": [
-          21642,
-          21468
+          23550,
+          23254
         ]
       },
       "previews": [
@@ -561,7 +553,7 @@
     },
     "esp32-examples": {
       "file": "esp32-examples.glb",
-      "bytes": 244600,
+      "bytes": 244736,
       "triangles": 7288,
       "size": [
         0.909,
@@ -692,8 +684,8 @@
         {
           "node": "hotspot_button",
           "label": {
-            "ru": "кнопка",
-            "en": "button"
+            "ru": "тактовая кнопка",
+            "en": "push button"
           }
         },
         {
@@ -706,15 +698,15 @@
         {
           "node": "hotspot_display",
           "label": {
-            "ru": "дисплей",
-            "en": "display"
+            "ru": "модуль дисплея",
+            "en": "display module"
           }
         },
         {
           "node": "hotspot_sd",
           "label": {
-            "ru": "карта памяти",
-            "en": "memory card"
+            "ru": "слот SD-карты",
+            "en": "SD card slot"
           }
         }
       ],
@@ -731,7 +723,7 @@
       "signatureClip": "sd_insert",
       "lite": {
         "file": "esp32-examples-lite.glb",
-        "bytes": 158752,
+        "bytes": 158888,
         "triangles": 4373
       },
       "poster": {
@@ -740,8 +732,8 @@
         "width": 1200,
         "height": 800,
         "bytes": [
-          36108,
-          36130
+          37096,
+          36786
         ]
       },
       "previews": [
@@ -752,7 +744,7 @@
     },
     "fingerprint-login": {
       "file": "fingerprint-login.glb",
-      "bytes": 313312,
+      "bytes": 313432,
       "triangles": 12114,
       "size": [
         0.939,
@@ -902,22 +894,22 @@
         {
           "node": "hotspot_module",
           "label": {
-            "ru": "микроконтроллер с радио",
-            "en": "microcontroller with radio"
+            "ru": "модуль микроконтроллера",
+            "en": "microcontroller module"
           }
         },
         {
           "node": "hotspot_port",
           "label": {
-            "ru": "разъём датчика (UART)",
-            "en": "sensor connector (UART)"
+            "ru": "разъём UART",
+            "en": "UART connector"
           }
         },
         {
           "node": "hotspot_board",
           "label": {
-            "ru": "плата",
-            "en": "board"
+            "ru": "плата с выводами",
+            "en": "board with pin headers"
           }
         },
         {
@@ -941,7 +933,7 @@
       "signatureClip": "scan",
       "lite": {
         "file": "fingerprint-login-lite.glb",
-        "bytes": 191664,
+        "bytes": 191780,
         "triangles": 7249
       },
       "poster": {
@@ -950,8 +942,8 @@
         "width": 1200,
         "height": 800,
         "bytes": [
-          34460,
-          34544
+          34474,
+          35578
         ]
       },
       "previews": [
@@ -1179,29 +1171,25 @@
         {
           "node": "hotspot_mcu",
           "label": {
-            "ru": "основной микроконтроллер",
+            "ru": "главный микроконтроллер",
             "en": "main microcontroller"
           }
         },
         {
-          "node": "hotspot_sensors",
-          "label": {
-            "ru": "датчики движения и давления",
-            "en": "motion and pressure sensors"
-          }
+          "node": "hotspot_sensors"
         },
         {
           "node": "hotspot_ports",
           "label": {
             "ru": "разъёмы периферии",
-            "en": "peripheral ports"
+            "en": "peripheral connectors"
           }
         },
         {
           "node": "hotspot_case",
           "label": {
-            "ru": "корпус",
-            "en": "enclosure"
+            "ru": "корпус с крышкой",
+            "en": "case with lid"
           }
         }
       ],
@@ -1218,7 +1206,7 @@
       "signatureClip": "tilt",
       "lite": {
         "file": "flight-controller-pixhawk-lite.glb",
-        "bytes": 304528,
+        "bytes": 304524,
         "triangles": 9092
       },
       "poster": {
@@ -1227,8 +1215,8 @@
         "width": 1200,
         "height": 800,
         "bytes": [
-          35824,
-          29018
+          33478,
+          29610
         ]
       },
       "previews": [
@@ -1239,7 +1227,7 @@
     },
     "imu-driver-esp32": {
       "file": "imu-driver-esp32.glb",
-      "bytes": 363292,
+      "bytes": 363280,
       "triangles": 17112,
       "size": [
         0.815,
@@ -1336,28 +1324,28 @@
         {
           "node": "hotspot_module",
           "label": {
-            "ru": "Микроконтроллер",
-            "en": "Microcontroller"
+            "ru": "плата ESP32",
+            "en": "ESP32 board"
           }
         },
         {
           "node": "hotspot_imu",
           "label": {
-            "ru": "Датчик IMU",
+            "ru": "датчик IMU",
             "en": "IMU sensor"
           }
         },
         {
           "node": "hotspot_bus",
           "label": {
-            "ru": "Линии связи",
-            "en": "Bus wires"
+            "ru": "провода связи",
+            "en": "connecting wires"
           }
         },
         {
           "node": "hotspot_axes",
           "label": {
-            "ru": "Оси X, Y, Z",
+            "ru": "оси X, Y, Z",
             "en": "X, Y, Z axes"
           }
         }
@@ -1377,7 +1365,7 @@
       "signatureClip": "tilt",
       "lite": {
         "file": "imu-driver-esp32-lite.glb",
-        "bytes": 208256,
+        "bytes": 208244,
         "triangles": 9982
       },
       "poster": {
@@ -1386,8 +1374,8 @@
         "width": 1200,
         "height": 800,
         "bytes": [
-          27094,
-          28632
+          27158,
+          28850
         ]
       },
       "previews": [
@@ -1398,7 +1386,7 @@
     },
     "pcb-business-card": {
       "file": "pcb-business-card.glb",
-      "bytes": 180580,
+      "bytes": 180240,
       "triangles": 8444,
       "size": [
         1.02,
@@ -1477,32 +1465,16 @@
       "fx": [],
       "hotspots": [
         {
-          "node": "hotspot_contacts",
-          "label": {
-            "ru": "Контакты разъёма",
-            "en": "Connector contacts"
-          }
+          "node": "hotspot_contacts"
         },
         {
-          "node": "hotspot_touch_pads",
-          "label": {
-            "ru": "Сенсорные площадки",
-            "en": "Touch pads"
-          }
+          "node": "hotspot_touch_pads"
         },
         {
-          "node": "hotspot_leds",
-          "label": {
-            "ru": "Светодиоды",
-            "en": "LEDs"
-          }
+          "node": "hotspot_leds"
         },
         {
-          "node": "hotspot_battery",
-          "label": {
-            "ru": "Держатель батарейки",
-            "en": "Coin cell holder"
-          }
+          "node": "hotspot_battery"
         }
       ],
       "clips": [
@@ -1520,7 +1492,7 @@
       "signatureClip": "flip",
       "lite": {
         "file": "pcb-business-card-lite.glb",
-        "bytes": 104256,
+        "bytes": 103916,
         "triangles": 5055
       },
       "poster": {
@@ -1529,8 +1501,8 @@
         "width": 1200,
         "height": 800,
         "bytes": [
-          17666,
-          16708
+          17492,
+          16714
         ]
       },
       "previews": [
@@ -1541,7 +1513,7 @@
     },
     "rfid-watch-strap": {
       "file": "rfid-watch-strap.glb",
-      "bytes": 284904,
+      "bytes": 284900,
       "triangles": 18812,
       "size": [
         0.433,
@@ -1638,29 +1610,29 @@
         {
           "node": "hotspot_watch_case",
           "label": {
-            "ru": "Корпус часов",
-            "en": "Watch case"
+            "ru": "корпус часов",
+            "en": "watch case"
           }
         },
         {
           "node": "hotspot_strap",
           "label": {
-            "ru": "Полупрозрачный ремешок",
-            "en": "Translucent strap"
+            "ru": "прозрачный ремешок",
+            "en": "clear strap"
           }
         },
         {
           "node": "hotspot_coil",
           "label": {
-            "ru": "Катушка-антенна",
-            "en": "Antenna coil"
+            "ru": "катушка антенны",
+            "en": "antenna coil"
           }
         },
         {
           "node": "hotspot_chip",
           "label": {
-            "ru": "Чип метки",
-            "en": "Tag chip"
+            "ru": "чип RFID-метки",
+            "en": "RFID tag chip"
           }
         }
       ],
@@ -1684,7 +1656,7 @@
       "signatureClip": "reveal",
       "lite": {
         "file": "rfid-watch-strap-lite.glb",
-        "bytes": 164016,
+        "bytes": 164012,
         "triangles": 11130
       },
       "poster": {
@@ -1693,8 +1665,8 @@
         "width": 1200,
         "height": 800,
         "bytes": [
-          20106,
-          26172
+          20492,
+          26422
         ]
       },
       "previews": [
@@ -1705,7 +1677,7 @@
     },
     "soldering-guide-ipc-a-610d": {
       "file": "soldering-guide-ipc-a-610d.glb",
-      "bytes": 281108,
+      "bytes": 281076,
       "triangles": 15900,
       "size": [
         0.7727,
@@ -1794,29 +1766,29 @@
         {
           "node": "hotspot_smd_joint",
           "label": {
-            "ru": "Поверхностный монтаж",
+            "ru": "пайка SMD",
             "en": "SMD joint"
           }
         },
         {
           "node": "hotspot_gullwing",
           "label": {
-            "ru": "Выводы «крыло чайки»",
-            "en": "Gull-wing leads"
+            "ru": "выводы «крыло чайки»",
+            "en": "gull-wing leads"
           }
         },
         {
           "node": "hotspot_tht_joint",
           "label": {
-            "ru": "Выводной монтаж",
-            "en": "Through-hole joint"
+            "ru": "выводной монтаж",
+            "en": "through-hole joint"
           }
         },
         {
           "node": "hotspot_iron_tip",
           "label": {
-            "ru": "Жало паяльника",
-            "en": "Soldering iron tip"
+            "ru": "жало паяльника",
+            "en": "soldering iron tip"
           }
         }
       ],
@@ -1835,7 +1807,7 @@
       "signatureClip": "iron_touch",
       "lite": {
         "file": "soldering-guide-ipc-a-610d-lite.glb",
-        "bytes": 167776,
+        "bytes": 167748,
         "triangles": 9502
       },
       "poster": {
@@ -1844,8 +1816,8 @@
         "width": 1200,
         "height": 800,
         "bytes": [
-          18692,
-          17314
+          18772,
+          17386
         ]
       },
       "previews": [
@@ -1993,23 +1965,19 @@
         {
           "node": "hotspot_mcu",
           "label": {
-            "ru": "микроконтроллер",
-            "en": "microcontroller"
+            "ru": "российский микроконтроллер",
+            "en": "Russian microcontroller"
           }
         },
         {
           "node": "hotspot_pins",
           "label": {
-            "ru": "выводы",
+            "ru": "штыревые выводы",
             "en": "pin headers"
           }
         },
         {
-          "node": "hotspot_usb",
-          "label": {
-            "ru": "USB-C",
-            "en": "USB-C"
-          }
+          "node": "hotspot_usb"
         },
         {
           "node": "hotspot_swd",
@@ -2032,7 +2000,7 @@
       "signatureClip": "chip_focus",
       "lite": {
         "file": "ter-1-lite.glb",
-        "bytes": 173920,
+        "bytes": 173916,
         "triangles": 5116
       },
       "poster": {
@@ -2041,8 +2009,8 @@
         "width": 1200,
         "height": 800,
         "bytes": [
-          37512,
-          43842
+          38596,
+          44552
         ]
       },
       "previews": [
@@ -2055,7 +2023,7 @@
   "conventions": {
     "units": "1 ед. = 10 см (мм × 0,01); центр габарита в собранном виде — (0,0,0); верх +Y; «лицо» к камере +Z",
     "explode": "узлы с extras.explode [dx,dy,dz] (в ед. модели, в системе родителя) — смещение при полном разборе; extras.hideOnExplode — спрятать при разборе; клип `explode` 0→1 с делает то же",
-    "hotspots": "пустые узлы hotspot_* c extras.label {ru,en} — нейтральные названия частей, без характеристик",
+    "hotspots": "пустые узлы hotspot_*; extras.label {ru,en} — только подтверждённая подпись копирайтера (docs/copy/showcase.json без `_check`), у неподтверждённых якорей подписи нет — сайт их не подписывает",
     "fx": "узлы fx_* (extras.fx) — эффекты (свечение, кольца, импульсы), их можно гасить в режиме soft",
     "camera": "azimuthDeg — от +Z к +X, elevationDeg — над горизонтом, distance — в радиусах описанной сферы собранной модели, target — центр габарита",
     "materials": "общие имена PBR: pcb_mask_*, pcb_trace_*, fr4_edge, pad_enig, solder_tin, silk_white, ic_epoxy, metal_*, plastic_*, glass_* (прозрачные), led_*/screen_glow* (эмиссия), fx_* (эффекты)",

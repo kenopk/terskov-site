@@ -113,7 +113,7 @@ T = {
   "name-start-А": "-0.035em", "h2-start-П-Н-Р": "-0.06em", "h2-start-round-О-С": "-0.03em", "hang-quote-«": "-0.42em", "arrow-↗-optical-raise": "-0.06em"
  },
  "space": {"note": "База 4 px.", "0": "0", "1": "4px", "2": "8px", "3": "12px", "4": "16px", "5": "24px", "6": "32px", "7": "48px", "8": "64px", "9": "96px", "10": "128px", "11": "192px", "12": "256px",
-  "fluid": {"row-y": "clamp(18px, 1.1rem + 0.8vw, 32px)", "block-gap": "clamp(28px, 1.4rem + 2.2vw, 64px)", "section-y": "clamp(72px, 2rem + 8vw, 192px)", "plate-pad": "clamp(20px, 0.9rem + 1.6vw, 40px)", "chapter-h": "130svh", "chapter-h-phone": "100svh"}},
+  "fluid": {"row-y": "clamp(18px, 1.1rem + 0.8vw, 32px)", "block-gap": "clamp(28px, 1.4rem + 2.2vw, 64px)", "section-y": "clamp(72px, 2rem + 8vw, 192px)", "plate-pad": "clamp(20px, 0.9rem + 1.6vw, 40px)", "chapter-h": "250svh", "chapter-h-phone": "100svh"}},
  "grid": {"columns": {"base": 4, "md": 8, "lg": 12}, "margin": "clamp(20px, 5vw, 96px)", "gutter": "clamp(16px, 1.8vw, 32px)", "maxWidth": "1760px", "axis": "Текст — всегда в левой части (колонки 1–5 lg), сцена (дрон, модель) — справа и в центре. Чередования сторон больше нет: оно и давало «пустые колонки»."},
  "radius": {"none": "0", "plate": "28px", "plate-phone": "22px", "chip": "12px", "control": "999px", "focus": "12px", "mark": "999px", "note": "иерархия: плашка 28 → чип 12 → кнопка/капсула 999. Плашка, прижатая к краю окна, — радиус 0 у края"},
  "line": {"hairline": "1px solid rgb(234 242 250 / 0.16)", "rule": "1px solid rgb(234 242 250 / 0.32)", "hover-underline": "1.5px solid #8FD3FF", "focus": "2px solid #EAF2FA, offset 3px", "note": "линий-выносок нет; к узлу модели — уголки-рамка лидара (lidar.bracket)"},

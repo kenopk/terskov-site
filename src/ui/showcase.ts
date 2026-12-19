@@ -9,13 +9,39 @@
  *   с ready=true для неё (scene:hotspots); иначе видны постеры «собрано / в
  *   разборе» — без WebGL, до загрузки модели, в мягком режиме, при потере контекста.
  * - Подписи узлов: со сценой стоят у экранных координат якорей (только transform),
- *   без сцены — по углам кадра (CSS).
+ *   раскладка без наложений (src/ui/place.ts): справа/слева от кольца, строкой
+ *   выше/ниже, не на плашке, шапке и рейке; видимых ≥ 2, не поместившиеся — в
+ *   списке узлов под заголовком (.chapter__parts). Без сцены (нет WebGL, мягкий
+ *   режим, модель не в кадре) подписей поверх постера нет — только этот список.
+ * - Постер гаснет, когда модель действительно в кадре — по inFrame сцены v6
+ *   (scene:model-ready и кадр scene:hotspots: прилёт ≥ 90 %, уход < 50 %);
+ *   у сцены v5 — по центру её прямоугольника внутри кадра главы (QA-3 П2-2).
+ *   При уходе модели постер не возвращается — до следующего входа в главу сверху.
+ * - Метки узлов: не показываются, если сцена пометила якорь hidden (задняя
+ *   сторона, закрыт деталью, ещё не раскрыт — v6) и в фазе поворота модели
+ *   (TURN, полный оборот).
+ * - Длина главы 250 svh (hybrid.css): прогресс 0…1 = 1,5 экрана прокрутки.
+ *   После остановки прокрутки рядом с точкой покоя — мягкий snap на неё;
+ *   PageDown/PageUp/Пробел в витрине ведут от точки покоя к точке покоя.
  * - «Разобрать»: aria-pressed; постеры переключаются, сцене — setExploded.
  * - Мягкий режим: сцена не показывает модели (showProject(null)); если у сцены
  *   есть renderPoster, постер заменяется её кадром (тот же ракурс, студийный свет).
  */
-import { SCENE_EVENTS, type HotspotsFrame, type SceneHandle } from '../scene-api';
+import {
+  SCENE_EVENTS,
+  type HotspotsFrame,
+  type ModelReadyDetail,
+  type SceneHandle,
+} from '../scene-api';
 import { motion } from '../motion/env';
+import { getLenis } from '../motion/smooth';
+import { layoutLabels, type LabelPlace, type Rect } from './place';
+import { REST, inTurn, isStickyChapter, restOffset } from './chapter-rest';
+/** Окно притяжения к точке покоя после остановки прокрутки (|p − REST| меньше — snap). */
+const SNAP_WINDOW = 0.17;
+const SNAP_IDLE_MS = 220;
+/** Подпись «лишняя» столько кадров подряд — уходит в список под заголовком (и обратно). */
+const LIST_AFTER = 10;
 
 interface Chapter {
   id: string;
@@ -25,6 +51,14 @@ interface Chapter {
   button: HTMLButtonElement | null;
   posters: Map<'assembled' | 'exploded', HTMLImageElement>;
   rendered: boolean;
+  /** Список узлов под заголовком: id → li. */
+  parts: Map<string, HTMLElement>;
+  /** Прошлые решения раскладки подписей. */
+  prev: Map<string, LabelPlace>;
+  /** Счётчики «не поместилась» (+) / «на месте» (−) по id. */
+  miss: Map<string, number>;
+  /** Последний прогресс главы. */
+  p: number;
 }
 
 export interface ShowcaseController {
@@ -57,6 +91,15 @@ export function initShowcase(): ShowcaseController | null {
       button: el.querySelector<HTMLButtonElement>('[data-explode]'),
       posters,
       rendered: false,
+      parts: new Map(
+        Array.from(el.querySelectorAll<HTMLElement>('[data-part]')).map((li) => [
+          li.dataset.part!,
+          li,
+        ]),
+      ),
+      prev: new Map(),
+      miss: new Map(),
+      p: 0,
     };
   });
   const byId = new Map(chapters.map((c) => [c.id, c]));
@@ -90,6 +133,7 @@ export function initShowcase(): ShowcaseController | null {
       // Прогресс главы: 0 — верх главы у верха окна, 1 — низ главы у низа окна.
       const span = Math.max(1, r.height - vh);
       const p = clamp01(-r.top / span);
+      c.p = p;
       c.el.style.setProperty('--p', p.toFixed(3));
       // Телефон: главы — горизонтальная лента, активна та, что в середине и по ширине.
       if (!next && r.top <= mid && r.bottom > mid && r.left <= midX && r.right > midX) {
@@ -116,8 +160,58 @@ export function initShowcase(): ShowcaseController | null {
     handle.showProject(tid, tp);
   };
 
+  /* ---------- точка покоя: snap и клавиши ---------- */
+  const sticky = (c: Chapter) => isStickyChapter(c.el);
+  const restY = (c: Chapter) =>
+    Math.round(window.scrollY + c.el.getBoundingClientRect().top) + restOffset(c.el);
+  let snapping = false;
+  let pointerDown = false;
+  const glideTo = (y: number) => {
+    const lenis = getLenis();
+    snapping = true;
+    // Сброс по таймеру: колесо посреди прокрутки Lenis отменяет её без onComplete.
+    setTimeout(() => (snapping = false), 800);
+    if (lenis) lenis.scrollTo(y, { duration: 0.7 });
+    else window.scrollTo({ top: y, behavior: motion.reduced ? 'auto' : 'smooth' });
+  };
+  let idle = 0;
+  const snapToRest = () => {
+    if (snapping || pointerDown || motion.reduced || !active || !sticky(active)) return;
+    const d = active.p - REST;
+    if (Math.abs(d) > 0.01 && Math.abs(d) < SNAP_WINDOW) glideTo(restY(active));
+  };
+  addEventListener('pointerdown', () => (pointerDown = true), { passive: true });
+  addEventListener('pointerup', () => (pointerDown = false), { passive: true });
+  addEventListener('pointercancel', () => (pointerDown = false), { passive: true });
+
+  // PageDown / PageUp / Пробел: в витрине — к соседней точке покоя (не через главу).
+  const KEYS: Record<string, 1 | -1> = { PageDown: 1, PageUp: -1, ' ': 1 };
+  document.addEventListener('keydown', (e) => {
+    let dir = KEYS[e.key];
+    if (!dir || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === ' ' && e.shiftKey) dir = -1;
+    else if (e.shiftKey) return;
+    const t = e.target as HTMLElement | null;
+    if (
+      t?.closest('input, textarea, select, button, summary, [contenteditable], [data-menu], dialog')
+    )
+      return;
+    const vh = window.innerHeight;
+    const now = window.scrollY;
+    const stops = chapters.filter(sticky).map(restY);
+    const next =
+      dir > 0
+        ? stops.filter((y) => y > now + 4).sort((a, b) => a - b)[0]
+        : stops.filter((y) => y < now - 4).sort((a, b) => b - a)[0];
+    if (next === undefined || Math.abs(next - now) > 2.6 * vh) return;
+    e.preventDefault();
+    glideTo(next);
+  });
+
   let queued = false;
   const onScroll = () => {
+    clearTimeout(idle);
+    idle = window.setTimeout(snapToRest, SNAP_IDLE_MS);
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => {
@@ -140,30 +234,129 @@ export function initShowcase(): ShowcaseController | null {
     if (id) byId.get(id)?.el.classList.add('is-live');
   };
 
+  /**
+   * Модель в кадре: v6 — флаг сцены inFrame (долетела и не улетает); v5 — центр
+   * её экранного прямоугольника внутри кадра главы.
+   */
+  const inFrame = (c: Chapter, f: HotspotsFrame): boolean => {
+    if (typeof f.inFrame === 'boolean') return f.inFrame;
+    const r = f.rect;
+    const box = (c.visual ?? c.el).getBoundingClientRect();
+    if (!r || box.width <= 0) return false;
+    const cx = r.x + r.width / 2;
+    const cy = r.y + r.height / 2;
+    return cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom;
+  };
+
+  /** Постер: гаснет, когда модель прилетела; держится погашенным, пока она в главе. */
+  const updateLive = (c: Chapter | null, f: HotspotsFrame) => {
+    if (!c || !f.ready || motion.reduced) return setLive(null);
+    if (live === c.id) {
+      // Модель ушла назад вверх (прокрутка к началу главы) — постер возвращается;
+      // уход вперёд (p > 0,5) постер не возвращает: глава уезжает.
+      const gone = typeof f.inFrame === 'boolean' ? !f.inFrame : !f.rect;
+      if (gone && c.p < 0.5) setLive(null);
+      return;
+    }
+    setLive(inFrame(c, f) ? c.id : null);
+  };
+
+  /** v6: scene:model-ready — то же решение о постере, без ожидания кадра якорей. */
+  const onModelReady = (d: ModelReadyDetail) => {
+    const c = d.id ? (byId.get(d.id) ?? null) : null;
+    updateLive(c, { project: d.id, ready: d.ready, explode: 0, points: [], inFrame: d.inFrame });
+  };
+
+  const labelSize = new Map<HTMLElement, { w: number; h: number; t: string }>();
+  const sizeOf = (el: HTMLElement) => {
+    const label = el.querySelector<HTMLElement>('.hotspot__label') ?? el;
+    const t = label.textContent ?? '';
+    let s = labelSize.get(el);
+    if (!s || s.t !== t) {
+      s = { w: label.offsetWidth, h: label.offsetHeight, t };
+      labelSize.set(el, s);
+    }
+    return s;
+  };
+  const header = document.querySelector<HTMLElement>('.site-header');
+  const rail = document.querySelector<HTMLElement>('[data-rail]');
+  const toRect = (r: DOMRect): Rect => ({ x: r.left, y: r.top, w: r.width, h: r.height });
+
+  const hideLabel = (el: HTMLElement) => {
+    el.style.opacity = '0';
+    el.classList.remove('is-on');
+  };
+
+  const setListed = (c: Chapter, id: string, on: boolean) =>
+    c.parts.get(id)?.classList.toggle('is-listed', on);
+
+  const placeLabels = (c: Chapter, f: HotspotsFrame) => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const top = (header?.getBoundingClientRect().bottom ?? 0) + 8;
+    const obstacles: Rect[] = [];
+    const text = c.el.querySelector<HTMLElement>('.chapter__text');
+    if (text) obstacles.push(toRect(text.getBoundingClientRect()));
+    const rr = rail?.getBoundingClientRect();
+    if (rr && rr.width > 0) obstacles.push(toRect(rr));
+    const bounds = { x: 8, y: top, w: vw - 16, h: vh - top - 8 };
+    // Скрытые сценой якоря (hidden, v6) и фаза поворота — без меток.
+    const shown = inTurn(c.p)
+      ? []
+      : f.points.filter((pt) => !pt.hidden && pt.opacity > 0.05 && c.hotspots.has(pt.id));
+    const labels = shown.map((pt) => ({
+      id: pt.id,
+      x: pt.x,
+      y: pt.y,
+      ...sizeOf(c.hotspots.get(pt.id)!),
+    }));
+    const { placed } = layoutLabels(labels, { obstacles, bounds, prev: c.prev, min: 2 });
+    c.prev = new Map(placed);
+    const seen = new Set<string>();
+    for (const pt of shown) {
+      const el = c.hotspots.get(pt.id)!;
+      seen.add(pt.id);
+      const at = placed.get(pt.id);
+      // Счётчик: подряд не помещается → в список; подряд на месте → из списка.
+      const m = c.miss.get(pt.id) ?? 0;
+      const next = at ? Math.min(0, m) - 1 : Math.max(0, m) + 1;
+      c.miss.set(pt.id, next);
+      if (next >= LIST_AFTER) setListed(c, pt.id, true);
+      else if (next <= -LIST_AFTER) setListed(c, pt.id, false);
+      if (!at) {
+        hideLabel(el);
+        continue;
+      }
+      el.style.transform = `translate3d(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px, 0)`;
+      el.style.setProperty('--dy', `${at.dy.toFixed(0)}px`);
+      el.classList.toggle('is-left', !at.right);
+      el.style.opacity = pt.opacity.toFixed(3);
+      el.classList.toggle('is-on', pt.opacity > 0.05);
+    }
+    c.hotspots.forEach((el, id) => {
+      if (!seen.has(id)) hideLabel(el);
+    });
+  };
+
+  const clearAnchors = (c: Chapter) => {
+    c.el.classList.remove('has-anchors');
+    c.prev.clear();
+    c.miss.clear();
+    c.parts.forEach((li) => li.classList.remove('is-listed'));
+  };
+
   const onFrame = (f: HotspotsFrame) => {
-    const c = f.project ? byId.get(f.project) : null;
-    setLive(c && f.ready && !motion.reduced ? c.id : null);
+    const c = f.project ? (byId.get(f.project) ?? null) : null;
+    updateLive(c, f);
     for (const ch of chapters) {
-      if (ch !== c || !f.ready) {
-        ch.el.classList.remove('has-anchors');
+      // Подписи у якорей — только когда модель на экране вместо постера.
+      if (ch !== c || !f.ready || live !== ch.id) {
+        if (ch.el.classList.contains('has-anchors')) clearAnchors(ch);
         continue;
       }
       ch.el.classList.add('has-anchors');
       ch.el.style.setProperty('--explode', f.explode.toFixed(3));
-      const seen = new Set<string>();
-      for (const pt of f.points) {
-        const el = ch.hotspots.get(pt.id);
-        if (!el) continue;
-        seen.add(pt.id);
-        el.style.transform = `translate3d(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px, 0)`;
-        el.style.opacity = pt.opacity.toFixed(3);
-        el.classList.toggle('is-on', pt.opacity > 0.05);
-      }
-      ch.hotspots.forEach((el, id) => {
-        if (seen.has(id)) return;
-        el.style.opacity = '0';
-        el.classList.remove('is-on');
-      });
+      placeLabels(ch, f);
     }
   };
 
@@ -184,6 +377,21 @@ export function initShowcase(): ShowcaseController | null {
     }
   }
 
+  // Вход по адресу с #project-…: браузер ставит верх главы (модели там ещё нет) —
+  // переносим к точке покоя, когда раскладка готова.
+  const fromHash = location.hash.startsWith('#project-')
+    ? byId.get(decodeURIComponent(location.hash.slice('#project-'.length)))
+    : undefined;
+  if (fromHash) {
+    const go = () =>
+      requestAnimationFrame(() => {
+        if (sticky(fromHash) && Math.abs(fromHash.el.getBoundingClientRect().top) < 4)
+          window.scrollTo(0, restY(fromHash));
+      });
+    if (document.readyState === 'complete') go();
+    else addEventListener('load', go, { once: true });
+  }
+
   motion.onChange(() => {
     if (motion.reduced) setLive(null);
     sent = { id: null, p: -1 };
@@ -195,12 +403,19 @@ export function initShowcase(): ShowcaseController | null {
     attachScene(h, root) {
       handle = h;
       document.documentElement.classList.add('has-showcase-scene');
-      if (h.onHotspots) unsub = h.onHotspots(onFrame);
+      let off: () => void;
+      if (h.onHotspots) off = h.onHotspots(onFrame);
       else {
         const listener = (e: Event) => onFrame((e as CustomEvent<HotspotsFrame>).detail);
         root.addEventListener(SCENE_EVENTS.hotspots, listener);
-        unsub = () => root.removeEventListener(SCENE_EVENTS.hotspots, listener);
+        off = () => root.removeEventListener(SCENE_EVENTS.hotspots, listener);
       }
+      const ready = (e: Event) => onModelReady((e as CustomEvent<ModelReadyDetail>).detail);
+      root.addEventListener(SCENE_EVENTS.modelReady, ready);
+      unsub = () => {
+        off();
+        root.removeEventListener(SCENE_EVENTS.modelReady, ready);
+      };
       sent = { id: null, p: -1 };
       measure();
     },

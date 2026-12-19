@@ -5,6 +5,7 @@
 import Lenis from 'lenis';
 import { gsap, ScrollTrigger } from './gsap';
 import { motion, T } from './env';
+import { restOffset } from '../ui/chapter-rest';
 
 let lenis: Lenis | null = null;
 let tick: ((time: number) => void) | null = null;
@@ -40,9 +41,13 @@ export function stopSmooth(): void {
   tick = null;
 }
 
-/** Прокрутка к элементу: 0,9 с + 0,15 с на экран расстояния, 0,9…2,2 с, кривая glide. */
+/**
+ * Прокрутка к элементу: 0,9 с + 0,15 с на экран расстояния, 0,9…2,2 с, кривая glide.
+ * Глава-витрина — сразу к точке покоя (модель в кадре и раскрыта), а не к верху
+ * главы, где модели ещё нет и висел бы постер (QA-3 П2-2).
+ */
 export function scrollToTarget(target: HTMLElement, onDone?: () => void): void {
-  const top = target.getBoundingClientRect().top;
+  const top = target.getBoundingClientRect().top + restOffset(target);
   if (!lenis || motion.reduced) {
     window.scrollTo({ top: window.scrollY + top, behavior: motion.reduced ? 'auto' : 'smooth' });
     onDone?.();
@@ -55,7 +60,7 @@ export function scrollToTarget(target: HTMLElement, onDone?: () => void): void {
     Math.max(s.durationMin, 0.9 + s.durationPerViewport * screens),
   );
   const [x1, y1, x2, y2] = T.easing.glide.cubicBezier as [number, number, number, number];
-  lenis.scrollTo(target, {
+  lenis.scrollTo(window.scrollY + top, {
     duration,
     easing: bezier(x1, y1, x2, y2),
     onComplete: () => onDone?.(),

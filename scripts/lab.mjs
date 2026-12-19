@@ -8,11 +8,13 @@
  *   /lab/direction-b/      копия docs/design/direction-b/board/ (дизайнер Б, bundle/)
  *   /lab/env-demo/         свежая сборка docs/scene/env-demo/ (сцена + фон WebGL)
  *   /lab/motion/           копия docs/motion/prototypes-2/ (+ index.html со списком)
+ *   /lab/poster-tool/      свежая сборка docs/scene/poster-tool/ (постеры глав и кадр дрона)
  *
  * Правила: все пути относительные (папку можно открыть по любому адресу); в каждый
  * HTML вставляется <meta name="robots" content="noindex, nofollow">; в sitemap.xml и
  * robots.txt лаборатория не попадает, ссылок на неё с сайта нет.
- * Флаги: --dist <папка> (по умолчанию dist), --skip-env (без сборки демо сцены).
+ * Флаги: --dist <папка> (по умолчанию dist), --skip-env (без сборки демо сцены и
+ * инструмента постеров).
  */
 import {
   cpSync,
@@ -55,6 +57,7 @@ const BOARDS = [
 ];
 const MOTION = { dir: 'motion', from: 'docs/motion/prototypes-2' };
 const ENV_DEMO = 'docs/scene/env-demo';
+const POSTER_TOOL = 'docs/scene/poster-tool';
 
 /** Не копируем исходники инструментов и служебное. */
 const skip = (/** @type {string} */ src) =>
@@ -100,11 +103,14 @@ function copyDir(/** @type {string} */ from, /** @type {string} */ to) {
   return true;
 }
 
-/** Сборка демо сцены (как docs/scene/env-demo/build.mjs, но сразу в dist/lab/env-demo). */
-async function buildEnvDemo(/** @type {string} */ out) {
-  const input = join(ROOT, ENV_DEMO, 'index.html');
+/**
+ * Сборка страницы сцены из docs/scene/<имя>/ (как её собственный build.mjs, но сразу
+ * в dist/lab/<имя>): демо фона env-demo, инструмент постеров poster-tool.
+ */
+async function buildScenePage(/** @type {string} */ from, /** @type {string} */ out) {
+  const input = join(ROOT, from, 'index.html');
   if (!existsSync(input)) {
-    console.warn(`  ! нет ${ENV_DEMO}/index.html — демо фона пропущено`);
+    console.warn(`  ! нет ${from}/index.html — пропущено`);
     return false;
   }
   await build({
@@ -123,7 +129,7 @@ async function buildEnvDemo(/** @type {string} */ out) {
     },
   });
   // Vite кладёт html по пути от корня (docs/scene/env-demo/index.html) — поднять наверх.
-  const nested = join(out, ENV_DEMO, 'index.html');
+  const nested = join(out, from, 'index.html');
   if (existsSync(nested)) {
     const html = readFileSync(nested, 'utf8').replaceAll('../../../assets/', './assets/');
     writeFileSync(join(out, 'index.html'), html);
@@ -185,11 +191,18 @@ for (const b of BOARDS)
   if (copyDir(b.from, join(LAB, b.dir)))
     links.push({ href: `${b.dir}/`, title: b.title, note: b.note });
 
-if (!args.includes('--skip-env') && (await buildEnvDemo(join(LAB, 'env-demo'))))
+if (!args.includes('--skip-env') && (await buildScenePage(ENV_DEMO, join(LAB, 'env-demo'))))
   links.push({
     href: 'env-demo/',
     title: 'Фон WebGL — демо пресетов сцены',
     note: 'stratosphere, relief, blueprint, flow (Б), echelon (А); ?env=… в адресе',
+  });
+
+if (!args.includes('--skip-env') && (await buildScenePage(POSTER_TOOL, join(LAB, 'poster-tool'))))
+  links.push({
+    href: 'poster-tool/',
+    title: 'Постеры сцены — главы и кадр дрона',
+    note: '«Нарисовать всё» → webp для режима без WebGL и мягкого режима (нужен WebGL)',
   });
 
 if (copyDir(MOTION.from, join(LAB, MOTION.dir))) {

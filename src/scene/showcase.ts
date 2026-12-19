@@ -8,7 +8,7 @@
  * Контракт: src/scene-api.ts v5; подробности — docs/scene/README.md.
  */
 import type { WebGLRenderer } from 'three';
-import { Vector3 } from 'three';
+import { Vector3, type Raycaster } from 'three';
 import type { HotspotPoint, HotspotsFrame, ShowcaseProject } from '../scene-api';
 import type { Lang } from '../content/schema';
 import type { Quality } from './perf.ts';
@@ -17,6 +17,7 @@ import {
   SCAN,
   ScanTrigger,
   clamp01,
+  courierAway,
   defaultShowcaseZone,
   hotspotOpacity,
   neighbours,
@@ -29,7 +30,16 @@ import {
   type ProjectSpec,
   type Rect,
 } from './showcase-math.ts';
-import { applyExplode, createStudio, prepareModel, type PreparedModel, type Studio } from './studio.ts';
+import {
+  applyExplode,
+  createStudio,
+  hotspotVisibility,
+  makeHotspotRaycaster,
+  prepareModel,
+  type HotspotVis,
+  type PreparedModel,
+  type Studio,
+} from './studio.ts';
 
 type GLTFLoaderT = import('three/examples/jsm/loaders/GLTFLoader.js').GLTFLoader;
 
@@ -50,6 +60,34 @@ export interface ShowcaseOptions {
   requestFrame(): void;
   /** Модель главы загружена и стоит в кадре. */
   onReady(id: string): void;
+}
+
+/**
+ * v6 (дополнение к scene-api v5, заявка full-stack на доске): каждый якорь в
+ * кадре — с признаком hidden (задняя сторона, закрыт деталью, ещё не раскрыт);
+ * у скрытого opacity = 0 — DOM не показывает метку.
+ */
+export interface HotspotPointV6 extends HotspotPoint {
+  hidden: boolean;
+  /** Почему: front — виден; back — на задней стороне; occluded — за деталью; faded — фаза/край. */
+  reason: 'front' | 'back' | 'occluded' | 'faded';
+}
+
+/** v6: кадр якорей + «модель в кадре главы» (прилетела и не улетает) — гасить постер. */
+export interface HotspotsFrameV6 extends HotspotsFrame {
+  points: HotspotPointV6[];
+  inFrame: boolean;
+}
+
+/** v6: событие «модель в кадре» на #scene-root; detail: ModelReadyDetail (при изменении). */
+export const MODEL_READY_EVENT = 'scene:model-ready';
+export interface ModelReadyDetail {
+  /** Глава, к которой относится состояние (null — вне глав). */
+  id: string | null;
+  /** Модель загружена (есть что рисовать). */
+  ready: boolean;
+  /** Модель долетела до зоны главы (прилёт ≥ 90 %) и ещё не улетает — постер можно гасить. */
+  inFrame: boolean;
 }
 
 export interface ShowcaseState {
@@ -86,7 +124,21 @@ export class Showcase {
   /** Текущий проход скана: время от старта (с) и длительность; t < 0 — нет. */
   private scanT = -1;
   private scanDur: number = SCAN.enter;
-  private frameOut: HotspotsFrame = { project: null, ready: false, explode: 0, points: [], rect: null };
+  private frameOut: HotspotsFrameV6 = {
+    project: null,
+    ready: false,
+    explode: 0,
+    points: [],
+    rect: null,
+    inFrame: false,
+  };
+  private readonly ray: Raycaster = makeHotspotRaycaster();
+  private vis: HotspotVis[] = [];
+  /** Сглаженная «загороженность» якорей 0…1 (без мигания на кромках деталей). */
+  private occl: number[] = [];
+  private visModel: PreparedModel | null = null;
+  private rayT = 0;
+  private rayKey = '';
   private lang: Lang = 'ru';
   private destroyed = false;
   private readonly tmp = new Vector3();
@@ -145,6 +197,8 @@ export class Showcase {
       this.id = next;
       this.manualTarget = next !== null && this.manual.has(next) ? (this.manual.get(next) ? 1 : 0) : null;
       this.manualE = this.manualTarget ?? 0;
+      // Защита сменилась (новая глава и её соседи) — лишние модели выгрузить сразу.
+      this.evict(this.lru.trim(this.protected()));
     }
     this.progress = clamp01(Number.isFinite(progress) ? progress : 0);
     const fire = this.reduced ? null : this.scanTrigger.update(next, this.progress);
@@ -232,18 +286,34 @@ export class Showcase {
     return lite && weak ? lite : p.model;
   }
 
-  /** LRU: ≤ 3 модели; текущая и соседи защищены. */
+  /** Текущая глава и соседи — их модели не выгружаются. */
+  private protected(): string[] {
+    return this.id ? [this.id, ...neighbours(this.order, this.id).filter((x): x is string => !!x)] : [];
+  }
+
+  /** LRU: ≤ 3 модели; текущая и соседи защищены; поздняя «чужая» выгружается сама. */
   private touch(id: string): void {
-    const protect = this.id ? [this.id, ...neighbours(this.order, this.id).filter((x): x is string => !!x)] : [];
-    for (const victim of this.lru.touch(id, protect)) {
+    this.evict(this.lru.touch(id, this.protected()));
+  }
+
+  private evict(victims: readonly string[]): void {
+    for (const victim of victims) {
       const v = this.entries.get(victim);
       if (!v?.model) continue;
-      if (this.studioModel === v.model) this.studio.setModel(null);
+      if (this.studioModel === v.model) {
+        this.studio.setModel(null);
+        this.studioModel = null;
+      }
       v.model.dispose();
       v.model = null;
       v.state = 'idle';
       v.promise = null;
     }
+  }
+
+  /** Дрон в главе: 0 — на позе секции (стык глав), 1 — ушёл из кадра модели. */
+  get courier(): number {
+    return this.id === null || this.reduced ? 0 : courierAway(this.progress);
   }
 
   private studioModel: PreparedModel | null = null;
@@ -312,8 +382,45 @@ export class Showcase {
       extraYaw,
       scan,
     );
+    if (this.updateVisibility(model, dt, animating)) animating = true;
     this.emit(e, true);
     return { visible: true, animating, covers: phase.settled };
+  }
+
+  /**
+   * Видимость якорей: «лицом» — каждый кадр; лучи на загороженность — не чаще
+   * 10 раз в секунду и только пока подписи раскрываются (взрыв > 0,4), плюс
+   * один раз в покое после движения. Возвращает true, пока сглаживание идёт.
+   */
+  private updateVisibility(m: PreparedModel, dt: number, moving: boolean): boolean {
+    if (m !== this.visModel) {
+      this.visModel = m;
+      this.vis = [];
+      this.occl = [];
+      this.rayT = 1;
+      this.rayKey = '';
+    }
+    this.rayT += dt;
+    const want = this.phase.explode > 0.4 || this.reduced;
+    const key = `${this.progress.toFixed(3)}:${this.phase.explode.toFixed(3)}`;
+    const check = want && key !== this.rayKey && (this.rayT >= 0.1 || !moving);
+    this.studio.scene.updateMatrixWorld();
+    this.studio.camera.updateMatrixWorld();
+    hotspotVisibility(m, this.studio.camera, this.ray, check, this.vis);
+    if (check) {
+      this.rayT = 0;
+      this.rayKey = key;
+    }
+    let busy = false;
+    const k = 1 - Math.exp(-Math.max(0, dt) / 0.12);
+    this.vis.forEach((v, i) => {
+      const target = want && v.occluded ? 1 : 0;
+      const cur = this.occl[i] ?? target;
+      const next = this.reduced ? target : cur + (target - cur) * k;
+      this.occl[i] = Math.abs(next - target) < 0.01 ? target : next;
+      if (this.occl[i] !== target) busy = true;
+    });
+    return busy;
   }
 
   /** Второй проход поверх дрона: свой тон-маппинг (Neutral) и экспозиция студии. */
@@ -327,8 +434,8 @@ export class Showcase {
     renderer.toneMappingExposure = ex;
   }
 
-  /** Кадр якорей (контракт v5): только видимые, экранные координаты, CSS px. */
-  hotspots(): HotspotsFrame {
+  /** Кадр якорей (контракт v5 + v6): якоря в кадре с hidden/reason, экранные координаты, CSS px. */
+  hotspots(): HotspotsFrameV6 {
     return this.frameOut;
   }
 
@@ -341,34 +448,39 @@ export class Showcase {
         explode: this.phase.explode,
         points: [],
         rect: null,
+        inFrame: false,
       };
       return;
     }
     const m = e.model;
     const cam = this.studio.camera;
-    cam.updateMatrixWorld();
     const center = this.tmp2.setFromMatrixPosition(this.studio.turntable.matrixWorld);
     const n = m.hotspots.length;
-    const points: HotspotPoint[] = [];
+    const points: HotspotPointV6[] = [];
     const settle = smooth(0.9, 1, this.phase.arrive) * (1 - smooth(0, 0.3, this.phase.leave));
     m.hotspots.forEach((h, i) => {
       const w = this.tmp.setFromMatrixPosition(h.object.matrixWorld);
-      // Якорь «смотрит» от центра модели: на обратной стороне — гаснет.
-      const nx = w.x - center.x;
-      const ny = w.y - center.y;
-      const nz = w.z - center.z;
-      const nl = Math.hypot(nx, ny, nz);
-      const cl = Math.hypot(w.x, w.y, w.z);
-      const facing = nl < 1e-4 || cl < 1e-4 ? 1 : -(nx * w.x + ny * w.y + nz * w.z) / (nl * cl);
-      const face = nl < 1e-4 ? 1 : smooth(-0.45, 0.05, facing);
       w.project(cam);
       if (w.z > 1) return;
       const x = ((w.x + 1) / 2) * this.width;
       const y = ((1 - w.y) / 2) * this.height;
       const inView = x > -8 && x < this.width + 8 && y > -8 && y < this.height + 8;
-      const op = hotspotOpacity(this.phase.explode, i, n, this.reduced) * face * settle;
-      if (!inView || op < 0.01) return;
-      points.push({ id: h.id, x, y, opacity: Math.round(op * 1000) / 1000 });
+      if (!inView) return;
+      const facing = this.vis[i]?.facing ?? 1;
+      const occl = this.occl[i] ?? 0;
+      const phaseOp = hotspotOpacity(this.phase.explode, i, n, this.reduced) * settle;
+      const op = phaseOp * (1 - occl);
+      const reason: HotspotPointV6['reason'] =
+        occl > 0.5 ? (facing < 0 ? 'back' : 'occluded') : phaseOp < 0.01 ? 'faded' : 'front';
+      const hidden = reason !== 'front' || op < 0.01;
+      points.push({
+        id: h.id,
+        x,
+        y,
+        opacity: hidden ? 0 : Math.round(op * 1000) / 1000,
+        hidden,
+        reason,
+      });
     });
     // Прямоугольник модели: проекция сферы (радиус с учётом раскрытия).
     const r =
@@ -387,6 +499,8 @@ export class Showcase {
       explode: Math.round(this.phase.explode * 1000) / 1000,
       points,
       rect: { x: cx - rPx, y: cy - rPx, width: 2 * rPx, height: 2 * rPx },
+      // Долетела до зоны главы и ещё не улетает — постер можно гасить.
+      inFrame: this.phase.arrive >= 0.9 && this.phase.leave < 0.5,
     };
   }
 
@@ -397,6 +511,7 @@ export class Showcase {
       прогресс: this.progress.toFixed(2),
       взрыв: this.phase.explode.toFixed(2),
       моделей: `${this.loadedCount}/${MAX_MODELS}`,
+      'дрон ушёл': this.courier.toFixed(2),
     };
   }
 

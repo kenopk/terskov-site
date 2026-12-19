@@ -63,6 +63,12 @@ export interface WarmQueueOptions {
   urgent(id: string): boolean;
   /** Модель ещё нужна (текущая или соседняя глава); иначе задача снимается. */
   wanted(id: string): boolean;
+  /**
+   * v10 (QA-6 №2): и срочные шаги — только в тишине (никакого разбора и компиляции
+   * в кадрах прокрутки; до готовности страница держит постер). Срочность тогда
+   * лишь ставит шаг первым и планирует его без ожидания простоя.
+   */
+  strictQuiet?: boolean;
 }
 
 /**
@@ -102,7 +108,8 @@ export class WarmQueue {
   /** Срочность могла измениться (смена главы) — перепланировать. */
   kick(): void {
     if (this.running || this.jobs.length === 0) return;
-    const urgent = this.jobs.some((j) => this.o.urgent(j.id));
+    const urgent =
+      this.jobs.some((j) => this.o.urgent(j.id)) && (!this.o.strictQuiet || this.o.quiet());
     // Уже запланировано с той же или большей срочностью — ничего не делать.
     if (this.scheduled && (this.scheduledUrgent || !urgent)) return;
     this.scheduled = true;
@@ -122,6 +129,12 @@ export class WarmQueue {
     }
     this.jobs = keep;
     if (keep.length === 0) return;
+    if (this.o.strictQuiet && !this.o.quiet()) {
+      // Идёт прокрутка — ни одного шага; повтор в простое (не setTimeout 0 по кругу).
+      this.scheduled = true;
+      this.o.schedule(() => this.pump(), false);
+      return;
+    }
     let job = keep.find((j) => this.o.urgent(j.id));
     if (!job) {
       if (!this.o.quiet()) {
@@ -166,6 +179,15 @@ export interface DrawInput {
   scWasVisible: boolean;
   scDirty: boolean;
   scAnimating: boolean;
+  /** v10: кадр диска солнца сменился (диск рисует этот холст). */
+  sunDirty?: boolean;
+  /**
+   * v10 (QA-6 №3): кадр дрона сейчас «не по графику» (крейсер вне героя и без
+   * витрины, предел DRONE_CRUISE_FPS не прошёл) — пропустить кадр дрона.
+   */
+  droneCapped?: boolean;
+  /** Предел и для переходных кадров (перелёт при прокрутке) — слабые машины; иначе только для непрерывных. */
+  droneCapAll?: boolean;
 }
 
 /**
@@ -175,9 +197,12 @@ export interface DrawInput {
  * главы — модель ещё не загрузилась, дрон улетел за край, а кадр не перерисован).
  */
 export function drawPlan(i: DrawInput): { drone: boolean; showcase: boolean; render: boolean } {
-  const drone = i.onScreen && (i.transient || i.continuous || i.needsRender);
+  const skip =
+    !!i.droneCapped && !i.needsRender && (!!i.droneCapAll || !i.transient);
+  const drone = i.onScreen && (i.transient || i.continuous || i.needsRender) && !skip;
   const showcase = i.scVisible && (i.scDirty || i.scAnimating || i.needsRender);
   const droneGone = !i.onScreen && i.wasOnScreen;
   const showcaseGone = !i.scVisible && i.scWasVisible;
-  return { drone, showcase, render: drone || showcase || droneGone || showcaseGone };
+  const sun = !!i.sunDirty;
+  return { drone, showcase, render: drone || showcase || droneGone || showcaseGone || sun };
 }

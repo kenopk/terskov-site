@@ -619,4 +619,117 @@ export async function runShowcaseTests(test, near) {
     assert.equal(q.size, 0);
     assert.equal(q.done, 2);
   });
+
+  test('v10 (QA-6 №3, №1): кадр холста — предел крейсера пропускает только кадры дрона; солнце, уход, resize — всегда', () => {
+    const base = {
+      onScreen: true,
+      wasOnScreen: true,
+      transient: false,
+      continuous: true,
+      needsRender: false,
+      scVisible: false,
+      scWasVisible: false,
+      scDirty: false,
+      scAnimating: false,
+    };
+    assert.equal(W.drawPlan(base).render, true, 'винты — кадр');
+    assert.equal(W.drawPlan({ ...base, droneCapped: true }).render, false, 'крейсер не по графику — пропуск');
+    assert.equal(W.drawPlan({ ...base, droneCapped: true, transient: true }).render, true, 'перелёт на mid/high — не режется');
+    assert.equal(W.drawPlan({ ...base, droneCapped: true, transient: true, droneCapAll: true }).render, false, 'на low режется и перелёт');
+    assert.equal(W.drawPlan({ ...base, droneCapped: true, needsRender: true }).render, true, 'resize/смена режима — всегда');
+    assert.equal(W.drawPlan({ ...base, droneCapped: true, sunDirty: true }).render, true, 'кадр солнца — всегда');
+    assert.equal(W.drawPlan({ ...base, onScreen: false, continuous: false, droneCapped: true }).render, true, 'дрон ушёл — чистый кадр');
+    assert.equal(W.drawPlan({ ...base, onScreen: false, wasOnScreen: false, continuous: false, sunDirty: true }).render, true, 'только солнце');
+    assert.equal(W.drawPlan({ ...base, onScreen: false, wasOnScreen: false, continuous: false }).render, false, 'покой — без кадра');
+  });
+
+  test('v10 (QA-6 №2): очередь прогрева strictQuiet — и срочная глава ждёт тишины, без setTimeout 0 по кругу', async () => {
+    const slots = [];
+    let quiet = false;
+    const q = new W.WarmQueue({
+      schedule: (pump, urgent) => slots.push({ pump, urgent }),
+      quiet: () => quiet,
+      urgent: (id) => id === 'c',
+      wanted: () => true,
+      strictQuiet: true,
+    });
+    const log = [];
+    q.push({ id: 'c', stage: 'parse', run: () => void log.push('c') });
+    assert.equal(slots.length, 1);
+    assert.equal(slots[0].urgent, false, 'при прокрутке срочное не планируется «сразу»');
+    for (let i = 0; i < 5; i++) slots.shift().pump();
+    assert.deepEqual(log, [], 'при прокрутке — ни одного шага');
+    assert.equal(slots.length, 1, 'ровно один повтор в простое');
+    assert.equal(slots[0].urgent, false);
+    quiet = true;
+    slots.shift().pump();
+    assert.deepEqual(log, ['c']);
+  });
+
+  test('v10 (QA-6 №2): 7 моделей — после первой подготовки остаются в памяти; обратная и повторная прокрутка без загрузок', async () => {
+    const { Showcase } = await import('../showcase.ts');
+    const keys = Object.keys(manifest.projects).slice(0, 7);
+    const projects = keys.map((k) => ({
+      id: k,
+      model: `assets/models/projects/${k}.glb`,
+      manifestKey: k,
+      hotspots: [],
+      poster: { assembled: '', exploded: null },
+      temporary: true,
+    }));
+    const realFetch = globalThis.fetch;
+    const fetched = [];
+    globalThis.fetch = async (url) => {
+      fetched.push(String(url));
+      const buf = readFileSync(new URL(String(url), root));
+      return { ok: true, status: 200, arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
+    };
+    let quiet = false;
+    const sc = new Showcase({
+      projects,
+      manifest,
+      quality: QUALITY.mid,
+      requestFrame: () => {},
+      onReady: () => {},
+      quiet: () => quiet,
+    });
+    const tick = () => new Promise((r) => setTimeout(r, 2));
+    const settle = async () => {
+      for (let i = 0; i < 3000 && sc.loadedCount < keys.length; i++) await tick();
+      for (let i = 0; i < 20; i++) await tick();
+    };
+    try {
+      // Прокрутка без остановок: файлы качаются, но ни разбора, ни компиляции.
+      for (const k of keys)
+        for (const p of [0.1, 0.4, 0.7, 0.95]) {
+          sc.show(k, p);
+          await tick();
+        }
+      sc.show(null, 0);
+      for (let i = 0; i < 30; i++) await tick();
+      assert.equal(sc.loadedCount, 0, 'во время прокрутки ничего не подготовлено');
+      // Остановка: остальное догревается в простое по одной.
+      quiet = true;
+      await settle();
+      assert.equal(sc.loadedCount, 7, `в памяти все 7 (${sc.loadedCount})`);
+      const first = fetched.length;
+      assert.equal(first, 7, `каждый файл — один раз (${first})`);
+      // Назад и снова вперёд, с остановками и без: ни одной новой загрузки, всё в памяти.
+      for (const pass of [[...keys].reverse(), keys])
+        for (const k of pass)
+          for (const p of [0.95, 0.6, 0.3, 0.05]) {
+            quiet = !quiet;
+            sc.show(k, p);
+            await tick();
+          }
+      await settle();
+      assert.equal(fetched.length, 7, `повторная прокрутка не качает файлы (${fetched.length})`);
+      assert.equal(sc.loadedCount, 7, 'лимит «≤ 3» больше не выгружает');
+      assert.equal(sc.fetches, 7);
+      console.log(`    7 глав: загрузок ${fetched.length}, в памяти ${sc.loadedCount}`);
+    } finally {
+      sc.dispose();
+      globalThis.fetch = realFetch;
+    }
+  });
 }

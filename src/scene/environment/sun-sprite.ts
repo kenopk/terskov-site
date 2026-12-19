@@ -1,15 +1,20 @@
 /**
- * Диск солнца и ореол в ПОЛНОМ разрешении поверх фона (review-2 №2).
+ * Диск солнца и ореол в ПОЛНОМ разрешении поверх фона (review-2 №2, v10 — к/с).
  *
  * Фон рисуется в масштабе 0,22…0,6 и растягивается браузером, поэтому диск
  * радиусом ~12 px превращался в «восьмиугольник» из 4–5 пикселей прохода.
- * Теперь купол фона диск не рисует (#define NO_SUN_DISK), а диск и узкий
- * ореол — это один DOM-элемент с двумя radial-gradient: браузер рисует их
- * в разрешении экрана со сглаженным краем, двигаем только transform
- * (композитор, без раскладки и без лишнего прохода WebGL). Широкое свечение
- * (фаза Ми) и лучи остаются в шейдере — они плавные и при 0,35.
+ * v8 рисовал диск DOM-слоем с radial-gradient — QA-6: этот слой стоил ~10 к/с
+ * на UHD 610 (запись стиля в каждом кадре фона → полный цикл стилей/отрисовки
+ * страницы и перестройка слоёв композитора). v10: DOM-слоя нет. Фон публикует
+ * кадр солнца (SunFrame: центр, радиус, цвет, прозрачность — CSS px), а рисует
+ * его холст дрона (src/scene/sun-layer.ts) маленьким квадом в своём проходе
+ * с аналитическим сглаживанием края; холст дрона и так в полном разрешении и
+ * лежит прямо над холстом фона (между ними в DOM ничего нет: z sky 0 → scene 1).
+ * Пока холст дрона не может (прозрачен, ещё не показан) — диск рисует купол
+ * (uniform uSunDisc = 1), как с флагом ?nosun.
  *
- * Чистая часть (sunDiscLook, placeSun) — без DOM и three, проверяется в node.
+ * Чистая часть (sunDiscLook, placeSun, sunFrame, haloAlpha) — без DOM и three,
+ * проверяется в node.
  */
 import { aces, clamp, encodeSrgb, smoothstep, type SkyUniforms } from './sky-model.ts';
 import type { RGB } from './presets.ts';
@@ -85,112 +90,71 @@ export function placeSun(
   return { x, y, r };
 }
 
-const rgba = (c: RGB, a: number) =>
-  `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a.toFixed(3)})`;
-
-/** Фон элемента: диск со сглаженным краем (±0,75 px) + узкий ореол, всё в px. */
-export function sunBackground(look: SunDiscLook, r: number): string {
-  const c = look.rgb;
-  const H = r * HALO_RADII;
-  const e = 0.75;
-  const disc = `radial-gradient(circle ${(r + e).toFixed(2)}px at 50% 50%, ${rgba(c, 1)} 0px, ${rgba(c, 1)} ${Math.max(0, r - e).toFixed(2)}px, ${rgba(c, 0)} ${(r + e).toFixed(2)}px)`;
-  // Ореол: ярко у края диска, к 7 радиусам — ноль (закрывает «ступеньки» ядра
-  // свечения в низком разрешении, но не спорит с широким свечением шейдера).
-  const halo = `radial-gradient(circle ${H.toFixed(2)}px at 50% 50%, ${rgba(c, 0.55)} ${(r * 0.9).toFixed(2)}px, ${rgba(c, 0.26)} ${(r * 1.6).toFixed(2)}px, ${rgba(c, 0.09)} ${(r * 3).toFixed(2)}px, ${rgba(c, 0.025)} ${(r * 5).toFixed(2)}px, ${rgba(c, 0)} ${H.toFixed(2)}px)`;
-  return `${disc}, ${halo}`;
+/** Кадр солнца для холста дрона (CSS px окна). */
+export interface SunFrame {
+  x: number;
+  y: number;
+  /** Радиус диска, px (квантован по 0,25 px). */
+  r: number;
+  rgb: RGB;
+  alpha: number;
 }
 
+/** Кадр по виду и положению; null — рисовать нечего. Квантование — чтобы не будить холст дрона по пустякам. */
+export function sunFrame(look: SunDiscLook, at: SunPlacement | null): SunFrame | null {
+  if (!at || look.alpha <= 0) return null;
+  const q = (v: number, step: number) => Math.round(v / step) * step;
+  return {
+    x: q(at.x, 0.1),
+    y: q(at.y, 0.1),
+    r: Math.max(0.5, q(at.r, 0.25)),
+    rgb: [q(look.rgb[0], 1 / 255), q(look.rgb[1], 1 / 255), q(look.rgb[2], 1 / 255)],
+    alpha: q(look.alpha, 1 / 255),
+  };
+}
+
+/** Кадры совпадают (перерисовка холста дрона не нужна). */
+export function sameSunFrame(a: SunFrame | null, b: SunFrame | null): boolean {
+  if (!a || !b) return a === b;
+  return (
+    a.x === b.x &&
+    a.y === b.y &&
+    a.r === b.r &&
+    a.alpha === b.alpha &&
+    a.rgb[0] === b.rgb[0] &&
+    a.rgb[1] === b.rgb[1] &&
+    a.rgb[2] === b.rgb[2]
+  );
+}
+
+/** Опорные точки ореола: расстояние в радиусах диска → непрозрачность (как в v8). */
+export const HALO_STOPS: readonly (readonly [number, number])[] = [
+  [0.9, 0.55],
+  [1.6, 0.26],
+  [3, 0.09],
+  [5, 0.025],
+  [HALO_RADII, 0],
+];
+
 /**
- * DOM-слой диска поверх холста фона (внутри того же mount, под холстом дрона).
- * update() — в кадре отрисовки фона: двигается только transform, фон
- * элемента пересобирается, лишь когда меняются цвет или радиус.
+ * Непрозрачность диска с ореолом на расстоянии d px от центра (диск радиуса r,
+ * край сглажен на ±aa px) — тот же расчёт, что во фрагментном шейдере sun-layer.ts.
  */
-export class SunSprite {
-  readonly el: HTMLDivElement;
-  private key = '';
-  private sizeKey = '';
-  private shown = false;
-  private fadeTimer = 0;
-  /** Последние записанные значения: стиль пишется, только если строка изменилась. */
-  private lastTransform = '';
-  private lastOpacity = '';
-
-  constructor(mount: HTMLElement) {
-    const el = document.createElement('div');
-    el.setAttribute('aria-hidden', 'true');
-    el.dataset.sceneSun = '';
-    Object.assign(el.style, {
-      position: 'absolute',
-      left: '0',
-      top: '0',
-      width: '0',
-      height: '0',
-      pointerEvents: 'none',
-      opacity: '0',
-      // Свой слой композитора ~ (14 × 7 × 2)² ≈ 200×200 px: двигается transform,
-      // гаснет opacity — без раскладки и без перерисовки соседей.
-      willChange: 'transform, opacity',
-      contain: 'strict',
-    } satisfies Partial<CSSStyleDeclaration>);
-    mount.appendChild(el);
-    this.el = el;
+export function haloAlpha(d: number, r: number, aa = 0.75): number {
+  const disc = 1 - smoothstep(r - aa, r + aa, d);
+  const k = d / r;
+  let halo = 0;
+  const first = HALO_STOPS[0] as readonly [number, number];
+  if (k <= first[0]) halo = first[1];
+  else {
+    for (let i = 1; i < HALO_STOPS.length; i++) {
+      const [k1, a1] = HALO_STOPS[i] as readonly [number, number];
+      const [k0, a0] = HALO_STOPS[i - 1] as readonly [number, number];
+      if (k <= k1) {
+        halo = a0 + ((a1 - a0) * (k - k0)) / (k1 - k0);
+        break;
+      }
+    }
   }
-
-  /** Спрятать (нет солнца в кадре, холст не показан, контекст потерян). */
-  hide(): void {
-    if (!this.shown) return;
-    this.shown = false;
-    this.lastOpacity = '0';
-    this.el.style.opacity = '0';
-  }
-
-  update(look: SunDiscLook, at: SunPlacement | null, visible: boolean): void {
-    if (!visible || !at || look.alpha <= 0) {
-      this.hide();
-      return;
-    }
-    // Радиус квантуется по 0,5 px: размер слоя, фон и сдвиг считаются от одного rq.
-    const rq = Math.max(0.5, Math.round(at.r * 2) / 2);
-    const H = rq * HALO_RADII;
-    const s = this.el.style;
-    // Размер слоя — только при смене радиуса на 0,5 px (раскладка одного элемента
-    // в contain: strict); цвет — квантование ~2/255 (перерисовка ~200×200 px).
-    const sizeKey = String(rq);
-    if (sizeKey !== this.sizeKey) {
-      this.sizeKey = sizeKey;
-      this.key = '';
-      const size = `${(2 * H).toFixed(1)}px`;
-      s.width = size;
-      s.height = size;
-    }
-    const key = `${sizeKey}|${look.rgb.map((v) => Math.round(v * 128)).join(',')}`;
-    if (key !== this.key) {
-      this.key = key;
-      s.background = sunBackground(look, rq);
-    }
-    const tr = `translate3d(${(at.x - H).toFixed(1)}px, ${(at.y - H).toFixed(1)}px, 0)`;
-    if (tr !== this.lastTransform) {
-      this.lastTransform = tr;
-      s.transform = tr;
-    }
-    if (!this.shown) {
-      // Появление — вместе с холстом фона (0,6 с); дальше прозрачность без задержки.
-      s.transition = 'opacity 0.6s ease-out';
-      window.clearTimeout(this.fadeTimer);
-      this.fadeTimer = window.setTimeout(() => {
-        s.transition = '';
-      }, 650);
-    }
-    const op = look.alpha.toFixed(2);
-    if (op !== this.lastOpacity) {
-      this.lastOpacity = op;
-      s.opacity = op;
-    }
-    this.shown = true;
-  }
-
-  destroy(): void {
-    window.clearTimeout(this.fadeTimer);
-    this.el.remove();
-  }
+  return disc + halo * (1 - disc);
 }

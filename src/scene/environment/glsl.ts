@@ -54,6 +54,9 @@ vec3 screenB(vec3 a, vec3 b) { return 1.0 - (1.0 - a) * (1.0 - clamp(b, 0.0, 1.0
 export const SKY = /* glsl */ `
 uniform vec3 uSunDir;
 uniform vec3 uSunV;
+#ifdef SUN_DISC_UNIFORM
+uniform float uSunDisc;
+#endif
 uniform vec3 uSunG;
 uniform vec3 uColR;
 uniform float uColM;
@@ -118,9 +121,12 @@ vec3 physicalRadiance(vec3 dir, bool plain) {
   float m = airmass(max(x, 0.0));
   vec3 one = exp(-uExt * m);
   vec3 sky = uSunV * (uColR * pr + uColM * pm) * (1.0 - one) / uExt;
-#ifndef NO_SUN_DISK
-  // Диск солнца. На экране фона его рисует sun-sprite.ts в полном разрешении
-  // (NO_SUN_DISK): в проходе 0,35 он выходил «восьмиугольником» (review-2 №2).
+#if defined(SUN_DISC_UNIFORM)
+  // Диск солнца на экране фона рисует холст дрона в полном разрешении (v10,
+  // sun-sprite.ts → SunDiscLayer); купол — только пока тот не может (uSunDisc = 1):
+  // в проходе 0,35 диск выходит «восьмиугольником» (review-2 №2).
+  sky += uSunV * smoothstep(${Math.cos(0.012).toFixed(7)}, ${Math.cos(0.007).toFixed(7)}, c) * 40.0 * uSunDisc;
+#elif !defined(NO_SUN_DISK)
   sky += uSunV * smoothstep(${Math.cos(0.012).toFixed(7)}, ${Math.cos(0.007).toFixed(7)}, c) * 40.0;
 #endif
   sky += uNight * (0.6 + 0.4 * (1.0 - clamp(x, 0.0, 1.0)));

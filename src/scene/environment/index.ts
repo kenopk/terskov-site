@@ -39,7 +39,7 @@ import { featureDefines, makeSkyUniforms, writeSky, type U } from './uniforms.ts
 import { MOON_DIR } from './terrain-model.ts';
 import { droneLighting, type DroneLighting } from './lighting.ts';
 import { applyEnvFallback } from './fallback.ts';
-import { placeSun, SunSprite, sunDiscLook } from './sun-sprite.ts';
+import { placeSun, sameSunFrame, sunDiscLook, sunFrame, type SunFrame } from './sun-sprite.ts';
 
 /** Флаг замера ?nosun (ставит каркас в html[data-perf], src/lib/debug-flags.ts). */
 const noSunFlag = (): boolean =>
@@ -126,6 +126,15 @@ export interface EnvironmentHandle {
    * в кадре, видеокарта нужнее ей (QA-4 П2-6).
    */
   setMovingCap(fps: number | null): void;
+  /**
+   * v10: кадр диска солнца для холста дрона (CSS px окна); null — рисовать нечего
+   * (ночь, за кромкой, пресет без физического неба, холст фона скрыт, ?nosun).
+   */
+  sunFrame(): SunFrame | null;
+  /** Подписка на смену кадра солнца (холсту дрона нужен кадр). */
+  onSun(cb: () => void): () => void;
+  /** Холст дрона рисует диск (true) — купол его не рисует; false — диск в куполе (низкое разрешение). */
+  setSunHost(drawing: boolean): void;
   /** Отладка (HUD ?debug=fps): CPU кадра, мс; масштаб прохода; к/с отрисовки; заморозка. */
   stats(): EnvStats;
   destroy(): void;
@@ -314,9 +323,20 @@ export function initEnvironment(
     uTint: uniforms.uTint as IUniform,
   };
   let particles: Points | null = null;
-  /** Диск солнца поверх холста (только купол с физическим небом). */
-  let sun: SunSprite | null = null;
+  /**
+   * Диск солнца (v10): купол с физическим небом публикует кадр, рисует его холст
+   * дрона в полном разрешении (sun-layer.ts); пока тот не может — сам купол.
+   */
+  let sunOn = false;
+  let sunHost = false;
+  let sunCur: SunFrame | null = null;
+  const sunListeners = new Set<() => void>();
   const sunView = new Vector3();
+  function publishSun(f: SunFrame | null): void {
+    if (sameSunFrame(f, sunCur)) return;
+    sunCur = f;
+    for (const cb of sunListeners) cb();
+  }
   const terrainU: U = {
     uCamPos: { value: new Vector3() },
     uMoonDir: { value: new Vector3(MOON_DIR[0], MOON_DIR[1], MOON_DIR[2]) },
@@ -344,14 +364,9 @@ export function initEnvironment(
     }
     dome = flowMesh = echelonMesh = terrain = particles = null;
     const defines = featureDefines(def, Q);
-    // ?nosun (html[data-perf~='nosun']): диск снова рисует шейдер, DOM-слоя нет — для замера.
-    const wantSun =
-      !noSunFlag() && !def.features.flow && !def.features.echelon && def.features.physicalSky;
-    if (wantSun && !sun) sun = new SunSprite(mount);
-    else if (!wantSun && sun) {
-      sun.destroy();
-      sun = null;
-    }
+    // ?nosun (html[data-perf~='nosun']): диск только в шейдере купола, холст дрона его не рисует — для замера.
+    sunOn = !noSunFlag() && !def.features.flow && !def.features.echelon && def.features.physicalSky;
+    if (!sunOn) publishSun(null);
     camera.fov = def.fovDeg;
     camera.updateProjectionMatrix();
     if (def.features.flow) {
@@ -390,8 +405,8 @@ export function initEnvironment(
         vertexShader: DOME_VERT,
         fragmentShader: DOME_FRAG,
         uniforms,
-        // Диск солнца — DOM-слой в полном разрешении (sun-sprite.ts), не проход 0,35.
-        defines: sun ? { ...defines, NO_SUN_DISK: '' } : defines,
+        // Диск солнца рисует холст дрона в полном разрешении (uSunDisc = 0), не проход 0,35.
+        defines: sunOn ? { ...defines, SUN_DISC_UNIFORM: '' } : defines,
         side: BackSide,
         depthTest: false,
         depthWrite: false,
@@ -577,18 +592,21 @@ export function initEnvironment(
         (particleU.uColor?.value as Vector3).set(...a.lineColor);
         (particleU.uSize as IUniform).value = 34 * dpr * scale;
       }
-      // Сначала чтения DOM (маска имени/плашек), потом запись стиля солнца: иначе
-      // getBoundingClientRect после записи заставлял пересчитать стили в кадре.
       if (flowMesh) writeFlow(a, yaw);
       if (dome) writeTextMask();
-      if (sun) {
+      if (sunOn && dome) {
+        // Кадр солнца для холста дрона: без записи в DOM (QA-6: DOM-слой стоил ~10 к/с).
         sunView.set(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).transformDirection(camera.matrixWorldInverse);
         const P = camera.projectionMatrix.elements;
-        sun.update(
-          sunDiscLook(sky),
-          placeSun([sunView.x, sunView.y, sunView.z], P[0] as number, P[5] as number, width, height),
-          canvas.style.opacity !== '0',
+        publishSun(
+          canvas.style.opacity !== '0'
+            ? sunFrame(
+                sunDiscLook(sky),
+                placeSun([sunView.x, sunView.y, sunView.z], P[0] as number, P[5] as number, width, height),
+              )
+            : null,
         );
+        (uniforms.uSunDisc as IUniform).value = sunHost ? 0 : 1;
       }
       if (echelonMesh) {
         const buf = renderer.getDrawingBufferSize(new Vector2());
@@ -791,7 +809,7 @@ export function initEnvironment(
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       canvas.style.opacity = '0';
-      sun?.hide();
+      publishSun(null);
       restorePhotos();
       html.dataset.sceneEnvState = 'fallback';
       mount.dispatchEvent(new CustomEvent(ENV_LOST_EVENT, { bubbles: true }));
@@ -835,7 +853,7 @@ export function initEnvironment(
       applyEnvFallback(html, opts.rawEnv, firstId, id);
       canvas.style.transition = 'opacity 0.25s ease-in';
       canvas.style.opacity = '0';
-      sun?.hide();
+      publishSun(null);
       window.setTimeout(() => {
         if (destroyed || !cfg.def) return;
         def = cfg.def;
@@ -867,10 +885,30 @@ export function initEnvironment(
       apiVisible = v;
       if (v) {
         last = 0;
+        needsRender = true;
         request();
-      } else if (raf) {
-        cancelAnimationFrame(raf);
-        raf = 0;
+      } else {
+        publishSun(null);
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      }
+    },
+    sunFrame() {
+      return sunCur;
+    },
+    onSun(cb) {
+      sunListeners.add(cb);
+      return () => sunListeners.delete(cb);
+    },
+    setSunHost(drawing) {
+      if (drawing === sunHost) return;
+      sunHost = drawing;
+      // Купол перерисовать с диском или без (иначе на кадр-два диска нет вовсе / два диска).
+      if (sunOn) {
+        needsRender = true;
+        request();
       }
     },
     onChange(cb) {
@@ -912,8 +950,8 @@ export function initEnvironment(
         o.geometry.dispose();
         (o.material as ShaderMaterial).dispose();
       }
-      sun?.destroy();
-      sun = null;
+      publishSun(null);
+      sunListeners.clear();
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();

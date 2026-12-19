@@ -59,12 +59,17 @@ import {
 } from './math.ts';
 import { loadDroneModel, type DroneModel } from './model.ts';
 import { SkyEnvBaker, initEnvironment, type EnvironmentHandle } from './environment/index.ts';
-import { Governor, detectGpu, machineQuality } from './perf.ts';
+import { Governor, detectGpu, frameDue, machineQuality } from './perf.ts';
+import { SunDiscLayer } from './sun-layer.ts';
 import { createDebugHud } from './debug-hud.ts';
 import { COURIER_HIDDEN, drawPlan, isQuiet } from './schedule.ts';
 
 /** Фон при прокрутке, пока модель витрины в кадре (к/с): видеокарта — витрине (QA-4 П2-6). */
 const SHOWCASE_BG_FPS = { low: 15, mid: 24, high: 30 } as const;
+/** Дрон вне героя и без витрины (крейсер в ru70/навыках/опыте/контактах): кадров холста не чаще. */
+const DRONE_CRUISE_FPS = 30;
+/** Отражения неба (PMREM) пересобираются не раньше, чем через столько мс после прокрутки. */
+const PMREM_QUIET_MS = 600;
 import {
   MODEL_READY_EVENT,
   Showcase,
@@ -364,6 +369,16 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   attNode.add(wingBankNode);
   wingBankNode.add(model.root);
   scene.add(posNode);
+  // Диск солнца (v10, QA-6 №1): квад в начале прохода дрона вместо DOM-слоя над фоном.
+  const sunLayer = env ? new SunDiscLayer() : null;
+  if (sunLayer) scene.add(sunLayer.mesh);
+  let sunDirty = false;
+  let lastDroneDraw = -1e9;
+  // Кадр солнца сменился (фон ≤ 12–30 к/с) — холсту нужен кадр, даже если дрон стоит.
+  env?.onSun(() => {
+    sunDirty = true;
+    requestFrame();
+  });
 
   container.appendChild(canvas);
 
@@ -924,12 +939,24 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     const sc = showcase ? showcase.update(dt) : null;
     const scVisible = !!sc?.visible;
     posNode.visible = !droneHidden && (scVisible ? opacity > 0.5 : true);
-    const op = String(scVisible ? 1 : Math.round(opacity * 1000) / 1000);
+    const opNum = scVisible ? 1 : Math.round(opacity * 1000) / 1000;
+    const op = String(opNum);
     if (canvas.style.opacity !== op) canvas.style.opacity = op;
+    // Солнце рисует этот холст, когда он непрозрачен; иначе (проявка дрона, перестановка
+    // без движения) — купол фона в своём разрешении, чтобы диск не мигал вместе с дроном.
+    if (sunLayer && env) {
+      const host = opNum >= 0.99 && !contextLost;
+      env.setSunHost(host);
+      const was = sunLayer.mesh.visible;
+      sunLayer.set(host ? env.sunFrame() : null, width, height, opNum);
+      if (was !== sunLayer.mesh.visible) sunDirty = true;
+      else if (!was) sunDirty = false; // диска на холсте нет и не было — кадр не нужен
+    }
     // Фон под стоящей моделью не меняется на глаз — заморозить (экономия GPU);
     // пока модель в кадре и движется — фон реже (видеокарта отдана витрине).
     env?.setFrozen(!!sc?.covers && !reduced);
-    env?.setMovingCap(scVisible ? SHOWCASE_BG_FPS[Q.tier] : null);
+    // QA-6 №3: вне героя (крейсер, главы) фон — тоже по пределу витрины (low 15 к/с).
+    env?.setMovingCap(scVisible || heroW < 0.02 ? SHOWCASE_BG_FPS[Q.tier] : null);
 
     // Переходные процессы требуют кадров всегда (даже за краем кадра),
     // непрерывные (висение, винты) — только пока дрон на экране.
@@ -955,8 +982,14 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
       scWasVisible: showcaseWasVisible,
       scDirty: showcaseDirty,
       scAnimating: !!sc?.animating,
+      sunDirty,
+      // QA-6 №3: маленький дрон в крейсерских секциях (не герой, не витрина) — ≤ 30 к/с.
+      droneCapped: heroW < 0.02 && !scVisible && !frameDue(now, lastDroneDraw, DRONE_CRUISE_FPS),
+      droneCapAll: Q.tier === 'low',
     });
     if (plan.render) {
+      lastDroneDraw = now;
+      sunDirty = false;
       if (shadows && plan.drone) renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
       if (scVisible && showcase) {
@@ -1046,8 +1079,15 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     // на слабых машинах — при сдвиге на полсекции. Материал и PMREM живут всё время (SkyEnvBaker).
     const step = Q.tier === 'low' ? 0.5 : 0.33;
     const stale = envMapPreset !== env.preset || Math.abs(u - envMapU) > step;
-    // Дрон ушёл из кадра главы — отражать нечего, PMREM не пересобирать.
-    if (stale && courier < 0.5 && now - envMapAt > 400 && now - lastScrollAt > 250) {
+    // Дрон ушёл из кадра главы или за край — отражать нечего, PMREM не пересобирать;
+    // пересборка — только после остановки прокрутки ≥ 0,6 с (QA-6 №3: не в кадрах прокрутки).
+    if (
+      stale &&
+      courier < 0.5 &&
+      lastOnScreen &&
+      now - envMapAt > 400 &&
+      now - lastScrollAt > PMREM_QUIET_MS
+    ) {
       const next = bake(u);
       envTex.dispose();
       envTex = next;
@@ -1308,6 +1348,7 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
       showcase?.dispose();
       hud?.destroy();
       model.dispose();
+      sunLayer?.dispose();
       envTex.dispose();
       disposeEnv();
       sun.shadow.map?.dispose();

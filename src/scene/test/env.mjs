@@ -12,7 +12,7 @@ import { droneLighting } from '../environment/lighting.ts';
 import { fallbackCss, contrast, flowColor } from '../environment/fallback.ts';
 import { makeSkyUniforms } from '../environment/uniforms.ts';
 import * as G from '../environment/glsl.ts';
-import { placeSun, sunDiscLook, sunBackground, SUN_DISC_RADIUS } from '../environment/sun-sprite.ts';
+import { placeSun, sunDiscLook, sunFrame, sameSunFrame, haloAlpha, HALO_RADII, SUN_DISC_RADIUS } from '../environment/sun-sprite.ts';
 
 const IDS = ['hero', 'ru70', 'projects', 'skills', 'experience', 'contacts'];
 
@@ -237,8 +237,9 @@ export function runEnvTests(test, near, droneConfig) {
     assert.ok(hero.rimColor[2] >= hero.rimColor[0], 'контровой холодный');
   });
 
-  test('диск солнца (review-2 №2): DOM-слой в полном разрешении, купол без диска, гаснет ночью и за кромкой', () => {
-    assert.ok(/#ifndef NO_SUN_DISK[\s\S]*\* 40\.0;\s*#endif/.test(G.DOME_FRAG), 'диск в шейдере под NO_SUN_DISK');
+  test('диск солнца (review-2 №2, v10): холст дрона в полном разрешении, купол — только запасной (uSunDisc), гаснет ночью и за кромкой', () => {
+    assert.ok(/#if defined\(SUN_DISC_UNIFORM\)[\s\S]*\* 40\.0 \* uSunDisc;[\s\S]*#elif !defined\(NO_SUN_DISK\)[\s\S]*\* 40\.0;\s*#endif/.test(G.DOME_FRAG), 'диск в куполе под uSunDisc');
+    assert.ok(/#ifdef SUN_DISC_UNIFORM\s*uniform float uSunDisc;/.test(G.DOME_FRAG), 'uniform объявлен');
     const def = P.PRESETS.stratosphere;
     const s = P.sectionAtmospheres(def, IDS);
     const day = sunDiscLook(S.skyUniforms(def, s[0]));
@@ -264,9 +265,23 @@ export function runEnvTests(test, near, droneConfig) {
     near(at.r, (SUN_DISC_RADIUS * f * 1080) / 2, 1e-9);
     assert.ok(at.r > 9 && at.r < 16, `радиус ${at.r.toFixed(1)} px`);
     assert.equal(placeSun([0, 0, 1], 1, 1, 100, 100), null, 'за камерой — нет');
-    const bg = sunBackground(day, at.r);
-    assert.equal((bg.match(/radial-gradient/g) || []).length, 2);
-    assert.ok(!/NaN|undefined/.test(bg));
+    // Кадр для холста дрона: квантован, без NaN; тот же кадр — «без изменений» (холст не будится).
+    const fr = sunFrame(day, at);
+    assert.ok(fr && Number.isFinite(fr.x + fr.y + fr.r + fr.alpha));
+    assert.ok(sameSunFrame(fr, sunFrame(day, { ...at, x: at.x + 0.01 })), 'сдвиг < 0,05 px — тот же кадр');
+    assert.ok(!sameSunFrame(fr, sunFrame(day, { ...at, x: at.x + 1 })), 'сдвиг 1 px — новый кадр');
+    assert.equal(sunFrame({ ...day, alpha: 0 }, at), null, 'прозрачный — нет кадра');
+    assert.equal(sunFrame(day, null), null);
+    // Профиль (тот же, что в шейдере sun-layer.ts): диск непрозрачен, край ±0,75 px, ореол спадает к 7 r.
+    assert.equal(haloAlpha(0, at.r), 1);
+    assert.ok(Math.abs(haloAlpha(at.r, at.r) - (0.5 + 0.5 * 0.55)) < 0.05, 'край — половина диска поверх ореола');
+    let prevA = 1;
+    for (let d = 0; d <= at.r * HALO_RADII; d += 0.5) {
+      const a = haloAlpha(d, at.r);
+      assert.ok(a <= prevA + 1e-9, `ореол не растёт наружу (d=${d})`);
+      prevA = a;
+    }
+    assert.equal(haloAlpha(at.r * HALO_RADII + 1, at.r), 0);
     console.log(`    солнце героя: ${at.x.toFixed(0)}×${at.y.toFixed(0)} px из 1920×1080, r ${at.r.toFixed(1)} px`);
   });
 

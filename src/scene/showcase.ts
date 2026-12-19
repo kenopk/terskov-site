@@ -2,8 +2,10 @@
  * Витрина проектов в той же WebGL-сцене, что и дрон (один контекст):
  * showProject(id, progress) — модель главы прилетает, поворачивается,
  * раскрывается (взрыв-схема по manifest), подсвечивает якоря, собирается и
- * уходит; волна «лидар-скана» после прилёта. Модели грузятся лениво (≤ 3 в
- * памяти: текущая и соседние), следующая — с 50 % предыдущей главы.
+ * уходит; волна «лидар-скана» после прилёта. Модели грузятся лениво и
+ * ОСТАЮТСЯ в памяти (v10, QA-6 №2: их 7 по 7–15 тыс. треуг. — выгрузка ≤ 3
+ * заставляла при обратной/повторной прокрутке заново качать, разбирать и
+ * компилировать по 1–1,6 с); остальные догреваются по одной в простое.
  * Рисуется вторым проходом поверх дрона (своя сцена-студия и свой свет).
  * Контракт: src/scene-api.ts v5; подробности — docs/scene/README.md.
  */
@@ -112,14 +114,22 @@ export interface ShowcaseState {
   covers: boolean;
 }
 
-const MAX_MODELS = 3;
+/**
+ * Предел LRU (v10): не меньше числа проектов — подготовленные модели не
+ * выгружаются (повторная прокрутка без загрузок, разбора и компиляции).
+ * Прежнее «≤ 3» — только как нижняя граница для тестов LRU.
+ */
+const MIN_MODELS = 3;
 
 export class Showcase {
   readonly studio: Studio;
   private o: ShowcaseOptions;
   private entries = new Map<string, Entry>();
   private order: string[];
-  private lru = new Lru(MAX_MODELS);
+  private lru: Lru;
+  /** Сколько раз качался файл модели (тест и HUD: повторная прокрутка не должна качать). */
+  fetches = 0;
+  private idleTimer: ReturnType<typeof setTimeout> | 0 = 0;
   /** Тяжёлые шаги загрузки — по одному, в простое (текущая глава — сразу). */
   private warm: WarmQueue;
   private prevProgress = 0;
@@ -163,6 +173,7 @@ export class Showcase {
   constructor(o: ShowcaseOptions) {
     this.o = o;
     this.order = o.projects.map((p) => p.id);
+    this.lru = new Lru(Math.max(MIN_MODELS, o.projects.length));
     for (const p of o.projects)
       this.entries.set(p.id, {
         project: p,
@@ -180,6 +191,7 @@ export class Showcase {
       quiet: () => (this.o.quiet ? this.o.quiet() : true),
       urgent: (id) => id === this.id,
       wanted: (id) => this.wanted(id),
+      strictQuiet: true,
     });
   }
 
@@ -261,9 +273,40 @@ export class Showcase {
     return this.loader;
   }
 
-  /** Модель ещё нужна: текущая глава и соседи; вне глав — всё, что попросили. */
+  /** Модель нужна всегда (v10: все остаются в памяти); снимаются только после dispose. */
   private wanted(id: string): boolean {
-    return this.id === null || this.protected().includes(id);
+    return !this.destroyed && this.entries.has(id);
+  }
+
+  /**
+   * Догрев в простое (v10): когда ничего не грузится и прокрутка затихла —
+   * следующая неготовая модель (от текущей главы вперёд, по кругу). По одной:
+   * следующую запускает готовность предыдущей.
+   */
+  private warmIdle(): void {
+    if (this.destroyed || this.idleTimer) return;
+    for (const e of this.entries.values())
+      if (e.state === 'fetching' || e.state === 'queued' || e.state === 'parsing' || e.state === 'compiling')
+        return;
+    const start = this.id ? Math.max(0, this.order.indexOf(this.id)) : 0;
+    let next: string | null = null;
+    for (let k = 0; k < this.order.length; k++) {
+      const id = this.order[(start + k) % this.order.length] as string;
+      const e = this.entries.get(id);
+      if (e && e.spec && e.state === 'idle') {
+        next = id;
+        break;
+      }
+    }
+    if (!next) return;
+    if (this.o.quiet && !this.o.quiet()) {
+      this.idleTimer = globalThis.setTimeout(() => {
+        this.idleTimer = 0;
+        this.warmIdle();
+      }, 400);
+      return;
+    }
+    this.load(next);
   }
 
   /**
@@ -286,6 +329,7 @@ export class Showcase {
     e.state = 'fetching';
     const gen = ++e.gen;
     void this.getLoader(); // чанк загрузчика — заранее, параллельно с файлом
+    this.fetches++;
     fetchBuffer(this.modelUrl(e.project))
       .then((buf) => {
         if (this.destroyed || e.gen !== gen) return;
@@ -317,6 +361,7 @@ export class Showcase {
     e.pending?.dispose();
     e.pending = null;
     console.warn(`[scene] модель проекта «${e.project.id}» не загрузилась — остаётся постер`, err);
+    this.warmIdle();
   }
 
   private async parse(e: Entry, gen: number): Promise<void> {
@@ -369,6 +414,7 @@ export class Showcase {
     e.readyAt = -1; // отметится в первом кадре показа
     this.touch(e.project.id);
     this.o.requestFrame();
+    this.warmIdle();
   }
 
   /**
@@ -606,7 +652,7 @@ export class Showcase {
       глава: this.id ?? '—',
       прогресс: this.progress.toFixed(2),
       взрыв: this.phase.explode.toFixed(2),
-      моделей: `${this.loadedCount}/${MAX_MODELS}`,
+      моделей: `${this.loadedCount}/${this.order.length} · файлов ${this.fetches}`,
       'дрон ушёл': this.courier.toFixed(2),
       прогрев: this.warmInfo(),
     };
@@ -621,6 +667,7 @@ export class Showcase {
 
   dispose(): void {
     this.destroyed = true;
+    globalThis.clearTimeout(this.idleTimer);
     this.studio.setModel(null);
     for (const e of this.entries.values()) {
       e.gen++;

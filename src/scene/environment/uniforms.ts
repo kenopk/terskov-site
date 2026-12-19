@@ -12,6 +12,8 @@ export function makeSkyUniforms(): U {
   return {
     uSunDir: v(),
     uSunV: v(),
+    // Диск солнца в куполе (только с #define SUN_DISC_UNIFORM): 1 — рисует купол, 0 — холст дрона (v10).
+    uSunDisc: { value: 1 },
     uSunG: v(),
     uColR: v(),
     uColM: f(),

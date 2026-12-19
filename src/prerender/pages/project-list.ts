@@ -1,6 +1,7 @@
 import { html, raw, type SafeHtml } from '../html';
 import { fmt, same, tx, type Ctx } from '../context';
 import type { Project } from '../../content/load';
+import { media } from '../layout';
 
 /**
  * Индекс-список проектов (ТЗ §4, §9; docs/ux/structure.md §4; концепт §9–10):
@@ -18,6 +19,12 @@ export function projectIndex(
   level: 2 | 3 | 4 = 3,
   /** Проекты с главой-витриной на этой странице: строка получает ссылку «Смотреть главу». */
   chapters: ReadonlySet<string> = new Set(),
+  /**
+   * Постер модели при наведении/фокусе на строку (review-2 №6, src/ui/index-peek.ts):
+   * один плавающий кадр на индекс, position: fixed, только transform/opacity — без
+   * сдвига вёрстки; строкам — data-poster. Без JS и на касаниях не показывается.
+   */
+  peek = false,
 ): SafeHtml {
   const { ui } = ctx.content;
   const pl = ui.projectList;
@@ -27,13 +34,29 @@ export function projectIndex(
       ><span>${tx(ctx, pl.colStatus)}</span><span></span>
     </div>
     <ul class="pindex__list" role="list">
-      ${projects.map((p) => row(ctx, p, `${idPrefix}-${p.slug}`, level, chapters.has(p.slug)))}
+      ${projects.map((p) =>
+        row(ctx, p, `${idPrefix}-${p.slug}`, level, chapters.has(p.slug), peek),
+      )}
     </ul>
     <p class="pindex__indicator" aria-hidden="true" data-pindex-indicator></p>
+    ${
+      peek
+        ? html`<figure class="pindex__peek" aria-hidden="true" data-pindex-peek>
+            <img alt="" width="1200" height="800" decoding="async" />
+          </figure>`
+        : null
+    }
   </div>`;
 }
 
-function row(ctx: Ctx, p: Project, id: string, level: 2 | 3 | 4, hasChapter: boolean): SafeHtml {
+function row(
+  ctx: Ctx,
+  p: Project,
+  id: string,
+  level: 2 | 3 | 4,
+  hasChapter: boolean,
+  peek: boolean,
+): SafeHtml {
   const { ui, tags } = ctx.content;
   const pl = ui.projectList;
   const repos = p.links.filter((l) => l.kind === 'repo');
@@ -85,7 +108,11 @@ function row(ctx: Ctx, p: Project, id: string, level: 2 | 3 | 4, hasChapter: boo
   }
 
   const tagList = p.tags.map((k) => tags[k] ?? same(k));
-  return html`<li class="prow prow--${kind}" data-project="${p.slug}" data-reveal-item>
+  const poster = peek && p.chapter ? media(ctx, p.chapter.poster.assembled) : null;
+  // Атрибуты строки одной вставкой: тег <li class="prow…"> остаётся в одной строке
+  // (tests/static/check-dist.mjs считает строки индекса по нему).
+  const attrs = html`data-project="${p.slug}" ${poster ? html`data-poster="${poster}"` : null}`;
+  return html`<li class="prow prow--${kind}" ${attrs} data-reveal-item>
     <div class="prow__head">
       ${raw(`<h${level} class="prow__title">`)}${hit}${raw(`</h${level}>`)}
       ${

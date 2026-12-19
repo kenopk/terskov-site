@@ -12,6 +12,7 @@ import { droneLighting } from '../environment/lighting.ts';
 import { fallbackCss, contrast, flowColor } from '../environment/fallback.ts';
 import { makeSkyUniforms } from '../environment/uniforms.ts';
 import * as G from '../environment/glsl.ts';
+import { placeSun, sunDiscLook, sunBackground, SUN_DISC_RADIUS } from '../environment/sun-sprite.ts';
 
 const IDS = ['hero', 'ru70', 'projects', 'skills', 'experience', 'contacts'];
 
@@ -218,6 +219,55 @@ export function runEnvTests(test, near, droneConfig) {
     assert.ok(nightS.keyColor[2] >= nightS.keyColor[0], 'ночью у витрин ключ холодный');
     const night = droneLighting(P.PRESETS.relief, P.sectionAtmospheres(P.PRESETS.relief, IDS)[0]);
     assert.ok(night.keyColor[2] > night.keyColor[0], 'ночью ключ холодный');
+  });
+
+  test('свет дрона (review-2 №4): ключ со стороны камеры и сверху, контровой сзади, полусфера не насыщенно-синяя', () => {
+    const def = P.PRESETS.stratosphere;
+    const s = P.sectionAtmospheres(def, IDS);
+    for (const [i, a] of s.entries()) {
+      const l = droneLighting(def, a);
+      assert.ok(l.keyDir[2] > 0.2, `${IDS[i]}: ключ со стороны камеры (z ${l.keyDir[2].toFixed(2)})`);
+      assert.ok(l.keyDir[1] > 0.4, `${IDS[i]}: ключ сверху`);
+      assert.ok(l.rimDir[2] < -0.5, `${IDS[i]}: контровой сзади`);
+      assert.ok(Math.min(...l.hemiSky) > 0.4, `${IDS[i]}: полусфера неба ближе к белому`);
+    }
+    const hero = droneLighting(def, s[0]);
+    assert.ok(hero.keyDir[0] > 0.2, 'в герое ключ справа — со стороны солнца');
+    assert.ok(hero.keyIntensity >= 1, 'днём ключ не слабее конфига');
+    assert.ok(hero.rimColor[2] >= hero.rimColor[0], 'контровой холодный');
+  });
+
+  test('диск солнца (review-2 №2): DOM-слой в полном разрешении, купол без диска, гаснет ночью и за кромкой', () => {
+    assert.ok(/#ifndef NO_SUN_DISK[\s\S]*\* 40\.0;\s*#endif/.test(G.DOME_FRAG), 'диск в шейдере под NO_SUN_DISK');
+    const def = P.PRESETS.stratosphere;
+    const s = P.sectionAtmospheres(def, IDS);
+    const day = sunDiscLook(S.skyUniforms(def, s[0]));
+    assert.ok(day.alpha > 0.95 && Math.min(...day.rgb) > 0.85, `днём диск белый и непрозрачный (${day.alpha})`);
+    for (const id of ['projects', 'skills']) {
+      assert.equal(sunDiscLook(S.skyUniforms(def, s[IDS.indexOf(id)])).alpha, 0, `${id}: ночью диска нет`);
+    }
+    // Плавно на переходе день → ночь (без вспышек): прозрачность не растёт к ночи.
+    const list = s;
+    let prev = 1;
+    for (let u = 1; u <= 2; u += 0.01) {
+      const al = sunDiscLook(S.skyUniforms(def, P.atmosphereAt(list, u))).alpha;
+      assert.ok(al <= prev + 0.02, `u=${u.toFixed(2)}: диск вспыхнул`);
+      prev = al;
+    }
+    // Положение: солнце героя (азимут +30°, высота 16°) — справа сверху; радиус ~14 px на 1080.
+    const a = s[0];
+    const U = S.skyUniforms(def, a);
+    const v = S.worldToCamera(U.sunDir, a.pitch, a.yaw);
+    const f = 1 / Math.tan((def.fovDeg * Math.PI) / 360);
+    const at = placeSun(v, f / (1920 / 1080), f, 1920, 1080);
+    assert.ok(at && at.x > 1920 * 0.6 && at.y < 1080 * 0.35, `солнце героя справа сверху: ${at && at.x.toFixed(0)},${at && at.y.toFixed(0)}`);
+    near(at.r, (SUN_DISC_RADIUS * f * 1080) / 2, 1e-9);
+    assert.ok(at.r > 9 && at.r < 16, `радиус ${at.r.toFixed(1)} px`);
+    assert.equal(placeSun([0, 0, 1], 1, 1, 100, 100), null, 'за камерой — нет');
+    const bg = sunBackground(day, at.r);
+    assert.equal((bg.match(/radial-gradient/g) || []).length, 2);
+    assert.ok(!/NaN|undefined/.test(bg));
+    console.log(`    солнце героя: ${at.x.toFixed(0)}×${at.y.toFixed(0)} px из 1920×1080, r ${at.r.toFixed(1)} px`);
   });
 
   test('CSS-фолбэк: 9 опорных цветов, цвет текста по контрасту; печать для дизайнеров', () => {

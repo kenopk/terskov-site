@@ -123,6 +123,18 @@ html[data-sky='dawn'] .stage__env::after {
 .site-header__plate {
   border-radius: var(--radius-control);
 }
+/* Шапка уезжает при прокрутке вниз и возвращается вверх (src/ui/header.ts, review-2 №3):
+   крупные заголовки не оказываются под ней. translate, не transform: в видимом
+   состоянии шапка не становится блоком отсчёта для position: fixed (меню без Popover). */
+.site-header {
+  transition: translate 0.45s var(--ease-glide);
+}
+.site-header.is-hidden {
+  translate: 0 calc(-100% - var(--header-top) - 56px);
+}
+.site-header.is-hidden .site-header__plate {
+  pointer-events: none;
+}
 .site-nav__link::after,
 .lang-switch__item::after {
   height: 1.5px;
@@ -1083,6 +1095,15 @@ html[data-scene='static'] .sheet__paper {
   opacity: 1;
   clip-path: inset(0 round var(--radius-plate));
 }
+/* Прокрутка через главы (html.is-chapter-scroll, src/ui/showcase.ts; заявка сцены 01:00):
+   размытие над холстами пересчитывалось каждый кадр холста — на время прокрутки стекло
+   той же плашки становится плотной заливкой без backdrop-filter, через 150 мс после
+   остановки размытие возвращается. */
+html.is-chapter-scroll :is(.plate, .site-header__plate, [data-glass]) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgb(var(--glass-rgb) / var(--_ga-solid));
+}
 /* Блик-«конденсат» (glass.sheen) один раз пробегает по стеклу при появлении. */
 .chapter__text.plate::before {
   content: '';
@@ -1491,6 +1512,41 @@ html[data-scene='static'] .sheet--wide .sheet__body > * {
     transparent
   );
 }
+/* Одна строка: © имя — ссылки (PDF, авторы, наверх) — подпись фона; на узком — столбик. */
+.site-footer {
+  padding-block: var(--space-8) var(--space-6);
+}
+.site-footer__bar {
+  max-width: var(--grid-max);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3) var(--space-6);
+}
+.site-footer__name {
+  font-weight: var(--type-data-strong-weight, 520);
+}
+.site-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.site-footer__note {
+  margin-inline-start: auto;
+}
+@media (max-width: 767px) {
+  .site-footer__bar {
+    flex-direction: column;
+    align-items: start;
+  }
+  .site-footer__note {
+    margin-inline-start: 0;
+  }
+}
 .site-footer__label,
 .site-footer__note {
   color: var(--color-ink-muted);
@@ -1567,5 +1623,366 @@ html[data-motion='soft'] .chapter .hotspot {
   html:not([data-motion]) .chapter__poster {
     animation: none !important;
     transform: none !important;
+  }
+}
+
+/* ---------- индекс: постер у строки (review-2 №6, src/ui/index-peek.ts) ---------- */
+/* Один кадр на индекс; движется только transform (JS) и opacity/scale (CSS) —
+   вёрстка строк не сдвигается. Без JS, на касаниях и в печати — не виден. */
+.pindex__peek {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-hud);
+  width: clamp(240px, 21vw, 380px);
+  aspect-ratio: 3 / 2;
+  margin: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s var(--ease-tap);
+  will-change: transform;
+}
+html:not(.js) .pindex__peek {
+  display: none;
+}
+.pindex__peek img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-chip);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    0 28px 60px -24px rgb(0 0 0 / 0.7);
+  background: var(--color-night, #0a1426);
+  scale: 0.94;
+  opacity: 0;
+  transition:
+    scale 0.42s var(--ease-lift),
+    opacity 0.28s var(--ease-tap);
+}
+/* Уголки-рамки, как у витрины глав. */
+.pindex__peek::before,
+.pindex__peek::after {
+  content: '';
+  position: absolute;
+  width: var(--bracket-size, 14px);
+  height: var(--bracket-size, 14px);
+  border: var(--bracket-stroke, 1.5px) solid var(--bracket-color, rgb(234 242 250 / 0.85));
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-tap) 0.08s;
+}
+.pindex__peek::before {
+  top: calc(-1 * var(--bracket-pad, 10px));
+  left: calc(-1 * var(--bracket-pad, 10px));
+  border-right: 0;
+  border-bottom: 0;
+}
+.pindex__peek::after {
+  right: calc(-1 * var(--bracket-pad, 10px));
+  bottom: calc(-1 * var(--bracket-pad, 10px));
+  border-left: 0;
+  border-top: 0;
+}
+.pindex__peek.is-on {
+  opacity: 1;
+}
+.pindex__peek.is-on.is-ready img,
+.pindex__peek.is-on.is-ready::before,
+.pindex__peek.is-on.is-ready::after {
+  opacity: 1;
+  scale: 1;
+}
+@media (hover: none), (pointer: coarse) {
+  .pindex__peek {
+    display: none;
+  }
+}
+@media print {
+  .pindex__peek {
+    display: none;
+  }
+}
+
+/* ---------- «Все проекты»: сетка карточек с постерами (review-2 №5) ---------- */
+/* Шторка на весь экран, фиксированная: текст читается на любом участке неба, шва
+   под шапкой нет (раньше — растушёванный верх листа-подложки на y≈100). */
+.page--projects::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 15% 0%, rgb(var(--glass-rgb) / 0.35), transparent 70%),
+    linear-gradient(
+      180deg,
+      rgb(var(--glass-rgb) / 0.5) 0%,
+      rgb(var(--glass-rgb) / 0.3) 55%,
+      rgb(var(--glass-rgb) / 0.62) 100%
+    );
+}
+.projects {
+  position: relative;
+  z-index: var(--z-content);
+  width: min(100%, calc(var(--grid-max) + 2 * var(--M)));
+  margin-inline: auto;
+  padding: 0 var(--M) var(--space-9);
+}
+.projects__head {
+  max-width: 60rem;
+  margin-bottom: clamp(32px, 4vw, 64px);
+}
+.projects__title {
+  margin-bottom: var(--space-4);
+}
+.projects__count {
+  margin-inline-start: 0.25em;
+  font-family: var(--font-mono);
+  font-size: 0.22em;
+  font-weight: 400;
+  letter-spacing: 0;
+  vertical-align: super;
+  color: var(--color-accent);
+}
+.projects__lead {
+  color: var(--color-ink-muted);
+}
+
+.pgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: clamp(16px, 1.8vw, 32px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pcard {
+  position: relative;
+  min-width: 0;
+}
+.pcard__inner {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  border-radius: 22px;
+  background: rgb(var(--glass-rgb) / 0.66);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    var(--glass-highlight),
+    0 24px 60px -32px rgb(0 0 0 / 0.6);
+  transition:
+    translate 0.5s var(--ease-lift),
+    box-shadow 0.3s var(--ease-tap);
+}
+.pcard__visual {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 3 / 2;
+  display: grid;
+  overflow: hidden;
+  background: var(--color-night, #0a1426);
+}
+.pcard__poster {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition:
+    opacity 0.5s var(--ease-lift),
+    scale 0.9s var(--ease-lift);
+}
+.pcard__poster--exploded {
+  opacity: 0;
+}
+.pcard__corners {
+  position: absolute;
+  inset: 6%;
+  pointer-events: none;
+  --b: var(--bracket-size, 14px);
+  --s: var(--bracket-stroke, 1.5px);
+  --c: var(--bracket-color, rgb(234 242 250 / 0.85));
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--b) var(--s),
+    linear-gradient(var(--c), var(--c)) top left / var(--s) var(--b),
+    linear-gradient(var(--c), var(--c)) top right / var(--b) var(--s),
+    linear-gradient(var(--c), var(--c)) top right / var(--s) var(--b),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--b) var(--s),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--s) var(--b),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--b) var(--s),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--s) var(--b);
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition:
+    opacity 0.3s var(--ease-tap),
+    inset 0.5s var(--ease-lift);
+}
+.pcard__badge {
+  position: absolute;
+  left: 6%;
+  bottom: 5%;
+  font-family: var(--font-mono);
+  font-size: var(--type-counter-size, 0.8125rem);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+.pcard__body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: clamp(18px, 1.4vw, 28px);
+}
+.pcard__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+.pcard__num {
+  font-family: var(--font-mono);
+  font-size: var(--type-counter-size, 0.8125rem);
+  letter-spacing: 0.04em;
+  color: var(--color-ink-muted);
+}
+.pcard__status {
+  font-size: var(--type-small-size);
+}
+.pcard__title {
+  font-size: clamp(1.375rem, 1.1rem + 0.8vw, 2rem);
+  font-weight: var(--type-h3-weight);
+  line-height: 1.1;
+  letter-spacing: var(--type-h3-tracking);
+  text-wrap: balance;
+}
+.pcard__text {
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-lh);
+  color: var(--color-ink-muted);
+  text-wrap: pretty;
+}
+.pcard__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pcard__tag {
+  padding: 3px 10px;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--color-rule);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+.pcard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  margin-top: var(--space-2);
+}
+.pcard__repo {
+  min-height: 44px;
+}
+.pcard__soon,
+.pcard__repos-label {
+  font-size: var(--type-small-size);
+  color: var(--color-ink-muted);
+}
+.pcard__repos-label {
+  flex-basis: 100%;
+}
+.pcard__repos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pcard__repos a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--glass-edge);
+  font-size: var(--type-small-size);
+}
+.pcard__repos a:hover {
+  background: rgb(234 242 250 / 0.08);
+}
+
+/* Наведение и фокус: постер «в разборе», уголки-рамки, карточка чуть выше. */
+.pcard:hover .pcard__inner,
+.pcard:focus-within .pcard__inner {
+  box-shadow:
+    inset 0 0 0 1px rgb(143 211 255 / 0.45),
+    var(--glass-highlight),
+    0 32px 70px -30px rgb(0 0 0 / 0.7);
+}
+.pcard:hover .pcard__poster--exploded,
+.pcard:focus-within .pcard__poster--exploded {
+  opacity: 1;
+}
+.pcard:hover .pcard__poster:not(.pcard__poster--exploded),
+.pcard:focus-within .pcard__poster:not(.pcard__poster--exploded) {
+  opacity: 0;
+}
+.pcard:hover .pcard__corners,
+.pcard:focus-within .pcard__corners {
+  opacity: 0.7;
+  inset: 4%;
+}
+html:not([data-motion='soft']) .pcard:hover .pcard__inner {
+  translate: 0 -4px;
+}
+html:not([data-motion='soft']) .pcard:hover .pcard__poster {
+  scale: 1.03;
+}
+/* Без постера «в разборе» — остаётся «собрано». */
+.pcard__visual:not(:has(.pcard__poster--exploded)) .pcard__poster {
+  opacity: 1 !important;
+}
+
+/* Первая карточка на широком экране — во две колонки: постер слева, текст справа. */
+@media (min-width: 1200px) {
+  .pcard:first-child {
+    grid-column: span 2;
+  }
+  .pcard:first-child .pcard__inner {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .pcard:first-child .pcard__visual {
+    aspect-ratio: auto;
+    min-height: 100%;
+  }
+  .pcard:first-child .pcard__body {
+    align-content: center;
+    padding: clamp(24px, 2.4vw, 44px);
+  }
+  .pcard:first-child .pcard__title {
+    font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.75rem);
+  }
+  .pcard:first-child .pcard__text {
+    font-size: var(--type-body-size);
+  }
+}
+@media (hover: none) {
+  .pcard:hover .pcard__poster--exploded {
+    opacity: 0;
+  }
+  .pcard:hover .pcard__poster:not(.pcard__poster--exploded) {
+    opacity: 1;
   }
 }

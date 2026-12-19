@@ -127,7 +127,7 @@ export function renderHome(ctx: Ctx): string {
             <h3 class="section-title showcase__index-title" data-reveal="heading">
               ${tx(ctx, ui.showcase.indexHeading)}
             </h3>
-            ${projectIndex(ctx, projects, 'p', 4, chapterIds)}
+            ${projectIndex(ctx, projects, 'p', 4, chapterIds, true)}
             <p class="sheet__more" data-reveal="block">
               <a class="text-link" data-magnetic ${ta(ctx, { href: pageHrefs(ctx, 'projects') })}
                 >${tx(ctx, ui.buttons.allProjects)}<span class="text-link__count"

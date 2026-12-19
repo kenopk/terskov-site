@@ -118,7 +118,11 @@ vec3 physicalRadiance(vec3 dir, bool plain) {
   float m = airmass(max(x, 0.0));
   vec3 one = exp(-uExt * m);
   vec3 sky = uSunV * (uColR * pr + uColM * pm) * (1.0 - one) / uExt;
+#ifndef NO_SUN_DISK
+  // Диск солнца. На экране фона его рисует sun-sprite.ts в полном разрешении
+  // (NO_SUN_DISK): в проходе 0,35 он выходил «восьмиугольником» (review-2 №2).
   sky += uSunV * smoothstep(${Math.cos(0.012).toFixed(7)}, ${Math.cos(0.007).toFixed(7)}, c) * 40.0;
+#endif
   sky += uNight * (0.6 + 0.4 * (1.0 - clamp(x, 0.0, 1.0)));
   float t = sphereHit(dir.y, R, h, 0.0);
   if (t < 0.0) return sky;

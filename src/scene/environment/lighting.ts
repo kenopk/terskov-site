@@ -41,6 +41,16 @@ const norm = (a: RGB): RGB => {
   const l = Math.hypot(a[0], a[1], a[2]) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
+const lerp3 = (a: RGB, b: RGB, t: number): RGB => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+const WHITE: RGB = [1, 1, 1];
+/** Верхний студийный ключ: сверху, чуть справа и со стороны камеры. */
+const STUDIO_KEY: RGB = norm([0.35, 0.85, 0.4]);
+/** Контровой по умолчанию: сзади-сверху-справа (как было до review-2). */
+const RIM_DEFAULT: RGB = norm([0.3, 0.55, -1]);
 const decode3 = (c: RGB): RGB => [decodeSrgb(c[0]), decodeSrgb(c[1]), decodeSrgb(c[2])];
 /** Луна #C9D8FF (дизайнер Б, studio.drone): ночью ключ дрона — холодный. */
 const MOON_COLOR: RGB = [0.584, 0.686, 1];
@@ -65,9 +75,16 @@ export function droneLighting(def: PresetDef, a: Atmosphere): DroneLighting {
     U.sunDir[1] * ws + MOON_DIR[1] * wm,
     U.sunDir[2] * ws + MOON_DIR[2] * wm,
   ]);
-  // Ключ ниже горизонта светил бы снизу — поднимаем к мягкому верхнему свету.
-  const keyCam = worldToCamera(keyWorld, a.pitch, a.yaw);
-  if (keyCam[1] < 0.15) keyCam[1] = 0.15;
+  // Свет «продуктовой съёмки» (review-2 №4): физический источник (солнце/луна)
+  // почти всегда ЗА дроном — оно в кадре над ним, — и лицевые грани видели только
+  // голубую полусферу (серо-синий плоский дрон). Ключ переносим на сторону камеры:
+  // та же сторона кадра и высота, что у светила, z → |z|, и смешиваем с верхним
+  // студийным ключом; само светило остаётся контровым светом (кромка крыла).
+  const src = worldToCamera(keyWorld, a.pitch, a.yaw);
+  const front = norm([src[0], Math.max(src[1], 0.25), 0.6 * Math.abs(src[2])]);
+  const keyCam = norm(lerp3(front, STUDIO_KEY, 0.5));
+  const back = norm([src[0], Math.max(src[1], 0.3), -Math.max(Math.abs(src[2]), 0.6)]);
+  const rimCam = norm(lerp3(back, RIM_DEFAULT, 0.4));
   const keyColor: RGB =
     total > 1e-6
       ? normMax([
@@ -81,16 +98,19 @@ export function droneLighting(def: PresetDef, a: Atmosphere): DroneLighting {
   const down = decode3(shadeDirection(norm([0, -1, -0.6]), U, o));
   const horizon = decode3(shadeDirection(norm([0, U.muH + 0.02, -1]), U, o));
   return {
-    keyDir: norm(keyCam),
+    keyDir: keyCam,
     keyColor,
     // Ночью ключ — луна не слабее ~1,6 (× sunIntensity 3): дрон не тёмный силуэт (review-1).
-    keyIntensity: clamp(total, 0.12 + 0.75 * Math.min(1, Math.max(0, a.moon)), 1.3),
-    hemiSky: normMax(up),
+    // Днём ключ ×1,05: белый лак — самый светлый объект кадра (как у Exosat).
+    keyIntensity: clamp(total * 1.05, 0.12 + 0.75 * Math.min(1, Math.max(0, a.moon)), 1.4),
+    // Полусфера неба наполовину к белому: иначе насыщенно-синий заполняющий
+    // красит белый корпус в серо-голубой.
+    hemiSky: lerp3(normMax(up), WHITE, 0.45),
     hemiGround: normMax(down),
     hemiIntensity: clamp(luminance(horizon) * 1.6 + luminance(up) * 0.6, 0.12, 1.2),
-    rimDir: norm([0.3, 0.55, -1]),
+    rimDir: rimCam,
     rimColor: a.rimColor,
-    // Контровой ≥ 2,2 при rim 0,6 (кромка на ночном небе, design-tokens.json → studio.drone).
-    rimIntensity: clamp(a.rim, 0, 3) * 4,
+    // Контровой 3 при rim 0,6 (холодная кромка; design-tokens.json → studio.drone).
+    rimIntensity: clamp(a.rim, 0, 3) * 5,
   };
 }

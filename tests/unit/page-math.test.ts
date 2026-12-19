@@ -139,3 +139,25 @@ test('фазы неба: цель рейки → фаза, фаза → секц
   assert.deepEqual(phaseSections(map), { day: 'hero', night: 'projects', dawn: 'contacts' });
   assert.deepEqual(phaseSections({}), { day: 'hero', night: 'hero', dawn: 'hero' });
 });
+
+test('шапка над крупным заголовком: меньший сдвиг, в пределах max; нет пересечения — 0', async () => {
+  const { headingNudge } = await import('../../src/ui/page-math.ts');
+  const band = { top: 16, bottom: 64 };
+  // Заголовок ниже шапки с зазором — не трогаем.
+  assert.equal(headingNudge([{ top: 90, bottom: 180 }], band, 300), 0);
+  // «70» верхом под шапкой (кадр 02): вниз на 80 px дешевле, чем увести вверх на 200.
+  assert.equal(headingNudge([{ top: 0, bottom: 200 }], band, 300), -80);
+  // Почти ушёл вверх: остаток 30 px — докручиваем вниз.
+  assert.equal(headingNudge([{ top: -60, bottom: 30 }], band, 300), 30);
+  // Сдвиг длиннее max — null (шапка прячется).
+  assert.equal(headingNudge([{ top: -150, bottom: 180 }], band, 100), null);
+});
+
+test('шапка: прячется вниз, возвращается вверх, у верха страницы видна', async () => {
+  const { headerHidden } = await import('../../src/ui/page-math.ts');
+  const o = { top: 400, step: 24 };
+  assert.equal(headerHidden(false, 1000, 1030, o), true);
+  assert.equal(headerHidden(true, 1030, 1010, o), true); // дрожь < step
+  assert.equal(headerHidden(true, 1030, 1000, o), false);
+  assert.equal(headerHidden(true, 1000, 300, o), false);
+});

@@ -21,6 +21,8 @@ import { initProjectIndex } from './ui/project-index';
 import { initMotionToggle } from './ui/motion-toggle';
 import { createCallouts } from './ui/callouts';
 import { initMenu } from './ui/menu';
+import { initHeader } from './ui/header';
+import { initIndexPeek } from './ui/index-peek';
 import { initRail } from './ui/rail';
 import { initResizeAnchor } from './ui/resize-anchor';
 import { initShowcase } from './ui/showcase';
@@ -122,6 +124,8 @@ function boot(): void {
   safe('langSwitch', () => initLangSwitch(data, hooks));
   safe('motionToggle', initMotionToggle);
   safe('menu', initMenu);
+  safe('header', initHeader);
+  safe('indexPeek', initIndexPeek);
   safe('projectIndex', initProjectIndex);
   safe('anchors', initAnchors);
   safe('motionMode', applyMotionMode);

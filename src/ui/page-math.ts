@@ -172,3 +172,51 @@ export function phaseSections(map: Readonly<Record<string, string>>): Record<Sky
   }
   return out;
 }
+
+/* ---------- шапка над крупными заголовками (review-2 №3) ---------- */
+
+export interface Span {
+  top: number;
+  bottom: number;
+}
+
+/**
+ * Крупный заголовок под шапкой в покое → на сколько сдвинуть прокрутку (px; «+» —
+ * вниз по странице, заголовок уходит вверх за край окна; «−» — вверх, заголовок
+ * опускается под шапку с зазором `gap`). Выбирается меньший сдвиг не длиннее `max`.
+ * 0 — ни один заголовок не пересекает полосу шапки; null — пересекает, но сдвиг
+ * длиннее `max` (тогда шапка прячется, а прокрутка не трогается).
+ */
+export function headingNudge(
+  headings: readonly Span[],
+  band: Span,
+  max: number,
+  gap = 16,
+): number | null {
+  for (const h of headings) {
+    if (h.bottom - h.top <= 0) continue;
+    if (!(h.top < band.bottom + gap && h.bottom > band.top)) continue;
+    const down = h.top - (band.bottom + gap); // ≤ 0: заголовок вниз, под шапку
+    const up = h.bottom; // > 0: заголовок целиком выше окна
+    const best = Math.abs(down) <= up ? down : up;
+    return Math.abs(best) <= max ? Math.round(best) : null;
+  }
+  return 0;
+}
+
+/**
+ * Шапка прячется при прокрутке вниз и возвращается при прокрутке вверх. `from` —
+ * где сменилось направление, `y` — сейчас. Порог `step` гасит дрожь колеса и
+ * тачпада; выше `top` шапка видна всегда.
+ */
+export function headerHidden(
+  was: boolean,
+  from: number,
+  y: number,
+  opts: { top: number; step: number },
+): boolean {
+  if (y <= opts.top) return false;
+  if (y - from >= opts.step) return true;
+  if (from - y >= opts.step) return false;
+  return was;
+}

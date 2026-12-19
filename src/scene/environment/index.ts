@@ -39,6 +39,7 @@ import { featureDefines, makeSkyUniforms, writeSky, type U } from './uniforms.ts
 import { MOON_DIR } from './terrain-model.ts';
 import { droneLighting, type DroneLighting } from './lighting.ts';
 import { applyEnvFallback } from './fallback.ts';
+import { placeSun, SunSprite, sunDiscLook } from './sun-sprite.ts';
 import { Governor, frameDue, QUALITY, type Quality } from '../perf.ts';
 import {
   DOME_FRAG,
@@ -308,6 +309,9 @@ export function initEnvironment(
     uTint: uniforms.uTint as IUniform,
   };
   let particles: Points | null = null;
+  /** Диск солнца поверх холста (только купол с физическим небом). */
+  let sun: SunSprite | null = null;
+  const sunView = new Vector3();
   const terrainU: U = {
     uCamPos: { value: new Vector3() },
     uMoonDir: { value: new Vector3(MOON_DIR[0], MOON_DIR[1], MOON_DIR[2]) },
@@ -335,6 +339,12 @@ export function initEnvironment(
     }
     dome = flowMesh = echelonMesh = terrain = particles = null;
     const defines = featureDefines(def, Q);
+    const wantSun = !def.features.flow && !def.features.echelon && def.features.physicalSky;
+    if (wantSun && !sun) sun = new SunSprite(mount);
+    else if (!wantSun && sun) {
+      sun.destroy();
+      sun = null;
+    }
     camera.fov = def.fovDeg;
     camera.updateProjectionMatrix();
     if (def.features.flow) {
@@ -373,7 +383,8 @@ export function initEnvironment(
         vertexShader: DOME_VERT,
         fragmentShader: DOME_FRAG,
         uniforms,
-        defines,
+        // Диск солнца — DOM-слой в полном разрешении (sun-sprite.ts), не проход 0,35.
+        defines: sun ? { ...defines, NO_SUN_DISK: '' } : defines,
         side: BackSide,
         depthTest: false,
         depthWrite: false,
@@ -559,6 +570,15 @@ export function initEnvironment(
         (particleU.uColor?.value as Vector3).set(...a.lineColor);
         (particleU.uSize as IUniform).value = 34 * dpr * scale;
       }
+      if (sun) {
+        sunView.set(sky.sunDir[0], sky.sunDir[1], sky.sunDir[2]).transformDirection(camera.matrixWorldInverse);
+        const P = camera.projectionMatrix.elements;
+        sun.update(
+          sunDiscLook(sky),
+          placeSun([sunView.x, sunView.y, sunView.z], P[0] as number, P[5] as number, width, height),
+          canvas.style.opacity !== '0',
+        );
+      }
       if (flowMesh) writeFlow(a, yaw);
       if (dome) writeTextMask();
       if (echelonMesh) {
@@ -578,6 +598,7 @@ export function initEnvironment(
       if (!shown) {
         shown = true;
         canvas.style.opacity = '1';
+        needsRender = true;
         // Фото уходит, когда холст уже непрозрачен.
         window.setTimeout(() => {
           if (!destroyed && !lost) hidePhotos();
@@ -744,6 +765,7 @@ export function initEnvironment(
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       canvas.style.opacity = '0';
+      sun?.hide();
       restorePhotos();
       html.dataset.sceneEnvState = 'fallback';
       mount.dispatchEvent(new CustomEvent(ENV_LOST_EVENT, { bubbles: true }));
@@ -787,6 +809,7 @@ export function initEnvironment(
       applyEnvFallback(html, opts.rawEnv, firstId, id);
       canvas.style.transition = 'opacity 0.25s ease-in';
       canvas.style.opacity = '0';
+      sun?.hide();
       window.setTimeout(() => {
         if (destroyed || !cfg.def) return;
         def = cfg.def;
@@ -863,6 +886,8 @@ export function initEnvironment(
         o.geometry.dispose();
         (o.material as ShaderMaterial).dispose();
       }
+      sun?.destroy();
+      sun = null;
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();

@@ -4,7 +4,12 @@
  * - Прокрутка: активная глава — та, что содержит середину окна; прогресс 0…1 —
  *   доля пройденного закреплённого кадра. Каркас передаёт сцене
  *   showProject(id, progress) не чаще кадра и только при изменении; CSS получает
- *   --p (запасной путь, где нет animation-timeline) и класс is-active.
+ *   только класс is-active. Пользовательские свойства (--p, --explode) на элемент
+ *   главы каждый кадр больше не пишутся: CSS их не читал, а наследуемое свойство
+ *   заставляло пересчитывать стили всего поддерева главы (заявка сцены 01:00).
+ * - Прокрутка в главах: html.is-chapter-scroll, пока идёт прокрутка (+150 мс) и
+ *   сцена работает, — стекло без backdrop-filter, плотной заливкой той же плашки:
+ *   размытие над холстами пересчитывалось каждый кадр холста (заявка сцены 01:00).
  * - Модель или постер: глава получает is-live, когда сцена прислала кадр якорей
  *   с ready=true для неё (scene:hotspots); иначе видны постеры «собрано / в
  *   разборе» — без WebGL, до загрузки модели, в мягком режиме, при потере контекста.
@@ -51,6 +56,9 @@ const SNAP_WINDOW = 0.17;
 const SNAP_IDLE_MS = 220;
 /** Подпись «лишняя» столько кадров подряд — уходит в список под заголовком (и обратно). */
 const LIST_AFTER = 10;
+/** Класс корня на время прокрутки в главах и задержка его снятия. */
+const SCROLL_CLASS = 'is-chapter-scroll';
+const SCROLL_GLASS_MS = 150;
 
 interface Chapter {
   id: string;
@@ -167,7 +175,6 @@ export function initShowcase(): ShowcaseController | null {
       const span = Math.max(1, r.height - vh);
       const p = clamp01(-r.top / span);
       c.p = p;
-      c.el.style.setProperty('--p', p.toFixed(3));
       syncButton(c);
       // Телефон: главы — горизонтальная лента, активна та, что в середине и по ширине.
       if (!next && r.top <= mid && r.bottom > mid && r.left <= midX && r.right > midX) {
@@ -243,10 +250,24 @@ export function initShowcase(): ShowcaseController | null {
     glideTo(next);
   });
 
+  // Стекло без размытия на время прокрутки в главах (над холстами сцены).
+  const root = document.documentElement;
+  let scrollGlass = 0;
+  const markScrolling = () => {
+    if (!handle || !active || motion.reduced) return;
+    if (!scrollGlass) root.classList.add(SCROLL_CLASS);
+    clearTimeout(scrollGlass);
+    scrollGlass = window.setTimeout(() => {
+      scrollGlass = 0;
+      root.classList.remove(SCROLL_CLASS);
+    }, SCROLL_GLASS_MS);
+  };
+
   let queued = false;
   const onScroll = () => {
     clearTimeout(idle);
     idle = window.setTimeout(snapToRest, SNAP_IDLE_MS);
+    markScrolling();
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => {
@@ -403,7 +424,6 @@ export function initShowcase(): ShowcaseController | null {
         continue;
       }
       ch.el.classList.add('has-anchors');
-      ch.el.style.setProperty('--explode', f.explode.toFixed(3));
       placeLabels(ch, f);
     }
   };
@@ -481,7 +501,7 @@ export function initShowcase(): ShowcaseController | null {
       unsub = null;
       handle = null;
       setLive(null);
-      document.documentElement.classList.remove('has-showcase-scene');
+      document.documentElement.classList.remove('has-showcase-scene', SCROLL_CLASS);
       chapters.forEach((c) => {
         c.el.classList.remove('has-anchors');
         c.sceneExplode = null;

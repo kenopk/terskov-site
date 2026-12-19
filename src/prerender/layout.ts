@@ -2,7 +2,7 @@ import { html, jsonScript, raw, type SafeHtml } from './html';
 import { fmt, same, t, ta, tx, type Ctx } from './context';
 import { absolute, href, LANGS, otherLang, route, siteHref, type PageId } from './routes';
 import { layerSources } from '../content/media';
-import { hasDraftMarker, type I18nText, type SiteData } from '../content/schema';
+import { type I18nText, type SiteData } from '../content/schema';
 import type { PageData } from '../lib/page-data';
 import { envFrame } from './env';
 
@@ -205,9 +205,11 @@ function menu(ctx: Ctx, page: PageId, chapters: MenuChapter[]): SafeHtml {
               <a class="menu__link" ${sectionHref(n.id)}>${tx(ctx, ui.nav[n.key])}</a>
             </li>`,
         )}
-        ${resumeHrefs(ctx)
-          ? html`<li>${resumeLink(ctx, 'menu__link menu__link--pdf', ui.buttons.resume)}</li>`
-          : null}
+        ${
+          resumeHrefs(ctx)
+            ? html`<li>${resumeLink(ctx, 'menu__link menu__link--pdf', ui.buttons.resume)}</li>`
+            : null
+        }
       </ul>
     </nav>
     ${
@@ -334,11 +336,7 @@ export function resumeHrefs(ctx: Ctx): { ru: string; en: string } | null {
  * Ссылка на PDF-резюме текущего языка (label — пара ru/en или готовая разметка);
  * нет файла — нет ссылки.
  */
-export function resumeLink(
-  ctx: Ctx,
-  cls: string,
-  label?: I18nText | SafeHtml,
-): SafeHtml | null {
+export function resumeLink(ctx: Ctx, cls: string, label?: I18nText | SafeHtml): SafeHtml | null {
   const { ui } = ctx.content;
   const hrefs = resumeHrefs(ctx);
   if (!hrefs) return null;
@@ -376,7 +374,8 @@ function preloader(ctx: Ctx): SafeHtml {
       <div class="preflight__bottom">
         <p class="preflight__counter"><span data-preflight-count>000</span></p>
         <div class="preflight__ruler" data-preflight-ruler>
-          <span class="preflight__ticks"></span><span class="preflight__ticks preflight__ticks--lit"></span>
+          <span class="preflight__ticks"></span
+          ><span class="preflight__ticks preflight__ticks--lit"></span>
         </div>
         <span class="preflight__horizon" data-preflight-horizon></span>
       </div>
@@ -384,45 +383,32 @@ function preloader(ctx: Ctx): SafeHtml {
   </div>`;
 }
 
+/**
+ * Подвал — кратко (review-2 №7): имя, PDF-резюме, «Авторы и лицензии», подпись фона,
+ * «Наверх». Контакты живут в секции «Контакты» (на внутренних страницах — по ссылке
+ * «Контакты» в шапке), в подвале их больше нет — без дубля на одном экране.
+ */
 function footer(ctx: Ctx): SafeHtml {
-  const { site, ui } = ctx.content;
-  const contacts = site.sections.contacts.items;
-  const item = (c: (typeof contacts)[number]) => {
-    const linkable = c.url && !hasDraftMarker(c.url);
-    return html`<li>
-      <span class="site-footer__label">${tx(ctx, c.label)}</span> ${
-        linkable
-          ? html`<a
-              href="${c.url}"
-              ${c.url!.startsWith('https:') ? raw(' target="_blank" rel="noopener"') : null}
-              >${c.value}</a
-            >`
-          : html`<span>${c.value}</span>`
-      }
-    </li>`;
-  };
+  const { ui } = ctx.content;
   const year = new Date().getFullYear();
+  const pdf = resumeLink(ctx, 'site-footer__pdf', ui.buttons.resume);
   return html`<footer class="site-footer">
-    <div class="site-footer__grid">
-      <ul class="site-footer__col" role="list">
-        ${contacts.filter((c) => c.id === 'email' || c.id === 'telegram').map(item)}
-      </ul>
-      <ul class="site-footer__col" role="list">
-        ${contacts.filter((c) => c.id !== 'email' && c.id !== 'telegram').map(item)}
-      </ul>
-      <div class="site-footer__col">
-        <p><a ${ta(ctx, { href: pageHrefs(ctx, 'credits') })}>${tx(ctx, ui.footer.credits)}</a></p>
-        ${resumeLink(ctx, 'site-footer__pdf', ui.buttons.resume)}
-        <p class="site-footer__note">
-          ${tx(ctx, envFrame(ctx.content) ? ui.footer.envNote : ui.footer.photoNote)}
-        </p>
-        <p class="site-footer__note">${tx(ctx, fmt(ui.footer.copyright, { year }))}</p>
-        <p>
+    <div class="site-footer__bar">
+      <p class="site-footer__name">${tx(ctx, fmt(ui.footer.copyright, { year }))}</p>
+      <ul class="site-footer__links" role="list">
+        ${pdf ? html`<li>${pdf}</li>` : null}
+        <li>
+          <a ${ta(ctx, { href: pageHrefs(ctx, 'credits') })}>${tx(ctx, ui.footer.credits)}</a>
+        </li>
+        <li>
           <a class="site-footer__top" href="#main"
             >${tx(ctx, ui.buttons.backToTop)} <span aria-hidden="true">↑</span></a
           >
-        </p>
-      </div>
+        </li>
+      </ul>
+      <p class="site-footer__note">
+        ${tx(ctx, envFrame(ctx.content) ? ui.footer.envNote : ui.footer.photoNote)}
+      </p>
     </div>
   </footer>`;
 }

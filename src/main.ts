@@ -22,6 +22,7 @@ import { initMotionToggle } from './ui/motion-toggle';
 import { createCallouts } from './ui/callouts';
 import { initMenu } from './ui/menu';
 import { initRail } from './ui/rail';
+import { initResizeAnchor } from './ui/resize-anchor';
 import { initShowcase } from './ui/showcase';
 import { initOdometers } from './motion/odometer';
 
@@ -81,6 +82,7 @@ async function bootHome(data: PageData): Promise<void> {
   let showcase: ReturnType<typeof initShowcase> = null;
   safe('showcase', () => (showcase = initShowcase()));
   safe('rail', initRail);
+  safe('resizeAnchor', initResizeAnchor);
   const scene: SceneBridge = startScene(data, callouts, showcase);
 
   const result = await runPreloader(data, {

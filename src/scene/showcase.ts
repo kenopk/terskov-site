@@ -40,15 +40,26 @@ import {
   type PreparedModel,
   type Studio,
 } from './studio.ts';
+import { WarmQueue, warmTargets } from './schedule.ts';
 
 type GLTFLoaderT = import('three/examples/jsm/loaders/GLTFLoader.js').GLTFLoader;
 
+/**
+ * Состояния модели (v7, прогрев): fetching — файл качается (сеть, главный поток
+ * свободен) · queued — файл есть, ждёт слота разбора · parsing — разбор GLB и
+ * подготовка · compiling — шейдеры компилируются (KHR_parallel_shader_compile) ·
+ * ready — можно показывать без задержек первого кадра.
+ */
 interface Entry {
   project: ShowcaseProject;
   spec: ProjectSpec | null;
-  state: 'idle' | 'loading' | 'ready' | 'error';
+  state: 'idle' | 'fetching' | 'queued' | 'parsing' | 'compiling' | 'ready' | 'error';
   model: PreparedModel | null;
-  promise: Promise<void> | null;
+  /** Подготовленная, но ещё не скомпилированная модель. */
+  pending: PreparedModel | null;
+  buffer: ArrayBuffer | null;
+  /** Номер «поколения»: задачу сняли — результаты старых шагов не применяются. */
+  gen: number;
   readyAt: number;
 }
 
@@ -60,6 +71,8 @@ export interface ShowcaseOptions {
   requestFrame(): void;
   /** Модель главы загружена и стоит в кадре. */
   onReady(id: string): void;
+  /** Прокрутка затихла — можно делать необязательную тяжёлую работу (прогрев). */
+  quiet?(): boolean;
 }
 
 /**
@@ -107,6 +120,9 @@ export class Showcase {
   private entries = new Map<string, Entry>();
   private order: string[];
   private lru = new Lru(MAX_MODELS);
+  /** Тяжёлые шаги загрузки — по одному, в простое (текущая глава — сразу). */
+  private warm: WarmQueue;
+  private prevProgress = 0;
   private loader: Promise<GLTFLoaderT> | null = null;
   private renderer: WebGLRenderer | null = null;
   private id: string | null = null;
@@ -153,10 +169,18 @@ export class Showcase {
         spec: readProjectSpec(o.manifest, p.manifestKey),
         state: 'idle',
         model: null,
-        promise: null,
+        pending: null,
+        buffer: null,
+        gen: 0,
         readyAt: 0,
       });
     this.studio = createStudio(30);
+    this.warm = new WarmQueue({
+      schedule: (pump, urgent) => scheduleSlot(pump, urgent),
+      quiet: () => (this.o.quiet ? this.o.quiet() : true),
+      urgent: (id) => id === this.id,
+      wanted: (id) => this.wanted(id),
+    });
   }
 
   get current(): string | null {
@@ -193,6 +217,7 @@ export class Showcase {
   show(id: string | null, progress: number): void {
     const known = id !== null && this.entries.has(id);
     const next = known ? id : null;
+    this.prevProgress = next === this.id ? this.progress : next !== null ? clamp01(progress) : 0;
     if (next !== this.id) {
       this.id = next;
       this.manualTarget = next !== null && this.manual.has(next) ? (this.manual.get(next) ? 1 : 0) : null;
@@ -207,12 +232,10 @@ export class Showcase {
       this.scanDur = fire === 'enter' ? SCAN.enter : SCAN.explode;
     }
     if (next === null) return;
-    this.load(next);
-    // Следующая глава — с 50 % текущей; предыдущая — держится в кэше (LRU).
-    if (this.progress >= 0.5) {
-      const [, after] = neighbours(this.order, next);
-      if (after) this.load(after);
-    }
+    // Текущая — сразу; следующая — после прилёта текущей (0,15), предыдущая — при
+    // прокрутке вверх: файл качается заранее, разбор и шейдеры — в простое.
+    for (const id of warmTargets(this.order, next, this.progress, this.prevProgress)) this.load(id);
+    this.warm.kick();
   }
 
   /** Ручной взрыв: true — раскрыть, false — собрать, null — по прокрутке. */
@@ -238,42 +261,114 @@ export class Showcase {
     return this.loader;
   }
 
+  /** Модель ещё нужна: текущая глава и соседи; вне глав — всё, что попросили. */
+  private wanted(id: string): boolean {
+    return this.id === null || this.protected().includes(id);
+  }
+
+  /**
+   * Загрузка в три шага (QA-4 П2-6: при прокрутке через главы разбор GLB и
+   * компиляция шейдеров попадали в кадры прокрутки):
+   * 1) файл — сразу (сеть, главный поток свободен);
+   * 2) разбор GLB + prepareModel — в слоте простоя, не во время прокрутки;
+   * 3) compileAsync против света и окружения студии — в следующем слоте;
+   * модель показывается только после 3 (до этого страница держит постер).
+   * Текущая глава — без ожидания простоя.
+   */
   private load(id: string): void {
     const e = this.entries.get(id);
-    if (!e || e.state !== 'idle' || !e.spec || this.destroyed) {
-      if (e?.model) this.touch(id);
+    if (!e || !e.spec || this.destroyed) return;
+    if (e.model) {
+      this.touch(id);
       return;
     }
-    e.state = 'loading';
-    const spec = e.spec;
-    e.promise = this.getLoader()
-      .then((loader) => loader.loadAsync(this.modelUrl(e.project)))
-      .then((gltf) => {
-        if (this.destroyed) return;
-        e.model = prepareModel(gltf.scene, spec, this.studio.scan, e.project.hotspots);
-        e.state = 'ready';
-        e.readyAt = -1; // отметится в первом кадре показа
-        // Компиляция шейдеров заранее, вне кадра прокрутки (на слабых GPU — сотни мс):
-        // материалы модели против света и окружения студии, без показа модели.
-        if (this.renderer) {
-          this.studio.ensureEnv(this.renderer);
-          // Тон-маппинг входит в ключ программы: компилировать с тем же, что у прохода витрины.
-          const r = this.renderer;
-          const tm = r.toneMapping;
-          r.toneMapping = this.studio.toneMapping;
-          const job = r.compileAsync(e.model.root, this.studio.camera, this.studio.scene);
-          r.toneMapping = tm;
-          void job
-            .catch(() => undefined)
-            .finally(() => this.o.requestFrame());
-        }
-        this.touch(id);
-        this.o.requestFrame();
+    if (e.state !== 'idle') return;
+    e.state = 'fetching';
+    const gen = ++e.gen;
+    void this.getLoader(); // чанк загрузчика — заранее, параллельно с файлом
+    fetchBuffer(this.modelUrl(e.project))
+      .then((buf) => {
+        if (this.destroyed || e.gen !== gen) return;
+        e.buffer = buf;
+        e.state = 'queued';
+        this.warm.push({
+          id,
+          stage: 'parse',
+          run: () => this.parse(e, gen),
+          drop: () => this.reset(e),
+        });
       })
-      .catch((err: unknown) => {
-        e.state = 'error';
-        console.warn(`[scene] модель проекта «${id}» не загрузилась — остаётся постер`, err);
+      .catch((err: unknown) => this.fail(e, gen, err));
+  }
+
+  /** Задачу сняли (глава далеко) — вернуть запись в исходное состояние. */
+  private reset(e: Entry): void {
+    e.gen++;
+    e.buffer = null;
+    e.pending?.dispose();
+    e.pending = null;
+    if (!e.model) e.state = 'idle';
+  }
+
+  private fail(e: Entry, gen: number, err: unknown): void {
+    if (e.gen !== gen) return;
+    e.state = 'error';
+    e.buffer = null;
+    e.pending?.dispose();
+    e.pending = null;
+    console.warn(`[scene] модель проекта «${e.project.id}» не загрузилась — остаётся постер`, err);
+  }
+
+  private async parse(e: Entry, gen: number): Promise<void> {
+    if (this.destroyed || e.gen !== gen || !e.buffer || !e.spec) return;
+    e.state = 'parsing';
+    const id = e.project.id;
+    try {
+      const loader = await this.getLoader();
+      const buf = e.buffer;
+      e.buffer = null;
+      const gltf = await loader.parseAsync(buf, '');
+      if (this.destroyed || e.gen !== gen) return;
+      e.pending = prepareModel(gltf.scene, e.spec, this.studio.scan, e.project.hotspots);
+      e.state = 'compiling';
+      this.warm.push({
+        id,
+        stage: 'compile',
+        run: () => this.compile(e, gen),
+        drop: () => this.reset(e),
       });
+    } catch (err) {
+      this.fail(e, gen, err);
+    }
+  }
+
+  /**
+   * Компиляция шейдеров заранее, вне кадров прокрутки (на UHD 610 программа
+   * MeshPhysical с clearcoat — сотни мс): материалы модели против света и
+   * окружения студии с тем же тон-маппингом, что у прохода витрины.
+   */
+  private async compile(e: Entry, gen: number): Promise<void> {
+    if (this.destroyed || e.gen !== gen || !e.pending) return;
+    const r = this.renderer;
+    if (r) {
+      this.studio.ensureEnv(r);
+      const tm = r.toneMapping;
+      r.toneMapping = this.studio.toneMapping;
+      let job: Promise<unknown>;
+      try {
+        job = r.compileAsync(e.pending.root, this.studio.camera, this.studio.scene);
+      } finally {
+        r.toneMapping = tm;
+      }
+      await job.catch(() => undefined);
+    }
+    if (this.destroyed || e.gen !== gen || !e.pending) return;
+    e.model = e.pending;
+    e.pending = null;
+    e.state = 'ready';
+    e.readyAt = -1; // отметится в первом кадре показа
+    this.touch(e.project.id);
+    this.o.requestFrame();
   }
 
   /**
@@ -307,7 +402,6 @@ export class Showcase {
       v.model.dispose();
       v.model = null;
       v.state = 'idle';
-      v.promise = null;
     }
   }
 
@@ -389,7 +483,7 @@ export class Showcase {
 
   /**
    * Видимость якорей: «лицом» — каждый кадр; лучи на загороженность — не чаще
-   * 10 раз в секунду и только пока подписи раскрываются (взрыв > 0,4), плюс
+   * 10 раз в секунду (при прокрутке — 5) и только пока подписи раскрываются (взрыв > 0,4), плюс
    * один раз в покое после движения. Возвращает true, пока сглаживание идёт.
    */
   private updateVisibility(m: PreparedModel, dt: number, moving: boolean): boolean {
@@ -403,7 +497,9 @@ export class Showcase {
     this.rayT += dt;
     const want = this.phase.explode > 0.4 || this.reduced;
     const key = `${this.progress.toFixed(3)}:${this.phase.explode.toFixed(3)}`;
-    const check = want && key !== this.rayKey && (this.rayT >= 0.1 || !moving);
+    // Во время прокрутки — 5 раз в секунду (≈ 1–3 мс на слабом CPU за проверку), в тишине — 10.
+    const interval = this.o.quiet && !this.o.quiet() ? 0.2 : 0.1;
+    const check = want && key !== this.rayKey && (this.rayT >= interval || !moving);
     this.studio.scene.updateMatrixWorld();
     this.studio.camera.updateMatrixWorld();
     hotspotVisibility(m, this.studio.camera, this.ray, check, this.vis);
@@ -512,13 +608,25 @@ export class Showcase {
       взрыв: this.phase.explode.toFixed(2),
       моделей: `${this.loadedCount}/${MAX_MODELS}`,
       'дрон ушёл': this.courier.toFixed(2),
+      прогрев: this.warmInfo(),
     };
+  }
+
+  /** Для HUD: шаги в очереди и состояние следующей главы. */
+  private warmInfo(): string {
+    const [, after] = this.id ? neighbours(this.order, this.id) : [null, this.order[0] ?? null];
+    const next = after ? this.entries.get(after)?.state ?? '—' : '—';
+    return `${this.warm.size} · след. ${next}`;
   }
 
   dispose(): void {
     this.destroyed = true;
     this.studio.setModel(null);
-    for (const e of this.entries.values()) e.model?.dispose();
+    for (const e of this.entries.values()) {
+      e.gen++;
+      e.model?.dispose();
+      e.pending?.dispose();
+    }
     this.entries.clear();
     this.studio.dispose();
   }
@@ -538,4 +646,27 @@ export function measureShowcaseZone(id: string | null): Rect | null {
   const frame = el.closest<HTMLElement>('[data-chapter-frame]');
   const top = frame ? frame.getBoundingClientRect().top : 0;
   return { x0: r.left, x1: r.right, y0: r.top - top, y1: r.bottom - top };
+}
+
+/** Файл модели целиком (без разбора): сеть идёт вне главного потока. */
+function fetchBuffer(url: string): Promise<ArrayBuffer> {
+  return fetch(url).then((r) => {
+    if (!r.ok) throw new Error(`HTTP ${r.status} ${url}`);
+    return r.arrayBuffer();
+  });
+}
+
+type IdleWindow = Window & {
+  requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
+};
+
+/** Слот для шага прогрева: срочно — следующей задачей, иначе — в простое браузера. */
+function scheduleSlot(pump: () => void, urgent: boolean): void {
+  if (urgent || typeof window === 'undefined') {
+    setTimeout(pump, 0);
+    return;
+  }
+  const w = window as IdleWindow;
+  if (w.requestIdleCallback) w.requestIdleCallback(pump, { timeout: 1200 });
+  else setTimeout(pump, 120);
 }

@@ -1,24 +1,30 @@
 /**
- * Точка покоя главы-витрины: прогресс, на котором модель раскрыта и видны все
- * подписи (= PHASES.rest в src/scene/showcase-math.ts). Используется для snap,
- * клавиш PageDown/PageUp и переходов по якорю #project-… (QA-3 П2-1, П2-2).
+ * Точка покоя главы-витрины в DOM (числа и чистая математика — ./page-math):
+ * snap, клавиши PageDown/PageUp и переходы по якорю #project-… (QA-3 П2-1, П2-2).
  */
-export const REST = 0.55;
+import { isSticky, restOffsetOf } from './page-math';
 
-/**
- * Фаза поворота главы (= PHASES.turn в src/scene/showcase-math.ts): модель
- * делает полный оборот — подписи узлов в это время не показываются.
- */
-export const TURN: readonly [number, number] = [0.15, 0.4];
-export const inTurn = (p: number): boolean => p >= TURN[0] && p < TURN[1];
+export { REST, TURN, inTurn } from './page-math';
 
 /** Глава — липкий кадр с прокруткой внутри (десктоп), а не экран ленты/столбца. */
 export function isStickyChapter(el: HTMLElement): boolean {
-  return el.hasAttribute('data-chapter') && el.offsetHeight > window.innerHeight * 1.2;
+  return el.hasAttribute('data-chapter') && isSticky(el.offsetHeight, window.innerHeight);
 }
 
 /** Сколько px от верха главы до её точки покоя (0 — не липкая глава). */
 export function restOffset(el: HTMLElement): number {
-  if (!isStickyChapter(el)) return 0;
-  return Math.round(REST * (el.offsetHeight - window.innerHeight));
+  if (!el.hasAttribute('data-chapter')) return 0;
+  return restOffsetOf(el.offsetHeight, window.innerHeight);
+}
+
+/** Верх цели якоря после перехода по #id: scroll-padding-top корня + scroll-margin-top цели. */
+export function anchorOffset(el: HTMLElement): number {
+  const px = (v: string) => {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  return (
+    px(getComputedStyle(document.documentElement).scrollPaddingTop) +
+    px(getComputedStyle(el).scrollMarginTop)
+  );
 }

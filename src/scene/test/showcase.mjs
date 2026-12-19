@@ -1,4 +1,4 @@
-/* global console, URL */
+/* global console, URL, setTimeout */
 /**
  * Тесты витрины и производительности (node, без браузера):
  * профиль машины, регулятор качества, ограничитель частоты, фазы главы,
@@ -13,6 +13,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Governor, QUALITY, classifyGpu, frameDue, median, percentile, qualityFor } from '../perf.ts';
 import * as S from '../showcase-math.ts';
 import { PRESETS, hexToLinear } from '../environment/presets.ts';
+import * as W from '../schedule.ts';
+import { damp, isOffscreen, screenRadius } from '../math.ts';
 import {
   applyExplode,
   createStudio,
@@ -484,5 +486,137 @@ export async function runShowcaseTests(test, near) {
     assert.ok(studio.scan.uScanAxis.value.length() > 0.99 && studio.scan.uScanWidth.value > 0);
     m.dispose();
     studio.dispose();
+  });
+
+  /* ---------- v7: QA-4 П2-1 (дрон в кадре первой главы) и П2-6 (прогрев) ---------- */
+
+  test('П2-1: дрон ушёл из кадра, пока модель главы грузится — последний кадр холста без дрона', () => {
+    // Вход в первую главу из ru70 (поза x 0,5, y 0,22, глубина 9): модель ещё не
+    // готова (витрина не рисуется), дрон-курьер уходит вверх-вдаль. Холст держит
+    // последний нарисованный кадр — в нём дрона быть не должно (при 60 и при 1 к/с).
+    for (const fps of [60, 24, 1]) {
+      const dt = 1 / fps;
+      let courier = 0;
+      let wasOn = true;
+      let lastDrawnOn = true;
+      let oldLastDrawnOn = true; // правило до v7 (без кадра «ушёл»)
+      for (let t = 0; t < 30; t += dt) {
+        const target = S.courierAway(0.55);
+        courier = damp(courier, target, 0.35, Math.min(0.1, dt));
+        if (Math.abs(courier - target) <= 0.002) courier = target;
+        const k = courier * courier * (3 - 2 * courier);
+        const hidden = courier >= W.COURIER_HIDDEN;
+        const x = 0.5 + 0.35 * k;
+        const y = 0.22 + 2.2 * k;
+        const depth = 9 * (1 + 0.9 * k);
+        const r = screenRadius(0.62, depth, 35, 1920 / 897);
+        const onScreen = !hidden && !isOffscreen(x, y, r.rx, r.ry);
+        const transient = courier !== target;
+        const plan = W.drawPlan({
+          onScreen,
+          wasOnScreen: wasOn,
+          transient,
+          continuous: false,
+          needsRender: false,
+          scVisible: false,
+          scWasVisible: false,
+          scDirty: false,
+          scAnimating: false,
+        });
+        if (plan.render) lastDrawnOn = onScreen;
+        if (plan.drone) oldLastDrawnOn = onScreen; // до v7 кадр рисовался только с дроном на экране
+        wasOn = onScreen;
+      }
+      assert.equal(courier, 1, `${fps} к/с: дрон ушёл`);
+      assert.equal(lastDrawnOn, false, `${fps} к/с: последний кадр холста — без дрона`);
+      assert.equal(oldLastDrawnOn, true, `${fps} к/с: до v7 на холсте оставался дрон (воспроизведение)`);
+    }
+    // В точке покоя любой главы курьер «ушёл» полностью → не рисуется вовсе.
+    assert.ok(S.courierAway(0.55) >= W.COURIER_HIDDEN);
+    // Модель ушла — тоже один чистый кадр; в покое без изменений — кадров нет.
+    const base = {
+      onScreen: false,
+      wasOnScreen: false,
+      transient: false,
+      continuous: false,
+      needsRender: false,
+      scVisible: false,
+      scWasVisible: true,
+      scDirty: false,
+      scAnimating: false,
+    };
+    assert.equal(W.drawPlan(base).render, true, 'модель ушла — кадр');
+    assert.equal(W.drawPlan({ ...base, scWasVisible: false }).render, false, 'покой — без кадра');
+  });
+
+  test('П2-6: какие модели греть — текущая, следующая после прилёта, предыдущая при прокрутке вверх', () => {
+    const order = ['a', 'b', 'c'];
+    assert.deepEqual(W.warmTargets(order, null, 0.5, 0.5), []);
+    assert.deepEqual(W.warmTargets(order, 'a', 0.05, 0), ['a'], 'прилёт — только текущая');
+    assert.deepEqual(W.warmTargets(order, 'a', 0.15, 0.1), ['a', 'b'], 'после прилёта — и следующая');
+    assert.deepEqual(W.warmTargets(order, 'b', 0.9, 1), ['b', 'c'], 'вверх, ещё до сборки — без предыдущей');
+    assert.deepEqual(W.warmTargets(order, 'b', 0.8, 0.85), ['b', 'c', 'a'], 'вверх после сборки — и предыдущая');
+    assert.deepEqual(W.warmTargets(order, 'c', 0.6, 0.5), ['c'], 'последняя глава');
+    // Все цели — из «защищённых» LRU: в памяти по-прежнему ≤ 3.
+    for (const id of order)
+      for (const p of [0, 0.2, 0.6, 1])
+        for (const t of W.warmTargets(order, id, p, p + 0.1)) {
+          const [b, a] = S.neighbours(order, id);
+          assert.ok([id, b, a].includes(t));
+        }
+    assert.equal(W.isQuiet(1000, 900), false);
+    assert.equal(W.isQuiet(1000, 1000 - W.QUIET_MS), true);
+  });
+
+  test('П2-6: очередь прогрева — по шагу за слот, срочная глава сразу, остальное только в тишине', async () => {
+    const slots = [];
+    let quiet = false;
+    let current = null;
+    const wanted = new Set(['a', 'b', 'c']);
+    const q = new W.WarmQueue({
+      schedule: (pump, urgent) => slots.push({ pump, urgent }),
+      quiet: () => quiet,
+      urgent: (id) => id === current,
+      wanted: (id) => wanted.has(id),
+    });
+    const log = [];
+    const dropped = [];
+    const job = (id, stage) => ({
+      id,
+      stage,
+      run: () => new Promise((r) => setTimeout(() => (log.push(`${id}:${stage}`), r()), 1)),
+      drop: () => dropped.push(id),
+    });
+    const flush = async () => {
+      while (slots.length) {
+        slots.shift().pump();
+        await new Promise((r) => setTimeout(r, 5));
+      }
+    };
+    q.push(job('b', 'parse'));
+    q.push(job('c', 'parse'));
+    assert.equal(slots.length, 1, 'один запланированный слот, не по слоту на задачу');
+    assert.equal(slots[0].urgent, false);
+    // Идёт прокрутка: несрочное не выполняется, а переносится.
+    slots.shift().pump();
+    assert.deepEqual(log, []);
+    assert.equal(slots.length, 1);
+    // Посетитель пришёл в главу c — её шаг срочный, выполняется и при прокрутке.
+    current = 'c';
+    q.kick();
+    assert.ok(slots.some((x) => x.urgent), 'перепланировано срочно');
+    slots.splice(0, slots.length - 1);
+    slots[0].pump();
+    await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(log, ['c:parse']);
+    // b больше не нужна (ушли далеко) — снимается без выполнения.
+    wanted.delete('b');
+    quiet = true;
+    q.push(job('a', 'compile'));
+    await flush();
+    assert.deepEqual(log, ['c:parse', 'a:compile']);
+    assert.deepEqual(dropped, ['b']);
+    assert.equal(q.size, 0);
+    assert.equal(q.done, 2);
   });
 }

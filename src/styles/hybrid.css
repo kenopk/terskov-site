@@ -38,6 +38,32 @@ body {
   outline-color: var(--color-focus-on-paper);
 }
 
+/* ---------- небо без WebGL по фазам ---------- */
+/* CSS-кадр неба следует фазе html[data-sky] (рейка): ночь в главах и навыках,
+   рассвет у контактов — как у сцены (QA-4 П3, c07 против 06). Слои фаз — под
+   холстом сцены (z −1 внутри .stage__env), градиенты из пререндера
+   (--env-bg-night / --env-bg-dawn, src/lib/sky-phases.ts); переход — прозрачностью. */
+.stage__env::before,
+.stage__env::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.2s var(--ease-glide, ease);
+}
+.stage__env::before {
+  background: var(--env-bg-night, transparent);
+}
+.stage__env::after {
+  background: var(--env-bg-dawn, transparent);
+}
+html[data-sky='night'] .stage__env::before,
+html[data-sky='dawn'] .stage__env::after {
+  opacity: 1;
+}
+
 /* ---------- кнопки ---------- */
 .btn {
   gap: 0.6em;
@@ -732,12 +758,16 @@ html[data-scene='static'] .sheet__paper {
 }
 /* Полный режим без сцены: взрыв по прокрутке главы (animation-timeline), запасной путь — --p. */
 @supports (animation-timeline: view()) {
-  html[data-motion='full'] .chapter:not(.is-exploded) .chapter__poster--exploded {
+  html[data-motion='full']
+    .chapter:not(.is-exploded):not(.is-assembled)
+    .chapter__poster--exploded {
     animation: poster-explode linear both;
     animation-timeline: --chapter;
     animation-range: contain 30% contain 85%;
   }
-  html[data-motion='full'] .chapter:not(.is-exploded) .chapter__poster--assembled {
+  html[data-motion='full']
+    .chapter:not(.is-exploded):not(.is-assembled)
+    .chapter__poster--assembled {
     animation: poster-assemble linear both;
     animation-timeline: --chapter;
     animation-range: contain 30% contain 85%;
@@ -1427,10 +1457,39 @@ html[data-scene='static'] .sheet--wide .sheet__body > * {
 }
 
 /* ---------- подвал ---------- */
+/* Верх подвала растушёван (QA-4 П2-4, 12a): ровная кромка заливки .92 и линия
+   резали свечение рассвета по всей ширине. Заливка набирается за верхний отступ
+   (--space-8), текст подвала всегда на полной заливке. */
 .site-footer {
-  background: rgb(var(--glass-rgb) / 0.92);
+  background: linear-gradient(
+    180deg,
+    rgb(var(--glass-rgb) / 0) 0,
+    rgb(var(--glass-rgb) / 0.55) calc(var(--space-8) * 0.5),
+    rgb(var(--glass-rgb) / 0.92) var(--space-8)
+  );
   color: var(--color-ink);
-  border-top: var(--line-hairline, 1px solid rgb(234 242 250 / 0.16));
+  border-top: 0;
+}
+/* Последняя секция перед подвалом: нижний отступ короче — в конце страницы заголовок
+   «Контакты» не уходит под шапку (QA-4 П3, кадр 12); воздух даёт растушёвка подвала. */
+.section--contacts .sheet__body {
+  padding-bottom: var(--space-5);
+}
+.section--contacts .sheet__paper {
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    transparent,
+    #000 var(--sheet-fade),
+    #000 calc(100% - var(--space-5)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    180deg,
+    transparent,
+    #000 var(--sheet-fade),
+    #000 calc(100% - var(--space-5)),
+    transparent
+  );
 }
 .site-footer__label,
 .site-footer__note {

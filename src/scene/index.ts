@@ -61,6 +61,10 @@ import { loadDroneModel, type DroneModel } from './model.ts';
 import { SkyEnvBaker, initEnvironment, type EnvironmentHandle } from './environment/index.ts';
 import { Governor, detectGpu, machineQuality } from './perf.ts';
 import { createDebugHud } from './debug-hud.ts';
+import { COURIER_HIDDEN, drawPlan, isQuiet } from './schedule.ts';
+
+/** Фон при прокрутке, пока модель витрины в кадре (к/с): видеокарта — витрине (QA-4 П2-6). */
+const SHOWCASE_BG_FPS = { low: 15, mid: 24, high: 30 } as const;
 import {
   MODEL_READY_EVENT,
   Showcase,
@@ -393,6 +397,7 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   /** Вписывание (заполнение зоны) героя: множитель к heroHeightFraction. */
   let heroFit = 1;
   let lastScrollAt = 0;
+  let sized = false;
   let showcaseDirty = false;
   let lastHotspots: HotspotsFrameV6 | null = null;
   /** Дрон в главах-витринах: 0 — на позе секции, 1 — ушёл из кадра модели (сглажено). */
@@ -417,11 +422,18 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   const currentKeys = () => (isMobile() ? mobileKeys : desktopKeys);
 
   function measure(): void {
-    width = Math.max(1, container.clientWidth || window.innerWidth);
-    height = Math.max(1, container.clientHeight || window.innerHeight);
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    const w = Math.max(1, container.clientWidth || window.innerWidth);
+    const h = Math.max(1, container.clientHeight || window.innerHeight);
+    // ResizeObserver на body срабатывает и без смены окна (высота страницы): холст
+    // не пересоздавать зря — присвоение canvas.width стирает и переразмечает буфер.
+    if (w !== width || h !== height || !sized) {
+      width = w;
+      height = h;
+      sized = true;
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    }
     const sy = window.scrollY;
     ranges = pageSections.map((s) => {
       const r = s.element.getBoundingClientRect();
@@ -586,6 +598,8 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
           },
           onReady: (id) =>
             container.dispatchEvent(new CustomEvent(PROJECT_READY_EVENT, { detail: { id }, bubbles: true })),
+          // Прогрев следующей модели (разбор GLB, шейдеры) — только когда прокрутка затихла.
+          quiet: () => isQuiet(performance.now(), lastScrollAt),
         })
       : null;
   showcase?.attach(renderer);
@@ -813,6 +827,8 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     courier = reduced ? courierT : damp(courier, courierT, 0.35, Math.min(0.1, dt));
     if (Math.abs(courier - courierT) > 0.002) animating = true;
     else courier = courierT;
+    // Ушёл совсем — не рисуется (и не попадает в кадр витрины даже краем).
+    const droneHidden = courier >= COURIER_HIDDEN;
     if (courier > 0) {
       const k = courier * courier * (3 - 2 * courier);
       p.y += 2.2 * k; // выше верхней кромки окна (NDC +1) с запасом на размер силуэта
@@ -900,18 +916,20 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
 
     // Видимость на экране.
     const r = screenRadius(cfg.normalizeRadius * s, p.depth, cfg.camera.fovDeg, aspect);
-    const onScreen = !isOffscreen(p.x, p.y, r.rx, r.ry);
+    const onScreen = !droneHidden && !isOffscreen(p.x, p.y, r.rx, r.ry);
     if (env) feedEnvDrone(p.x, p.y, r.ry, onScreen && opacity > 0.05, dt);
 
     // Витрина: фаза главы, поза модели, якоря. Холст общий — пока модель в
     // кадре, прозрачность холста 1, а дрон при проявлениях просто скрыт/показан.
     const sc = showcase ? showcase.update(dt) : null;
     const scVisible = !!sc?.visible;
-    posNode.visible = scVisible ? opacity > 0.5 : true;
+    posNode.visible = !droneHidden && (scVisible ? opacity > 0.5 : true);
     const op = String(scVisible ? 1 : Math.round(opacity * 1000) / 1000);
     if (canvas.style.opacity !== op) canvas.style.opacity = op;
-    // Фон под стоящей моделью не меняется на глаз — заморозить (экономия GPU).
+    // Фон под стоящей моделью не меняется на глаз — заморозить (экономия GPU);
+    // пока модель в кадре и движется — фон реже (видеокарта отдана витрине).
     env?.setFrozen(!!sc?.covers && !reduced);
+    env?.setMovingCap(scVisible ? SHOWCASE_BG_FPS[Q.tier] : null);
 
     // Переходные процессы требуют кадров всегда (даже за краем кадра),
     // непрерывные (висение, винты) — только пока дрон на экране.
@@ -924,12 +942,22 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
       spooling ||
       parking;
     const continuous = onScreen && (spin || (out.idle && !reduced));
-    const droneDraw = onScreen && (transient || continuous || needsRender);
-    const showcaseDraw = scVisible && (showcaseDirty || !!sc?.animating || needsRender);
-    // Модель ушла из кадра — один чистый кадр, чтобы на холсте не остался её след.
-    const showcaseGone = !scVisible && showcaseWasVisible;
-    if (droneDraw || showcaseDraw || showcaseGone) {
-      if (shadows && droneDraw) renderer.shadowMap.needsUpdate = true;
+    // Дрон или модель ушли из кадра — один чистый кадр, чтобы на холсте не остался
+    // их след (QA-4 П2-1: в первой главе модель ещё грузилась, дрон улетел за край,
+    // а холст держал его последний кадр).
+    const plan = drawPlan({
+      onScreen,
+      wasOnScreen: lastOnScreen,
+      transient,
+      continuous,
+      needsRender,
+      scVisible,
+      scWasVisible: showcaseWasVisible,
+      scDirty: showcaseDirty,
+      scAnimating: !!sc?.animating,
+    });
+    if (plan.render) {
+      if (shadows && plan.drone) renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
       if (scVisible && showcase) {
         renderer.autoClear = false;
@@ -1018,7 +1046,8 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     // на слабых машинах — при сдвиге на полсекции. Материал и PMREM живут всё время (SkyEnvBaker).
     const step = Q.tier === 'low' ? 0.5 : 0.33;
     const stale = envMapPreset !== env.preset || Math.abs(u - envMapU) > step;
-    if (stale && now - envMapAt > 400 && now - lastScrollAt > 250) {
+    // Дрон ушёл из кадра главы — отражать нечего, PMREM не пересобирать.
+    if (stale && courier < 0.5 && now - envMapAt > 400 && now - lastScrollAt > 250) {
       const next = bake(u);
       envTex.dispose();
       envTex = next;

@@ -23,7 +23,15 @@
  * - Длина главы 250 svh (hybrid.css): прогресс 0…1 = 1,5 экрана прокрутки.
  *   После остановки прокрутки рядом с точкой покоя — мягкий snap на неё;
  *   PageDown/PageUp/Пробел в витрине ведут от точки покоя к точке покоя.
- * - «Разобрать»: aria-pressed; постеры переключаются, сцене — setExploded.
+ * - «Разобрать/Собрать»: кнопка показывает ФАКТИЧЕСКОЕ состояние модели (QA-4 П3):
+ *   ручной выбор, иначе раскрытие из кадра сцены, иначе окно раскрытия постеров по
+ *   прокрутке. Нажатие переключает от фактического состояния (раскрыта прокруткой —
+ *   «Собрать» собирает). Ручной выбор живёт, пока глава активна; при уходе — снова
+ *   по прокрутке (сцене setExploded(id, null)).
+ * - Клавиши: после последней главы следующая остановка — индекс проектов, а не
+ *   пустой конец главы (QA-4 П3).
+ * - Вход по #project-…: браузер ставит верх главы под шапку (scroll-padding-top),
+ *   отсюда — к точке покоя (QA-4 П2-2); то же при hashchange.
  * - Мягкий режим: сцена не показывает модели (showProject(null)); если у сцены
  *   есть renderPoster, постер заменяется её кадром (тот же ракурс, студийный свет).
  */
@@ -36,7 +44,8 @@ import {
 import { motion } from '../motion/env';
 import { getLenis } from '../motion/smooth';
 import { layoutLabels, type LabelPlace, type Rect } from './place';
-import { REST, inTurn, isStickyChapter, restOffset } from './chapter-rest';
+import { REST, anchorOffset, inTurn, isStickyChapter, restOffset } from './chapter-rest';
+import { isExplodedNow, landedAtAnchor, nextStop } from './page-math';
 /** Окно притяжения к точке покоя после остановки прокрутки (|p − REST| меньше — snap). */
 const SNAP_WINDOW = 0.17;
 const SNAP_IDLE_MS = 220;
@@ -59,6 +68,10 @@ interface Chapter {
   miss: Map<string, number>;
   /** Последний прогресс главы. */
   p: number;
+  /** Ручной выбор «Разобрать/Собрать» (нет — по прокрутке). */
+  manual?: boolean;
+  /** Раскрытие из последнего кадра сцены для этой главы (null — кадров нет). */
+  sceneExplode: number | null;
 }
 
 export interface ShowcaseController {
@@ -100,6 +113,7 @@ export function initShowcase(): ShowcaseController | null {
       prev: new Map(),
       miss: new Map(),
       p: 0,
+      sceneExplode: null,
     };
   });
   const byId = new Map(chapters.map((c) => [c.id, c]));
@@ -110,15 +124,34 @@ export function initShowcase(): ShowcaseController | null {
   let sent: { id: string | null; p: number } = { id: null, p: -1 };
   let live: string | null = null;
 
-  /* ---------- «Разобрать» ---------- */
-  for (const c of chapters) {
-    c.button?.addEventListener('click', () => {
-      const on = c.button!.getAttribute('aria-pressed') !== 'true';
-      c.button!.setAttribute('aria-pressed', String(on));
-      c.el.classList.toggle('is-exploded', on);
-      if (c.visual) c.visual.dataset.state = on ? 'exploded' : 'assembled';
-      handle?.setExploded?.(c.id, on);
+  /* ---------- «Разобрать / Собрать» ---------- */
+  /** Постеры без сцены раскрываются прокруткой (CSS animation-timeline, полный режим). */
+  const cssTimeline = typeof CSS !== 'undefined' && CSS.supports('animation-timeline: view()');
+  const scrollDriven = () => !motion.reduced && cssTimeline;
+  const exploded = (c: Chapter) =>
+    isExplodedNow({
+      manual: c.manual,
+      sceneExplode: live === c.id ? c.sceneExplode : null,
+      p: c.p,
+      scrollDriven: scrollDriven(),
     });
+  /** Кнопка отражает фактическое состояние (aria-pressed → подпись «Собрать»). */
+  const syncButton = (c: Chapter) => {
+    const v = String(exploded(c));
+    if (c.button && c.button.getAttribute('aria-pressed') !== v)
+      c.button.setAttribute('aria-pressed', v);
+  };
+  /** Ручной выбор: классы постеров и сцена; undefined — снова по прокрутке. */
+  const setManual = (c: Chapter, on: boolean | undefined) => {
+    c.manual = on;
+    c.el.classList.toggle('is-exploded', on === true);
+    c.el.classList.toggle('is-assembled', on === false);
+    if (c.visual) c.visual.dataset.state = on ? 'exploded' : 'assembled';
+    handle?.setExploded?.(c.id, on ?? null);
+    syncButton(c);
+  };
+  for (const c of chapters) {
+    c.button?.addEventListener('click', () => setManual(c, !exploded(c)));
   }
 
   /* ---------- прокрутка ---------- */
@@ -135,6 +168,7 @@ export function initShowcase(): ShowcaseController | null {
       const p = clamp01(-r.top / span);
       c.p = p;
       c.el.style.setProperty('--p', p.toFixed(3));
+      syncButton(c);
       // Телефон: главы — горизонтальная лента, активна та, что в середине и по ширине.
       if (!next && r.top <= mid && r.bottom > mid && r.left <= midX && r.right > midX) {
         next = c;
@@ -142,6 +176,8 @@ export function initShowcase(): ShowcaseController | null {
       }
     }
     if (next !== active) {
+      // Ручной «Разобрать/Собрать» — только пока глава на экране.
+      if (active && active.manual !== undefined) setManual(active, undefined);
       active?.el.classList.remove('is-active');
       next?.el.classList.add('is-active');
       active = next;
@@ -196,14 +232,13 @@ export function initShowcase(): ShowcaseController | null {
       t?.closest('input, textarea, select, button, summary, [contenteditable], [data-menu], dialog')
     )
       return;
-    const vh = window.innerHeight;
-    const now = window.scrollY;
     const stops = chapters.filter(sticky).map(restY);
-    const next =
-      dir > 0
-        ? stops.filter((y) => y > now + 4).sort((a, b) => a - b)[0]
-        : stops.filter((y) => y < now - 4).sort((a, b) => b - a)[0];
-    if (next === undefined || Math.abs(next - now) > 2.6 * vh) return;
+    if (!stops.length) return;
+    // После последней главы — индекс проектов, а не пустой конец главы (QA-4 П3).
+    const after = document.getElementById('projects-index');
+    if (after) stops.push(Math.round(window.scrollY + after.getBoundingClientRect().top));
+    const next = nextStop(stops, window.scrollY, dir, window.innerHeight);
+    if (next === undefined) return;
     e.preventDefault();
     glideTo(next);
   });
@@ -220,7 +255,14 @@ export function initShowcase(): ShowcaseController | null {
     });
   };
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll, { passive: true });
+  window.addEventListener(
+    'resize',
+    () => {
+      labelSize.clear(); // размер шрифта подписей зависит от окна
+      onScroll();
+    },
+    { passive: true },
+  );
   document
     .querySelector('[data-chapters]')
     ?.addEventListener('scroll', onScroll, { passive: true });
@@ -349,6 +391,12 @@ export function initShowcase(): ShowcaseController | null {
     const c = f.project ? (byId.get(f.project) ?? null) : null;
     updateLive(c, f);
     for (const ch of chapters) {
+      const e = ch === c && f.ready ? f.explode : null;
+      if (ch.sceneExplode === e) continue;
+      ch.sceneExplode = e;
+      syncButton(ch);
+    }
+    for (const ch of chapters) {
       // Подписи у якорей — только когда модель на экране вместо постера.
       if (ch !== c || !f.ready || live !== ch.id) {
         if (ch.el.classList.contains('has-anchors')) clearAnchors(ch);
@@ -377,23 +425,32 @@ export function initShowcase(): ShowcaseController | null {
     }
   }
 
-  // Вход по адресу с #project-…: браузер ставит верх главы (модели там ещё нет) —
-  // переносим к точке покоя, когда раскладка готова.
-  const fromHash = location.hash.startsWith('#project-')
-    ? byId.get(decodeURIComponent(location.hash.slice('#project-'.length)))
-    : undefined;
-  if (fromHash) {
-    const go = () =>
-      requestAnimationFrame(() => {
-        if (sticky(fromHash) && Math.abs(fromHash.el.getBoundingClientRect().top) < 4)
-          window.scrollTo(0, restY(fromHash));
-      });
-    if (document.readyState === 'complete') go();
-    else addEventListener('load', go, { once: true });
+  // Вход по адресу с #project-…: браузер ставит верх главы под шапку (scroll-padding-top
+  // корня + scroll-margin-top, 88 px; модели там ещё нет) — переносим к точке покоя,
+  // когда раскладка готова (QA-4 П2-2). Ушли сами (восстановление прокрутки) — не трогаем.
+  const chapterOfHash = () =>
+    location.hash.startsWith('#project-')
+      ? byId.get(decodeURIComponent(location.hash.slice('#project-'.length)))
+      : undefined;
+  const toRestFromHash = () =>
+    requestAnimationFrame(() => {
+      const c = chapterOfHash();
+      if (!c || !sticky(c)) return;
+      if (!landedAtAnchor(c.el.getBoundingClientRect().top, anchorOffset(c.el))) return;
+      const y = restY(c);
+      const lenis = getLenis();
+      if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
+      else window.scrollTo(0, y);
+    });
+  if (chapterOfHash()) {
+    if (document.readyState === 'complete') toRestFromHash();
+    else addEventListener('load', toRestFromHash, { once: true });
   }
+  addEventListener('hashchange', toRestFromHash);
 
   motion.onChange(() => {
     if (motion.reduced) setLive(null);
+    chapters.forEach(syncButton);
     sent = { id: null, p: -1 };
     measure();
     if (active) void renderPosters(active);
@@ -425,7 +482,11 @@ export function initShowcase(): ShowcaseController | null {
       handle = null;
       setLive(null);
       document.documentElement.classList.remove('has-showcase-scene');
-      chapters.forEach((c) => c.el.classList.remove('has-anchors'));
+      chapters.forEach((c) => {
+        c.el.classList.remove('has-anchors');
+        c.sceneExplode = null;
+        syncButton(c);
+      });
     },
   };
 }

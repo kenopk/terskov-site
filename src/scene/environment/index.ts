@@ -115,6 +115,11 @@ export interface EnvironmentHandle {
    * закрывает фон или он не меняется. Resize всё равно перерисует один кадр.
    */
   setFrozen(frozen: boolean): void;
+  /**
+   * Предел частоты фона в движении, к/с (null — по профилю): пока модель витрины
+   * в кадре, видеокарта нужнее ей (QA-4 П2-6).
+   */
+  setMovingCap(fps: number | null): void;
   /** Отладка (HUD ?debug=fps): CPU кадра, мс; масштаб прохода; к/с отрисовки; заморозка. */
   stats(): EnvStats;
   destroy(): void;
@@ -254,7 +259,8 @@ export function initEnvironment(
   const applyScale = () => renderer.setPixelRatio(dpr * scale);
   applyScale();
   /** Предел частоты фона: в движении и в покое (не чаще 30 к/с). */
-  const capMoving = () => Math.min(def.fps, Q.bgFps, 30);
+  let capOverride: number | null = null;
+  const capMoving = () => Math.min(def.fps, Q.bgFps, 30, capOverride ?? 30);
   const capIdle = () => Math.min(def.fps, Q.bgIdleFps);
 
   const scene = new Scene();
@@ -431,6 +437,7 @@ export function initEnvironment(
   let ptrT = { x: 0, y: 0 };
   let width = 1;
   let height = 1;
+  let sized = false;
   let cpuAvg = 0;
   let frameAvg = 1000 / 60;
   let frozen = false;
@@ -442,11 +449,18 @@ export function initEnvironment(
   const isReduced = () => reducedApi ?? reduced;
 
   function measure(): void {
-    width = Math.max(1, mount.clientWidth || window.innerWidth);
-    height = Math.max(1, mount.clientHeight || window.innerHeight);
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    const w = Math.max(1, mount.clientWidth || window.innerWidth);
+    const h = Math.max(1, mount.clientHeight || window.innerHeight);
+    // Холст — только при смене размера (присвоение canvas.width стирает буфер).
+    if (w !== width || h !== height || !sized) {
+      width = w;
+      height = h;
+      sized = true;
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    }
+    textDoc = null;
     if (height > width !== portrait) {
       portrait = height > width;
       list = sectionAtmospheres(def, ids, portrait);
@@ -603,11 +617,21 @@ export function initEnvironment(
    * под ним звёзды гаснут, лучи ×0,25 (дизайнер Б: textMask, контраст имени).
    */
   const textRect = new Vector4();
+  /** Прямоугольник имени в координатах документа (по последнему чтению; сброс при resize). */
+  let textDoc: { top: number; bottom: number } | null = null;
   const bufSize = new Vector2();
   function writeTextMask(): void {
-    rectOf('[data-env-text]', textRect);
     const u = uniforms.uTextRect?.value as Vector4 | undefined;
     if (!u) return;
+    // Имя далеко от окна (главы, контакты) — не читать DOM: getBoundingClientRect
+    // в кадре прокрутки заставляет браузер пересчитать раскладку (QA-4 П2-6).
+    const top = window.scrollY;
+    if (textDoc && (textDoc.bottom - top < -height || textDoc.top - top > 2 * height)) {
+      u.set(-1e4, -1e4, -1e4, -1e4);
+      return;
+    }
+    rectOf('[data-env-text]', textRect);
+    textDoc = textRect.x < -9e3 ? null : { top: textRect.y + top, bottom: textRect.w + top };
     if (textRect.x < -9e3) {
       u.set(-1e4, -1e4, -1e4, -1e4);
       return;
@@ -803,6 +827,9 @@ export function initEnvironment(
     onChange(cb) {
       listeners.add(cb);
       return () => listeners.delete(cb);
+    },
+    setMovingCap(fps) {
+      capOverride = fps !== null && Number.isFinite(fps) && fps > 0 ? fps : null;
     },
     setFrozen(f) {
       if (f === frozen) return;

@@ -6,13 +6,16 @@
  */
 import { scene } from '../../design-tokens.json';
 
-/** Фаза неба по цели рейки (токены scene.skyPhase): html[data-sky] меняет альфу стекла. */
+import { phaseOf } from './page-math';
+
+/**
+ * Фаза неба по цели рейки (токены scene.skyPhase): html[data-sky] меняет альфу стекла
+ * и CSS-кадр неба без WebGL (слои фаз на .stage__env, src/lib/sky-phases.ts).
+ */
 const PHASE = ((scene as { skyPhase?: Record<string, string> }).skyPhase ?? {}) as Record<
   string,
   string
 >;
-const phaseOf = (target: string) =>
-  PHASE[target] ?? (target.startsWith('project') ? (PHASE.projects ?? 'night') : 'day');
 
 export function initRail(): void {
   const rail = document.querySelector<HTMLElement>('[data-rail]');
@@ -39,7 +42,7 @@ export function initRail(): void {
     const max = document.documentElement.scrollHeight - window.innerHeight;
     rail.style.setProperty('--rail-p', (max > 0 ? window.scrollY / max : 0).toFixed(4));
     if (idx === current) return;
-    const phase = phaseOf(items[idx]!.a.dataset.railTarget ?? '');
+    const phase = phaseOf(items[idx]!.a.dataset.railTarget ?? '', PHASE);
     if (document.documentElement.dataset.sky !== phase)
       document.documentElement.dataset.sky = phase;
     if (current >= 0) items[current]!.a.removeAttribute('aria-current');

@@ -14,11 +14,22 @@ import {
   sectionAtmospheres,
 } from '../scene/environment/presets.ts';
 import type { Content } from '../content/load';
+import { phaseBackgrounds } from '../lib/sky-phases.ts';
+import { scene as sceneTokens } from '../../design-tokens.json';
+
+/** Фазы неба по секциям (design-tokens.json → scene.skyPhase). */
+const SKY_PHASE = ((sceneTokens as { skyPhase?: Record<string, string> }).skyPhase ?? {}) as Record<
+  string,
+  string
+>;
 
 export interface EnvFrame {
   preset: string;
   css: FallbackCss;
-  /** style="…" для <html>: --env-bg, --env-top, --env-horizon, --env-bottom, --env-ink, --env-plate. */
+  /**
+   * style="…" для <html>: --env-bg, --env-top, --env-horizon, --env-bottom, --env-ink,
+   * --env-plate и --env-bg-night / --env-bg-dawn (фазы неба, src/lib/sky-phases.ts).
+   */
   style: string;
 }
 
@@ -31,7 +42,9 @@ export function envFrame(content: Content): EnvFrame | null {
   let frame: EnvFrame | null = null;
   if (cfg.def) {
     const css = fallbackCss(cfg.def, atmosphereAt(sectionAtmospheres(cfg.def, ['hero']), 0));
-    const style = Object.entries(css.vars)
+    // + кадры ночи и рассвета: без WebGL фаза неба совпадает со сценой (QA-4 П3).
+    const vars = { ...css.vars, ...phaseBackgrounds(cfg.def, SKY_PHASE) };
+    const style = Object.entries(vars)
       .map(([k, v]) => `${k}: ${v}`)
       .join('; ');
     frame = { preset: cfg.def.id, css, style };

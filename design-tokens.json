@@ -370,24 +370,17 @@
   "font": {
     "family": {
       "sans": {
-        "value": "'Geologica', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
-        "file": "assets/fonts/geologica/Geologica-VF.woff2",
-        "axes": {
+        "value": "'OpenGost Type B', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
+        "file": "assets/fonts/opengost/OpenGostTypeB-Regular.woff2",
+        "styles": {
           "wght": [
-            100,
-            900
+            400,
+            400
           ],
-          "slnt": [
-            -12,
-            0
-          ],
-          "SHRP": [
-            0,
-            100
-          ]
+          "synthesis": "weight style"
         },
-        "fontFace": "@font-face { font-family: 'Geologica'; src: url(Geologica-VF.woff2) format('woff2'); font-weight: 100 900; font-style: oblique 0deg 12deg; font-display: swap; }",
-        "note": "Geologica (Monokrom, Sindre Bremnes, Frode Helland), OFL 1.1, https://github.com/google/fonts/tree/main/ofl/geologica, METADATA.pb: subsets cyrillic, cyrillic-ext, latin… Исходник Geologica[CRSV,SHRP,slnt,wght].ttf sha256 9124d9e8…59ec. Ось CRSV зафиксирована в 0 (инстансер fontTools), подмножество: латиница-1, кириллица (+Ґ Ү), пунктуация U+2000–206F, стрелки U+2190–2199, № ™ ₽ × ≈ −. 65 КБ. Наклон — font-style: oblique Ndeg (= slnt −N); заточка — font-variation-settings 'SHRP' N"
+        "fontFace": "@font-face { font-family: 'OpenGost Type B'; src: url(OpenGostTypeB-Regular.woff2) format('woff2'); font-weight: 400; font-style: normal; font-display: swap; size-adjust: 119%; }",
+        "note": "OpenGost Type B 0.3 (© 2011–2012 Nikita Volchenkov, © 2012 Valek Filippov), SIL OFL 1.1, Reserved Font Name «OpenGost Type B». ТЗ v3: основной шрифт сайта — GOST Type B. Одно начертание (Regular, прямое): данные шрифта не менять и не сабсетить (RFN) — TTF автора упакован в WOFF2 как есть (fonttools, без преобразования glyf), 25 КБ, лицензия рядом (LICENSE.txt). Полужирный (заголовки) и курсив (акценты) — синтез браузера (font-synthesis: weight style): вес ≥ 600 → полужирный, < 600 → Regular. Высота прописных 0,588 em (у Geologica 0,7) → в @font-face size-adjust: 119 % (прописные и строчные — как у прежнего шрифта, кегли и межстрочные токенов не меняются; ширина строки ≈ 0,87 прежней). Трекинг 0: у ГОСТ-шрифта свои поля, отрицательная разрядка слепляет буквы. Чего нет в шрифте (стрелки ←→↑↓↗, ₽) — из следующего шрифта стека"
       },
       "mono": {
         "value": "'Geist Mono', ui-monospace, 'Cascadia Mono', monospace",
@@ -399,7 +392,7 @@
           ]
         },
         "fontFace": "@font-face { font-family: 'Geist Mono'; src: url(GeistMono-VF.woff2) format('woff2'); font-weight: 300 600; font-display: swap; }",
-        "note": "Geist Mono (Vercel; google/fonts ofl/geistmono, OFL 1.1, subsets cyrillic, latin). Только ЧИСЛА: счётчик глав, высота на рейке, одометр — не подписи и не капс. Подмножество ASCII + кириллица + стрелки, ось wght 300–600, 22 КБ. Грузить лениво (не preload)"
+        "note": "Geist Mono (Vercel; google/fonts ofl/geistmono, OFL 1.1, subsets cyrillic, latin). Только ЧИСЛА (OpenGost — всё остальное): счётчик глав, высота на рейке, одометр — не подписи и не капс. Подмножество ASCII + кириллица + стрелки, ось wght 300–600, 22 КБ. Грузить лениво (не preload)"
       }
     },
     "pdf-ttf": {
@@ -418,103 +411,89 @@
     },
     "display": "swap",
     "preload": [
-      "assets/fonts/geologica/Geologica-VF.woff2"
+      "assets/fonts/opengost/OpenGostTypeB-Regular.woff2"
     ],
     "axes-live": {
-      "note": "живые оси (motion): вход имени slnt −12 → 0, SHRP 100 → 0, wght 100 → 200; отклик на скорость прокрутки slnt до −6, SHRP до 60. Только имя и h2. Текст — прямой, SHRP 0",
-      "name-rest": {
-        "wght": 200,
-        "slnt": 0,
-        "SHRP": 0
-      },
-      "name-enter-from": {
-        "wght": 100,
-        "slnt": -12,
-        "SHRP": 100
-      },
-      "scroll-max": {
-        "slnt": -6,
-        "SHRP": 60
-      }
+      "note": "не используются: у OpenGost Type B нет осей (было для Geologica: slnt/SHRP/wght в движении)"
     }
   },
   "type": {
-    "note": "Молодёжная крупная шкала: модуль ≈ 1,333 от 18 px, крупные кегли — clamp() по ширине и svh (имя всегда в первом экране). Иерархия кеглем и весом, не серостью. Капса и разрядки нет; моно — только цифры.",
+    "note": "Молодёжная крупная шкала: модуль ≈ 1,333 от 18 px, крупные кегли — clamp() по ширине и svh (имя всегда в первом экране). Иерархия кеглем и весом, не серостью. Капса и разрядки нет; моно — только цифры. Шрифт — OpenGost Type B (ТЗ v3): полужирный синтезом для заголовков (вес 600), остальное Regular (400); трекинг 0.",
     "name": {
       "size": "min(clamp(3.75rem, 1rem + 8.4vw, 11rem), 17svh)",
       "size-phone": "clamp(3.25rem, 15.4vw, 4.25rem)",
-      "weight": 200,
-      "weight-phone": 250,
+      "weight": 600,
+      "weight-phone": 600,
       "style": "normal",
       "lineHeight": 0.9,
       "lineHeight-phone": 0.96,
-      "tracking": "-0.045em",
+      "tracking": "0",
       "family": "sans",
       "use": "имя, всегда две строки («Александр / Терсков»). 1440 → ≈137 px, 1920 → ≈177 px, 390 → 60 px"
     },
     "display-number": {
       "size": "clamp(9rem, 4rem + 16vw, 20rem)",
-      "weight": 160,
+      "weight": 400,
       "lineHeight": 0.86,
-      "tracking": "-0.06em",
+      "tracking": "0",
       "family": "sans",
       "numeric": "tabular-nums lining-nums",
       "use": "«70 %» — одометр (текст, не график)"
     },
     "h2": {
       "size": "clamp(2.75rem, 1.6rem + 4.4vw, 6rem)",
-      "weight": 220,
+      "weight": 600,
       "style": "normal",
       "lineHeight": 0.98,
-      "tracking": "-0.035em",
+      "tracking": "0",
       "family": "sans",
       "use": "заголовок главы (Навыки, Опыт, Контакты); наклон — только живой ось slnt в движении"
     },
     "project-title": {
       "size": "clamp(2rem, 1rem + 2.2vw, 3.5rem)",
-      "weight": 240,
+      "weight": 600,
       "lineHeight": 1.0,
-      "tracking": "-0.035em",
+      "tracking": "0",
       "family": "sans",
       "use": "название проекта в главе-витрине (h3 по документу)"
     },
     "h3": {
       "size": "clamp(1.5rem, 1.25rem + 1vw, 2.25rem)",
-      "weight": 340,
+      "weight": 600,
       "style": "normal",
       "lineHeight": 1.12,
-      "tracking": "-0.02em",
+      "tracking": "0",
       "family": "sans",
       "use": "подзаголовок, название в индексе"
     },
     "role": {
       "size": "clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem)",
-      "weight": 440,
+      "weight": 400,
       "lineHeight": 1.3,
-      "tracking": "-0.01em",
+      "tracking": "0",
       "family": "sans",
       "use": "роль под именем"
     },
     "lead": {
       "size": "clamp(1.125rem, 1.02rem + 0.45vw, 1.375rem)",
-      "weight": 340,
+      "weight": 400,
       "lineHeight": 1.45,
-      "tracking": "-0.005em",
+      "tracking": "0",
       "family": "sans",
       "measure": "44ch",
       "use": "строка проекта (tagline ≤ 80 знаков), направление в герое"
     },
     "contact": {
       "size": "clamp(1.75rem, 1rem + 2.5vw, 3.5rem)",
-      "weight": 260,
+      "weight": 400,
       "lineHeight": 1.1,
-      "tracking": "-0.03em",
+      "tracking": "0",
       "family": "sans",
       "use": "e-mail и Telegram на рассвете"
     },
     "body": {
       "size": "clamp(1.0625rem, 1rem + 0.2vw, 1.1875rem)",
-      "weight": 340,
+      "weight": 400,
       "lineHeight": 1.55,
       "tracking": "0",
       "family": "sans",
@@ -522,7 +501,7 @@
     },
     "small": {
       "size": "0.9375rem",
-      "weight": 380,
+      "weight": 400,
       "lineHeight": 1.45,
       "tracking": "0",
       "family": "sans",
@@ -530,7 +509,7 @@
     },
     "ui": {
       "size": "0.9375rem",
-      "weight": 460,
+      "weight": 400,
       "lineHeight": 1.2,
       "tracking": "0",
       "family": "sans",
@@ -538,7 +517,7 @@
     },
     "hotspot": {
       "size": "0.875rem",
-      "weight": 460,
+      "weight": 400,
       "lineHeight": 1.2,
       "tracking": "0",
       "family": "sans",
@@ -555,7 +534,7 @@
     },
     "data-strong": {
       "size": "1rem",
-      "weight": 520,
+      "weight": 600,
       "lineHeight": 1.3,
       "tracking": "0",
       "family": "sans"
@@ -570,7 +549,7 @@
     }
   },
   "optical": {
-    "note": "оптические поправки Geologica (оценка по метрикам, проверить в браузере)",
+    "note": "оптические поправки (были посчитаны для Geologica; у OpenGost Type B поле знака ≈ 0,06 em — значения подходят, проверить в браузере)",
     "name-start-А": "-0.035em",
     "h2-start-П-Н-Р": "-0.06em",
     "h2-start-round-О-С": "-0.03em",

@@ -26,10 +26,10 @@
     },
     {
       "kind": "font",
-      "title": "Geologica",
-      "author": "Monokrom (Sindre Bremnes, Frode Helland)",
+      "title": "OpenGost Type B",
+      "author": "Nikita Volchenkov, Valek Filippov",
       "license": "SIL Open Font License 1.1",
-      "url": "https://github.com/google/fonts/tree/main/ofl/geologica"
+      "url": "https://bitbucket.org/fat_angel/opengostfont"
     },
     {
       "kind": "font",

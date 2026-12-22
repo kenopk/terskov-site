@@ -42,6 +42,8 @@ export function renderHome(ctx: Ctx): string {
   const { site, ui, projects, drone } = ctx.content;
   const S = site.sections;
   const featured = projects.filter((p) => p.featured).slice(0, site.layout.featuredLimit);
+  /** Глав-витрин с 3D (счётчик у заголовка «Проекты», как метка [ 01 / 07 ] в главе). */
+  const chapterCount = chapterProjects(featured).length;
   const chapterIds = new Set(chapterProjects(featured).map((p) => p.slug));
 
   const heading = (id: string, pair: { ru: string; en: string }, cls = 'section-title') =>
@@ -117,8 +119,18 @@ export function renderHome(ctx: Ctx): string {
 
     projects: () =>
       html`<header class="showcase__head">
-          ${heading('projects', ui.projectList.heading, 'section-title showcase__title')}
-          ${skipProjects(ctx)}
+          <div class="showcase__intro" data-showcase-intro>
+            ${heading('projects', ui.projectList.heading, 'section-title showcase__title')}
+            <p class="showcase__meta">
+              ${
+                chapterCount
+                  ? html`<span class="showcase__count" aria-hidden="true"
+                      >[ 01 — ${String(chapterCount).padStart(2, '0')} ]</span
+                    >`
+                  : null
+              }${skipProjects(ctx)}
+            </p>
+          </div>
         </header>
         ${chapters(ctx, featured)}
         <div class="showcase__index sheet sheet--wide" id="projects-index" tabindex="-1">

@@ -12,13 +12,20 @@
  * Фон-окружение — html[data-scene-env] и --env-* (src/prerender/env.ts).
  */
 
-/* ---------- шрифты: Geologica (wght 100–900, slnt −12…0, SHRP), Geist Mono (только числа) ---------- */
+/* ---------- шрифты: OpenGost Type B (основной, ТЗ v3), Geist Mono (только числа-счётчики) ----------
+ * OpenGost Type B 0.3, SIL OFL 1.1, Reserved Font Name: файл не сабсетится и не меняется —
+ * TTF автора упакован в WOFF2 как есть (docs/licenses.md). Одно начертание (Regular, прямое):
+ * полужирный заголовков (вес ≥ 600) и курсив акцентов — синтез браузера (font-synthesis).
+ * size-adjust 119 %: высота прописных OpenGost 0,588 em против 0,7 у прежнего шрифта —
+ * кегли и межстрочные токенов остаются прежними. Стрелок (←→↑↓↗) и ₽ в шрифте нет —
+ * их рисует следующий шрифт стека (--font-sans). */
 @font-face {
-  font-family: 'Geologica';
-  src: url('../../assets/fonts/geologica/Geologica-VF.woff2') format('woff2');
-  font-weight: 100 900;
-  font-style: oblique 0deg 12deg;
+  font-family: 'OpenGost Type B';
+  src: url('../../assets/fonts/opengost/OpenGostTypeB-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
   font-display: swap;
+  size-adjust: 119%;
 }
 @font-face {
   font-family: 'Geist Mono';
@@ -63,6 +70,7 @@ html {
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-synthesis: weight style;
   font-size: 100%;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -178,7 +186,7 @@ html.lenis body {
   max-width: var(--type-lead-measure);
   text-wrap: pretty;
 }
-/* Данные — Geologica с табличными цифрами; моно (Geist Mono) — только счётчики (токены v0.5). */
+/* Данные — основной шрифт (OpenGost, цифры одной ширины); моно (Geist Mono) — только счётчики (токены v0.5). */
 .data,
 .prow__status,
 .prow__soon,

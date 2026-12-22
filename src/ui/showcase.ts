@@ -7,10 +7,10 @@
  *   только класс is-active. Пользовательские свойства (--p, --explode) на элемент
  *   главы каждый кадр больше не пишутся: CSS их не читал, а наследуемое свойство
  *   заставляло пересчитывать стили всего поддерева главы (заявка сцены 01:00).
- * - Прокрутка в главах: класс is-scrolling на АКТИВНОЙ главе и на шапке (не на
- *   корне: переключение класса html пересчитывало стили всего документа), пока идёт
- *   прокрутка (+150 мс) и сцена работает, — стекло без backdrop-filter, плотной
- *   заливкой той же плашки: размытие над холстами пересчитывалось каждый кадр холста.
+ * - Прокрутка в главах: класс is-scrolling на шапке сайта (не на корне: переключение
+ *   класса html пересчитывало стили всего документа), пока идёт прокрутка (+150 мс)
+ *   и сцена работает, — стекло шапки без backdrop-filter, плотной заливкой. Плашку
+ *   главы так больше не подменяем (КТ5, п. 4: владелец видел «две плашки»).
  * - Геометрия глав (верх и высота в координатах документа) кэшируется: в кадре
  *   прокрутки — только scrollY, без getBoundingClientRect (сброс — resize, высота
  *   страницы, page:relayout, прокрутка ленты глав на телефоне).
@@ -21,11 +21,14 @@
  *   статично в точке покоя). Постер виден без WebGL, после scene:lost (каркас
  *   ставит data-scene='static') и в главе, для которой сцена прислала
  *   scene:chapter-visual { state: 'error' } (GLB не загрузится) — класс is-fallback.
+ * - Одна плашка на главу (КТ5, п. 4): название, строка, теги узлов (.chapter__parts —
+ *   всегда все), статус. Плашка не меняется при прокрутке: теги не прячутся и не
+ *   появляются по фазам модели, стекло не подменяется плотной заливкой.
  * - Подписи узлов: со сценой стоят у экранных координат якорей (только transform),
  *   раскладка без наложений (src/ui/place.ts): справа/слева от кольца, строкой
- *   выше/ниже, не на плашке, шапке и рейке; видимых ≥ 2, не поместившиеся — в
- *   списке узлов под заголовком (.chapter__parts). Без сцены (нет WebGL, мягкий
- *   режим, модель не в кадре) подписей поверх постера нет — только этот список.
+ *   выше/ниже, не на плашке, шапке, рейке и заголовке «Проекты»; видимых ≥ 2, не
+ *   поместившиеся просто не показываются (они есть в тегах плашки). Без сцены (нет
+ *   WebGL, мягкий режим, модель не в кадре) подписей поверх постера нет — только теги.
  * - Метки узлов: только когда модель главы в кадре (inFrame v6) и проявлена
  *   целиком (scene:chapter-visual 'ready', v7); не показываются, если сцена
  *   пометила якорь hidden (задняя сторона, закрыт деталью, ещё не раскрыт — v6) и
@@ -57,9 +60,7 @@ import { chapterLabelsOn, chapterPosterShown, landedAtAnchor, nextStop } from '.
 /** Окно притяжения к точке покоя после остановки прокрутки (|p − REST| меньше — snap). */
 const SNAP_WINDOW = 0.17;
 const SNAP_IDLE_MS = 220;
-/** Подпись «лишняя» столько кадров подряд — уходит в список под заголовком (и обратно). */
-const LIST_AFTER = 10;
-/** Класс активной главы и шапки на время прокрутки в главах и задержка его снятия. */
+/** Класс шапки на время прокрутки в главах и задержка его снятия. */
 const SCROLL_CLASS = 'is-scrolling';
 const SCROLL_GLASS_MS = 150;
 
@@ -67,12 +68,8 @@ interface Chapter {
   id: string;
   el: HTMLElement;
   hotspots: Map<string, HTMLElement>;
-  /** Список узлов под заголовком: id → li. */
-  parts: Map<string, HTMLElement>;
   /** Прошлые решения раскладки подписей. */
   prev: Map<string, LabelPlace>;
-  /** Счётчики «не поместилась» (+) / «на месте» (−) по id. */
-  miss: Map<string, number>;
   /** Последний прогресс главы. */
   p: number;
 }
@@ -98,14 +95,7 @@ export function initShowcase(): ShowcaseController | null {
       id: el.dataset.chapter!,
       el,
       hotspots,
-      parts: new Map(
-        Array.from(el.querySelectorAll<HTMLElement>('[data-part]')).map((li) => [
-          li.dataset.part!,
-          li,
-        ]),
-      ),
       prev: new Map(),
-      miss: new Map(),
       p: 0,
     };
   });
@@ -225,21 +215,21 @@ export function initShowcase(): ShowcaseController | null {
     glideTo(next);
   });
 
-  // Стекло без размытия на время прокрутки в главах (над холстами сцены): класс —
-  // на активной главе и шапке (узкие поддеревья), не на корне документа.
+  // Стекло шапки без размытия на время прокрутки в главах (над холстами сцены): класс —
+  // на шапке (узкое поддерево), не на корне документа. Плашку главы не трогаем: она
+  // одна и та же всю главу (КТ5, п. 4).
   const headerEl = document.querySelector<HTMLElement>('.site-header');
   let scrollGlass = 0;
-  let marked: HTMLElement[] = [];
+  let marked = false;
   const unmark = () => {
-    for (const el of marked) el.classList.remove(SCROLL_CLASS);
-    marked = [];
+    if (marked) headerEl?.classList.remove(SCROLL_CLASS);
+    marked = false;
   };
   const markScrolling = () => {
-    if (!handle || !active || motion.reduced) return;
-    if (marked[0] !== active.el) {
-      unmark();
-      marked = headerEl ? [active.el, headerEl] : [active.el];
-      for (const el of marked) el.classList.add(SCROLL_CLASS);
+    if (!handle || !active || motion.reduced || !headerEl) return;
+    if (!marked) {
+      marked = true;
+      headerEl.classList.add(SCROLL_CLASS);
     }
     clearTimeout(scrollGlass);
     scrollGlass = window.setTimeout(() => {
@@ -317,15 +307,13 @@ export function initShowcase(): ShowcaseController | null {
   };
   const header = document.querySelector<HTMLElement>('.site-header');
   const rail = document.querySelector<HTMLElement>('[data-rail]');
+  const intro = document.querySelector<HTMLElement>('[data-showcase-intro]');
   const toRect = (r: DOMRect): Rect => ({ x: r.left, y: r.top, w: r.width, h: r.height });
 
   const hideLabel = (el: HTMLElement) => {
     setStyle(el, 'opacity', '0');
     if (el.classList.contains('is-on')) el.classList.remove('is-on');
   };
-
-  const setListed = (c: Chapter, id: string, on: boolean) =>
-    c.parts.get(id)?.classList.toggle('is-listed', on);
 
   /**
    * Препятствия подписей (шапка, плашка главы, рейка) в координатах окна: читаются
@@ -343,6 +331,9 @@ export function initShowcase(): ShowcaseController | null {
     if (text) list.push(toRect(text.getBoundingClientRect()));
     const rr = rail?.getBoundingClientRect();
     if (rr && rr.width > 0) list.push(toRect(rr));
+    // Заголовок «Проекты» со счётчиком лежит поверх первого кадра (десктоп, КТ5 п. 3).
+    const ir = intro?.getBoundingClientRect();
+    if (ir && ir.width > 0 && ir.bottom > 0 && ir.top < window.innerHeight) list.push(toRect(ir));
     obst = { key, top, list };
     return obst;
   };
@@ -370,12 +361,6 @@ export function initShowcase(): ShowcaseController | null {
       const el = c.hotspots.get(pt.id)!;
       seen.add(pt.id);
       const at = placed.get(pt.id);
-      // Счётчик: подряд не помещается → в список; подряд на месте → из списка.
-      const m = c.miss.get(pt.id) ?? 0;
-      const next = at ? Math.min(0, m) - 1 : Math.max(0, m) + 1;
-      c.miss.set(pt.id, next);
-      if (next >= LIST_AFTER) setListed(c, pt.id, true);
-      else if (next <= -LIST_AFTER) setListed(c, pt.id, false);
       if (!at) {
         hideLabel(el);
         continue;
@@ -396,8 +381,6 @@ export function initShowcase(): ShowcaseController | null {
   const clearAnchors = (c: Chapter) => {
     c.el.classList.remove('has-anchors');
     c.prev.clear();
-    c.miss.clear();
-    c.parts.forEach((li) => li.classList.remove('is-listed'));
   };
 
   let lastFrame: HotspotsFrame | null = null;

@@ -1,5 +1,5 @@
 {
-  "$schema-note": "Дизайн-токены сайта, v0.6 «чертёж» (ТЗ v3 владельца 2026-12-21, UI/UX — Виктор, 2026-12-22). Новые группы: theme (светлая «ватман» 07:00–18:59 / тёмная «синька»), scale (0,7 + нижние границы), fontV3 (Jura — чертёжный слой вместо OpenGost Type B, IBM Plex Sans Condensed — текст), typeV3, spaceV3, drawing (рамка, штамп, линии, выноски, размеры), motionV3. Макет: docs/design/v3/spec.md, доски: docs/design/v3/board/. Группы v0.5 ниже не тронуты — по ним живёт текущий сайт до перехода вёрстки. История v0.5: Дизайн-токены сайта, v0.5 «гибрид» (Б + А), роль 3Б, 2026-12-19. Основа — арт-дирекция Б: тёмная стратосфера, тёмное стекло, Geologica; из А — лидар-скан по моделям и рейка-высотомер. Решение руководителя: docs/plan.md «Решение руководителя после живого разбора». Спецификация: docs/design/hybrid/spec.md. Контраст посчитан по пикселям CPU-кадров сцены (docs/design/hybrid/contrast.json). Имена существующих CSS-переменных сохранены (роль поменялась: paper — теперь тёмная основа, ink — светлый текст), таблица соответствия — spec.md §1.4. Группы glass, scene, rail, lidar, studio, hotspot, hud генератор scripts/tokens.mjs пока не выводит — заявка full-stack (spec.md §1.4).",
+  "$schema-note": "Дизайн-токены сайта, v0.6 «чертёж» (ТЗ v3 владельца 2026-12-21, UI/UX — Виктор, 2026-12-22). Новые группы: theme (светлая «ватман» 07:00–18:59 / тёмная «синька»), scale (0,7 + нижние границы), fontV3 (OpenGost Type B — чертёжный слой, IBM Plex Sans Condensed — текст), typeV3, spaceV3, drawing (рамка, штамп, линии, выноски, размеры), motionV3. Макет: docs/design/v3/spec.md, доски: docs/design/v3/board/. Группы v0.5 ниже не тронуты — по ним живёт текущий сайт до перехода вёрстки. История v0.5: Дизайн-токены сайта, v0.5 «гибрид» (Б + А), роль 3Б, 2026-12-19. Основа — арт-дирекция Б: тёмная стратосфера, тёмное стекло, Geologica; из А — лидар-скан по моделям и рейка-высотомер. Решение руководителя: docs/plan.md «Решение руководителя после живого разбора». Спецификация: docs/design/hybrid/spec.md. Контраст посчитан по пикселям CPU-кадров сцены (docs/design/hybrid/contrast.json). Имена существующих CSS-переменных сохранены (роль поменялась: paper — теперь тёмная основа, ink — светлый текст), таблица соответствия — spec.md §1.4. Группы glass, scene, rail, lidar, studio, hotspot, hud генератор scripts/tokens.mjs пока не выводит — заявка full-stack (spec.md §1.4).",
   "version": "0.6.0",
   "color": {
     "paper": {
@@ -1238,16 +1238,17 @@
   },
   "fontV3": {
     "draft": {
-      "family": "'Jura', 'OpenGost Type B', 'Arial Narrow', sans-serif",
-      "role": "чертёжный слой: графы штампа, номера листов и позиций, размерные числа, высотомер, «Вид А»",
+      "family": "'OpenGost Type B', 'IBM Plex Sans Condensed', 'Arial Narrow', sans-serif",
+      "role": "чертёжный слой: графы штампа, номера листов и позиций, размерные числа, высотомер, выноски, «Вид А»",
       "files": [
-        "assets/fonts/jura/jura-cyrillic-400-normal.woff2",
-        "assets/fonts/jura/jura-latin-400-normal.woff2"
+        "assets/fonts/opengost/OpenGostTypeB-Regular.woff2"
       ],
       "weight": 400,
-      "slant": "наклонный ГОСТ = font-style: oblique 15deg (синтез наклона на моноштриховом шрифте допустим: это и есть сдвиг 75°). Полужирного синтеза нет: font-synthesis: style",
-      "why": "OpenGost Type B (OFL 1.1) нельзя получить из официального репозитория проекта: codeberg.org закрыт сетью среды. Замена — Jura (OFL 1.1, без Reserved Font Name), моноштриховой технический гротеск с кириллицей, 21 КБ. Если владелец откроет доступ к codeberg.org/nadevko/opengostfonts и LICENSE подтвердит OFL — подменить одной строкой family",
-      "license": "SIL OFL 1.1, assets/fonts/jura/OFL.txt"
+      "slant": "шрифт прямой (italicAngle 0); наклонный ГОСТ = font-style: oblique 15deg (синтез наклона на моноштриховом шрифте допустим: это и есть сдвиг 75°). Полужирного у OpenGost нет и синтеза нет: font-synthesis: style; жирные заголовки — IBM Plex Sans",
+      "coverage": "кириллица А–я, Ёё, латиница, цифры, № – — « » ° есть; стрелок ←→↑↓ и ▼ нет — падают на IBM Plex Sans (на сайте ▼ и стрелки рисуются SVG)",
+      "metrics": "UPM 1700, высота прописных 0,588 em (Jura 0,633), строка normal 1,0 em; на 7–28 % уже Jura. Кегли typeV3.draft-* подняты на ~7 % (14→15, 16→17, 20→21, 28/22→30/24), чтобы высота прописных осталась прежней; ширина граф при этом не растёт",
+      "why": "Владелец просил GOST Type B. OpenGost Type B 0.3 (SIL OFL 1.1, Reserved Font Name «OpenGost Type B») — архив автора bitbucket.org/fat_angel/opengostfont, зеркало openSUSE. Из-за RFN файл не сабсетится и не меняется: TTF упакован в WOFF2 fonttools без преобразования таблиц (--no-glyf-transform), 25 КБ",
+      "license": "SIL OFL 1.1, Reserved Font Name «OpenGost Type B», assets/fonts/opengost/LICENSE.txt"
     },
     "text": {
       "family": "'IBM Plex Sans Condensed', 'Arial Narrow', sans-serif",
@@ -1344,10 +1345,10 @@
       "use": "ячейки таблиц-спецификаций"
     },
     "draft-label": {
-      "size": "0.875rem",
+      "size": "0.9375rem",
       "px": [
-        14,
-        14
+        15,
+        15
       ],
       "family": "draft",
       "style": "oblique 15deg",
@@ -1355,20 +1356,20 @@
       "use": "подписи граф: «Разраб.», «Лист», «Поз.», «Наименование» (ГОСТ h = 3,5)"
     },
     "draft-value": {
-      "size": "1rem",
+      "size": "1.0625rem",
       "px": [
-        16,
-        16
+        17,
+        17
       ],
       "family": "draft",
       "style": "oblique 15deg",
       "use": "значения в графах штампа, размерные числа"
     },
     "draft-num": {
-      "size": "1.25rem",
+      "size": "1.3125rem",
       "px": [
-        20,
-        20
+        21,
+        21
       ],
       "family": "draft",
       "style": "normal",
@@ -1376,10 +1377,10 @@
       "use": "номера позиций на полках выносок, номер листа (ГОСТ h = 5)"
     },
     "draft-view": {
-      "size": "1.75rem",
+      "size": "1.875rem",
       "px": [
-        28,
-        22
+        30,
+        24
       ],
       "family": "draft",
       "style": "oblique 15deg",

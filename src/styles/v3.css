@@ -815,7 +815,7 @@ button.cell:active {
 /*
  * Размерная линия от рамки до рамки: рамка листа — выносная линия, стрелки
  * 10 × 3,4 px упираются в неё. Над линией по центру вместо числа — «кто я»
- * (Jura наклонная, как размерные числа).
+ * (OpenGost Type B наклонный, как размерные числа).
  */
 .about__dim {
   position: relative;
@@ -1001,13 +1001,13 @@ html[data-scene='webgl'] .sheet--about:not(.is-arrived) .specs {
 .leader__num {
   fill: var(--ink);
   font-family: var(--font-draft);
-  font-size: 20px;
+  font-size: 21px;
   text-anchor: middle;
 }
 .dim__text {
   fill: var(--signal);
   font-family: var(--font-draft);
-  font-size: 16px;
+  font-size: 17px;
   font-style: oblique 15deg;
   text-anchor: middle;
 }
@@ -1908,7 +1908,7 @@ html.has-dialog {
   border-bottom: var(--thin-line);
   background: var(--paper);
   font-family: var(--font-draft);
-  font-size: 1.375rem;
+  font-size: 1.5rem;
   font-style: oblique 15deg;
   font-stretch: normal;
 }

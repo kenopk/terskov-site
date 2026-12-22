@@ -58,9 +58,10 @@ try {
   if (!entry) throw new Error('В манифесте Vite нет src/main.ts');
   // Пути от корня сайта; пререндер сам добавит base или «../».
   const fontFiles = [...(entry.assets ?? []), ...Object.values(manifest).map((m) => m.file)];
-  // v3: прямой IBM Plex Sans Condensed (кириллица и латиница) — текст первого экрана.
+  // v3: прямой IBM Plex Sans Condensed (кириллица и латиница) — текст первого экрана;
+  // OpenGost Type B — штамп и графы шапки на первом экране.
   const preloadFonts = [...new Set(fontFiles)].filter((f) =>
-    /ibm-plex-sans-(cyrillic|latin)-wdth-normal.*\.woff2$/.test(f),
+    /(ibm-plex-sans-(cyrillic|latin)-wdth-normal|OpenGostTypeB-Regular).*\.woff2$/.test(f),
   );
   const assets = {
     js: [entry.file],

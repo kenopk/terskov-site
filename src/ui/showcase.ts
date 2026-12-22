@@ -56,7 +56,15 @@ import { motion } from '../motion/env';
 import { getLenis } from '../motion/smooth';
 import { layoutLabels, type LabelPlace, type Rect } from './place';
 import { REST, anchorOffset, inTurn, isStickyChapter, restOffset } from './chapter-rest';
-import { chapterLabelsOn, chapterPosterShown, landedAtAnchor, nextStop } from './page-math';
+import {
+  chapterLabelsOn,
+  chapterPosterShown,
+  isSticky,
+  landedAtAnchor,
+  nextStop,
+} from './page-math';
+/** Доля высоты окна: не липкая глава активна, пока её низ ниже этой линии. */
+const NON_STICKY_KEEP = 0.15;
 /** Окно притяжения к точке покоя после остановки прокрутки (|p − REST| меньше — snap). */
 const SNAP_WINDOW = 0.17;
 const SNAP_IDLE_MS = 220;
@@ -145,7 +153,11 @@ export function initShowcase(): ShowcaseController | null {
       const p = clamp01(-r.top / span);
       c.p = p;
       // Телефон: главы — горизонтальная лента, активна та, что в середине и по ширине.
-      if (!next && r.top <= mid && r.bottom > mid && r.left <= midX && r.right > midX) {
+      // Не липкая глава (телефон, планшет): плашка стоит внизу главы, поэтому глава
+      // активна, пока её низ ниже NON_STICKY_KEEP окна, а не середины — иначе плашка
+      // гасла, ещё будучи в кадре (QA-15 п. 4б, 500 px).
+      const keep = isSticky(gi.height, vh) ? mid : vh * NON_STICKY_KEEP;
+      if (!next && r.top <= mid && r.bottom > keep && r.left <= midX && r.right > midX) {
         next = c;
         progress = p;
       }

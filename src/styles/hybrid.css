@@ -311,12 +311,16 @@ html[data-scene-env-state='webgl'] .stage__env::after {
   max-width: 100%;
   pointer-events: none;
 }
+/* Имя не шире поля сетки ни при каком окне и масштабе: OpenGost с size-adjust 119 %
+   шире прежнего шрифта, «Александр»/«Alexander» ≈ 4,2 em — потолок по ширине окна
+   без двух полей (иначе строка уходила за край, снимок владельца КТ5). */
 .hero__name {
-  font-size: var(--type-name-size);
+  font-size: min(var(--type-name-size), calc((100vw - 2 * var(--M)) / 4.6));
   font-weight: var(--type-name-weight);
   line-height: var(--type-name-lh);
   letter-spacing: var(--type-name-tracking);
-  margin-inline-start: var(--optical-name-start-a, -0.035em);
+  /* оптический вынос не больше 4 px: левое поле героя всегда видно */
+  margin-inline-start: max(var(--optical-name-start-a, -0.035em), -4px);
   /* всегда две строки: «Александр / Терсков» (токены type.name.use) */
   width: min-content;
   max-width: 100%;
@@ -332,7 +336,7 @@ html[data-scene-env-state='webgl'] .stage__env::after {
   position: relative;
   z-index: var(--z-content);
   margin-top: clamp(16px, 2.6svh, 28px);
-  max-width: min(34rem, calc(40vw - var(--M) - 24px));
+  max-width: min(34rem, max(20rem, calc(40vw - var(--M) - 24px)), 100%);
   padding: 0;
   background: none;
   box-shadow: none;
@@ -458,7 +462,10 @@ html[data-scene='static'] .hero__still {
 }
 @media (max-width: 767px) {
   .hero__name {
-    font-size: var(--type-name-size-phone, clamp(3.25rem, 15.4vw, 4.25rem));
+    font-size: min(
+      var(--type-name-size-phone, clamp(3.25rem, 15.4vw, 4.25rem)),
+      calc((100vw - 2 * var(--M)) / 4.6)
+    );
     font-weight: var(--type-name-weight-phone, 250);
     line-height: var(--type-name-lh-phone, 0.96);
   }
@@ -778,6 +785,11 @@ html[data-scene='static'] .sheet__paper {
 /* ---------- витрина: глава ---------- */
 .chapter {
   position: relative;
+  /* Ширина плашки главы и левая граница кадра модели: модель стоит справа от плашки
+     целиком (QA-15 п. 4: плашка закрывала левую часть модели в главах 2 и 5).
+     Сцена берёт прямоугольник кадра из .chapter__visual (measureShowcaseZone). */
+  --chapter-card-w: min(41vw, 40rem);
+  --chapter-visual-left: calc(var(--off) + var(--M) + var(--chapter-card-w) + var(--G));
   /* 250 svh: прилёт, поворот, взрыв, сборка и уход идут 1,5 экрана прокрутки, а не
      0,3 (QA-3 П2-1; токен space.chapter-h ещё 130svh — заявка дизайнеру). */
   height: var(--chapter-len, 250svh);
@@ -793,7 +805,7 @@ html[data-scene='static'] .sheet__paper {
 /* Кадр модели (токены layout.project.stage: центр-право, ≤ 60 % высоты окна). */
 .chapter__visual {
   position: absolute;
-  inset: 16.7svh 9vw 22svh 30.5vw;
+  inset: 16.7svh 9vw 22svh var(--chapter-visual-left);
   margin: 0;
   display: grid;
   place-items: center;
@@ -913,7 +925,7 @@ html[data-scene='webgl'] .chapter:not(.is-fallback) .chapter__posters {
 /* Подписи узлов: без сцены — по углам кадра; со сценой — у якорей модели. */
 .chapter__hotspots {
   position: absolute;
-  inset: 16.7svh 9vw 22svh 30.5vw;
+  inset: 16.7svh 9vw 22svh var(--chapter-visual-left);
   z-index: var(--z-hotspots);
   pointer-events: none;
 }
@@ -1019,7 +1031,7 @@ html[data-scene='webgl'] .callouts.is-anchored.is-near :is(.callout, .callouts__
   /* та же левая кромка, что у заголовка «Проекты» и листов (поле сетки) */
   left: calc(var(--off) + var(--M));
   bottom: clamp(20px, 5.3svh, 56px);
-  width: min(41vw, 40rem);
+  width: var(--chapter-card-w);
   padding: var(--space-plate-pad, 28px);
   border-radius: var(--radius-plate);
 }
@@ -1249,6 +1261,13 @@ html[data-scene='webgl'] .callouts.is-anchored.is-near :is(.callout, .callouts__
 .sheet--wide .sheet__body > *,
 html[data-scene='static'] .sheet--wide .sheet__body > * {
   max-width: none;
+}
+/* Рейка справа (≥ 1024 px): подпись активной засечки («Все 11 проектов») ложилась на
+   статус и стрелку в таблице (QA-15, зам. 1) — правое поле листа шире на рейку с подписью. */
+@media (min-width: 1024px) and (min-height: 560px) {
+  .sheet--wide .sheet__body {
+    padding-inline-end: max(var(--M), calc(var(--rail-right, 24px) + 44px + 12rem));
+  }
 }
 .sheet--wide .sheet__paper {
   background: linear-gradient(

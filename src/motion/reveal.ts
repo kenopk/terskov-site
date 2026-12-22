@@ -147,26 +147,9 @@ function nameSpeedTl(el: HTMLElement): gsap.core.Timeline {
     },
     0,
   );
-  // Световая трасса: слой поверх имени (создаётся здесь, удаляется по окончании).
-  const box = el.parentElement;
-  if (box) {
-    const streak = document.createElement('span');
-    streak.className = 'name-streak';
-    streak.setAttribute('aria-hidden', 'true');
-    box.append(streak);
-    tl.fromTo(
-      streak,
-      { xPercent: 120, opacity: 0 },
-      {
-        keyframes: { opacity: [0, NS.streak.peakOpacity, 0] },
-        xPercent: -20,
-        duration: NS.streak.duration,
-        ease: NS.streak.ease,
-        onComplete: () => streak.remove(),
-      },
-      0.05,
-    );
-  }
+  // Световой трассы (.name-streak, motion S2) больше нет: светлый овал с яркой
+  // вертикальной полосой пролетал за именем первые ~1 с и читался как «блестящий
+  // овал на фоне текста» (замечание владельца КТ5). Буквы влетают без подсветки.
   tl.eventCallback('onComplete', () => {
     split.revert();
     splits.delete(split);

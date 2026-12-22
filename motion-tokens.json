@@ -934,7 +934,8 @@
         "duration": 1.1,
         "ease": "scan",
         "peakOpacity": 0.9,
-        "direction": "справа налево — как влёт дрона"
+        "direction": "справа налево — как влёт дрона",
+        "status": "выключена (КТ5): светлый овал за именем владелец принял за артефакт; src/motion/reveal.ts слой не создаёт"
       },
       "trackingSettle": {
         "from": "-0.02em",

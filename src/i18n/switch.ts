@@ -11,6 +11,7 @@
  */
 import type { Lang } from '../content/schema';
 import { readAltLang, type PageData } from '../lib/page-data';
+import { gsap, ScrollTrigger } from '../motion/gsap';
 import { motion, T } from '../motion/env';
 import { getLenis } from '../motion/smooth';
 
@@ -45,7 +46,7 @@ interface LangPack {
 }
 
 export interface SwitchHooks {
-  /** Перед подменой (зарезервировано: отдел анимации, «черчение» текста). */
+  /** Перед подменой: довести появления до конца, вернуть разбитый SplitText текст. */
   beforeSwap?: () => void;
   /** После подмены (сцена: setLanguage). */
   afterSwap?: (lang: Lang) => void;
@@ -58,8 +59,8 @@ export function initLangSwitch(data: PageData, hooks: SwitchHooks = {}): void {
   // В корне предпросмотра (here = '') замена адреса сменила бы глубину относительных ссылок.
   const inPlace = Boolean(alt) && data.here !== '';
 
-  // Узлы ищутся заново при каждой подмене (разметку могут перестроить анимации).
-  // Исходные тексты снимаются при запуске.
+  // Узлы ищутся заново при каждой подмене: SplitText.revert() пересоздаёт элементы.
+  // Исходные тексты снимаются при запуске — до любого разбиения на слова.
   const textNodes = collectText();
   const attrNodes = collectAttrs();
 
@@ -103,7 +104,7 @@ export function initLangSwitch(data: PageData, hooks: SwitchHooks = {}): void {
       } catch (err) {
         // Тексты могли остаться погашенными (opacity 0) — вернуть их.
         console.error('[lang] смена языка прервана', err);
-        document.querySelectorAll<HTMLElement>('[data-t]').forEach((el) => (el.style.opacity = ''));
+        gsap.set('[data-t]', { opacity: 1 });
       } finally {
         busy = false;
       }
@@ -125,7 +126,13 @@ export function initLangSwitch(data: PageData, hooks: SwitchHooks = {}): void {
     const offset = anchor ? anchor.getBoundingClientRect().top : 0;
 
     const visible = animate ? textNodes.filter((el) => el && inView(el)) : [];
-    if (visible.length) await fade(visible, 1, 0, T.langSwitch.out.duration * 1000);
+    if (visible.length) {
+      await gsap.to(visible, {
+        opacity: 0,
+        duration: T.langSwitch.out.duration,
+        ease: 'fold',
+      });
+    }
 
     textNodes.forEach((el, i) => {
       if (el && pack.t[i] !== undefined) el.textContent = pack.t[i]!;
@@ -157,6 +164,7 @@ export function initLangSwitch(data: PageData, hooks: SwitchHooks = {}): void {
     }
     data.lang = target;
 
+    ScrollTrigger.refresh();
     if (anchor) {
       const y = window.scrollY + anchor.getBoundingClientRect().top - offset;
       const lenis = getLenis();
@@ -167,25 +175,20 @@ export function initLangSwitch(data: PageData, hooks: SwitchHooks = {}): void {
     const live = document.getElementById('live-region');
     if (live) live.textContent = pack.announce;
 
-    if (visible.length) void fade(visible, 0, 1, T.langSwitch.in.duration * 1000);
+    if (visible.length) {
+      gsap.fromTo(
+        visible,
+        { opacity: 0 },
+        {
+          opacity: 1,
+          duration: T.langSwitch.in.duration,
+          ease: 'lift',
+          stagger: T.langSwitch.in.staggerTotal / visible.length,
+          clearProps: 'opacity',
+        },
+      );
+    }
   }
-}
-
-/**
- * Прозрачность строк (только opacity: строчные span, без сдвига) через Web Animations;
- * в конце инлайн-стиль снимается. Без WAAPI — мгновенно.
- */
-async function fade(els: HTMLElement[], from: number, to: number, ms: number): Promise<void> {
-  const ease = 'cubic-bezier(0.2, 0, 0, 1)';
-  const runs = els.map((el) => {
-    el.style.opacity = String(to);
-    if (typeof el.animate !== 'function') return Promise.resolve();
-    return el
-      .animate([{ opacity: from }, { opacity: to }], { duration: ms, easing: ease })
-      .finished.catch(() => undefined);
-  });
-  await Promise.all(runs);
-  if (to === 1) els.forEach((el) => (el.style.opacity = ''));
 }
 
 function collectText(): HTMLElement[] {

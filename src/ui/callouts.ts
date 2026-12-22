@@ -1,230 +1,256 @@
 /**
- * Лист 1: характеристики дрона (spec §6; контракт сцены v3/v7).
+ * Характеристики дрона (концепт «Правки после КТ2», К3; контракт сцены v3).
  *
- * Таблица «Поз. | Характеристика | Значение» стоит на своём месте в вёрстке (справа,
- * на телефоне — под дроном) и не прыгает. Со сценой она появляется только после
- * прилёта дрона: влёт закончен (frame.introDone) и дрон висит (hover ≥ 0,95;
- * снимается ниже 0,85 — place.ts → arrived). Без сцены (нет WebGL, scene:lost,
- * без JS) — видна сразу.
- * После прилёта поверх сцены рисуются (SVG на весь экран, без событий мыши):
- * - выноски к поз. 2 (подъёмный винт), 3 (маршевый винт), 4 (полётный контроллер;
- *   на телефоне — только 2 и 3): точка ⌀ 5 px → наклонная тонкая линия → полка с
- *   номером. Точки — экранные координаты якорей из кадра сцены; сторона выноски
- *   выбирается один раз на раскладку (окно × язык) и не меняется; выноска, которая
- *   легла бы на имя или таблицы, не рисуется;
- * - размерная линия размаха под дроном (по краям силуэта) с подписью из строки
- *   «Размах крыла» таблицы ([УТОЧНИТЬ]); тогда в таблице — «см. размер».
- * Хуки анимации: data-draw="leader" / "dim" у групп SVG, класс is-arrived у листа.
- * «Черчение» после прилёта (spec §13): таблица — как таблицы (draw.ts → drawIn, один
- * раз); выноски и размер — CSS по классу is-drawing у SVG, время с прилёта — в --draw-t
- * (узлы пересоздаются каждый кадр, отрицательная задержка продолжает с того же места).
+ * Текст — <dl> из drone.config.json, отрисован пререндером: без JS и без
+ * WebGL это плашка со списком в потоке страницы. Когда сцена присылает кадр
+ * подписей (handle.onCallouts / событие scene:callouts), список становится
+ * полупрозрачными чипами рядом с экранным прямоугольником дрона — БЕЗ линий и
+ * точек (замечание владельца КТ2 №3):
+ * - десктоп и планшет: 4 чипа столбиком слева от дрона, правый край = левый
+ *   край дрона − 24px, по центру дрона по вертикали;
+ * - телефон: 2 чипа рядом, по центру под дроном;
+ * - чипы не заходят в строки имени и плашку героя (+16px, проверка пересечения
+ *   прямоугольников, src/ui/place.ts) и под шапку; не помещаются у дрона слева —
+ *   справа, под или над ним; совсем тесно — лишние чипы снимаются с конца;
+ * - «модель временная» — строкой под чипами.
+ * Появление: прозрачность 0→1 и сдвиг 6px за 240 мс, по очереди через 60 мс
+ * (motion-tokens → callouts.chips); при отлёте — в обратном порядке. Общая
+ * прозрачность — frame.opacity от сцены (близость). Подложка чипа —
+ * полупрозрачная (callouts.style.opacity из конфига → --chip-alpha), без blur.
+ * Позиции — только transform.
+ * v7 (ТЗ v3, замечание владельца «плашки прыгают слева направо»):
+ * - чипы появляются только после прилёта: влёт закончен (frame.introDone) и дрон
+ *   висит (hover ≥ 0,95; снимаются ниже 0,85 — place.ts → chipsArrived). Пока дрон
+ *   влетает, прямоугольник меняется каждый кадр — раньше первая подходящая
+ *   сторона менялась, и чипы перескакивали;
+ * - сторона (слева/справа/под/над) выбирается один раз при первом показе и
+ *   закрепляется для текущей раскладки (ширина × высота окна × язык); дальше чипы
+ *   только следуют за дроном по своей стороне. Не помещаются на ней — гаснут, на
+ *   другую сторону не переезжают. Новая раскладка (resize, смена языка) — сторона
+ *   выбирается заново. Телефон: ряд под дроном, если помещается, иначе над.
+ * Кадры подписей приходят каждый кадр висения дрона: препятствия (шапка, строки
+ * имени) читаются из DOM, только когда сменились прокрутка, окно, класс шапки или
+ * фаза входа имени; стили чипов пишутся, только если значение изменилось.
  */
-import type { CalloutsFrame, CalloutPoint } from '../scene-api';
-import {
-  arrived as isArrived,
-  dimensionGeometry,
-  leaderDir,
-  leaderGeometry,
-  overlaps,
-  type LeaderDir,
-  type Rect,
-} from './place';
-import { motion } from '../motion/env';
-import { drawIn } from './draw';
-import { DUR } from './draw-plan';
+import { T } from '../motion/env';
+import type { CalloutPoint, CalloutsFrame, DroneRect } from '../scene-api';
+import { chipsArrived, placeChipsSide, type ChipSide, type Rect } from './place';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-/** Выноски: id выноски конфига → номер позиции (= строка таблицы). */
-const LEADER_IDS = ['lift-rotors', 'cruise-prop', 'flight-controller'] as const;
-const PHONE_LEADERS = 2;
+const GAP_TO_DRONE = 24; // px: design-tokens size.chip-to-drone
+const CHIP_GAP = 8; // px: design-tokens size.chip-gap
+const CLEAR_NAME = 16; // px: чипы держатся дальше имени
+const COUNT = { phone: 2, tablet: 3, desktop: 3 } as const; // spec гибрида §2: ≤ 3 у дрона
+
+type Screen = keyof typeof COUNT;
 
 export interface CalloutsController {
   update(frame: CalloutsFrame): void;
-  /** Вернуть статичную таблицу (нет сцены / потерян контекст). */
+  /** Вернуть статичную плашку (нет сцены / потерян контекст). */
   detach(): void;
-  /** Размеры поменялись (смена языка, resize). */
+  /** Размеры подписей поменялись (смена языка). */
   remeasure(): void;
 }
 
-const el = <K extends keyof SVGElementTagNameMap>(name: K, attrs: Record<string, string>) => {
-  const node = document.createElementNS(SVG_NS, name);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-  return node;
-};
+interface Size {
+  w: number;
+  h: number;
+}
 
 export function createCallouts(box: HTMLElement): CalloutsController {
-  const html = document.documentElement;
-  const sheet = box.closest<HTMLElement>('.sheet') ?? box;
-  const svg = sheet.querySelector<SVGSVGElement>('[data-leaders]');
-  const rows = new Map(
-    Array.from(box.querySelectorAll<HTMLElement>('[data-callout]')).map((r) => [
-      r.dataset.callout!,
-      r,
-    ]),
-  );
+  const chips = Array.from(box.querySelectorAll<HTMLElement>('[data-callout]'));
+  const byId = new Map(chips.map((el) => [el.dataset.callout!, el]));
+  const note = box.querySelector<HTMLElement>('[data-callouts-note]');
+  const header = document.querySelector<HTMLElement>('.site-header');
+  const name = document.querySelector<HTMLElement>('.hero__name');
   const avoid = Array.from(document.querySelectorAll<HTMLElement>('[data-scene-avoid]'));
-  let on = false;
-  let locked: { key: string; dirs: Map<string, LeaderDir> } | null = null;
-  let obstacleCache: { key: string; list: Rect[] } | null = null;
-  /** Когда дрон прилетел (performance.now), для прорисовки выносок; 0 — не рисовать. */
-  let arrivedAt = 0;
-  /** Выноски 300 мс, размер: линия с 80 мс по 500 мс, число с 560 мс по 160 мс. */
-  const DRAW_WINDOW = Math.max(DUR.leader + 2 * 40, 80 + DUR.dim, 560 + 160) + 40;
+  const sizes = new Map<HTMLElement, Size>();
+  let anchored = false;
+  let near = false;
+  /** Дрон прилетел и висит (гистерезис по hover). */
+  let arrived = false;
+  /** Закреплённая сторона и раскладка, для которой она выбрана. */
+  let locked: { key: string; side: ChipSide } | null = null;
 
-  const posOf = (id: string) => Number(rows.get(id)?.dataset.pos ?? 0);
+  const c = T.callouts.chips;
+  box.style.setProperty('--chip-dur', `${c.duration}s`);
+  box.style.setProperty('--chip-step', `${c.stagger}s`);
+  box.style.setProperty('--chip-rise', c.fromY);
 
-  /** Имя и таблицы листа в координатах окна (перечитываются при прокрутке/размере). */
-  const obstacles = (): Rect[] => {
-    const key = `${window.scrollY}|${window.innerWidth}|${window.innerHeight}`;
-    if (obstacleCache?.key === key) return obstacleCache.list;
-    const list = avoid
-      .map((a) => a.getBoundingClientRect())
-      .filter((r) => r.width > 0 && r.height > 0)
-      .map((r) => ({ x: r.left, y: r.top, w: r.width, h: r.height }));
-    obstacleCache = { key, list };
-    return list;
-  };
-
-  const setArrived = (v: boolean) => {
-    if (on === v) return;
-    on = v;
-    sheet.classList.toggle('is-arrived', v);
-    if (!v && svg) svg.replaceChildren();
-    if (v) {
-      // Первый прилёт — прорисовка; повторный (дрон снова завис) — сразу конечный вид.
-      arrivedAt = !box.dataset.drawReplayed && !motion.reduced ? performance.now() : 0;
-      drawIn(box);
+  const size = (el: HTMLElement): Size => {
+    let s = sizes.get(el);
+    if (!s) {
+      s = { w: el.offsetWidth, h: el.offsetHeight };
+      sizes.set(el, s);
     }
+    return s;
   };
 
-  function draw(frame: CalloutsFrame): void {
-    if (!svg || !frame.rect) return;
-    const vw = window.innerWidth;
+  /** Кэш чтений DOM для кадра подписей (см. шапку файла). */
+  let cache: { key: string; at: number; top: number; obstacles: Rect[] } | null = null;
+  const html = document.documentElement;
+  function layoutReads(): { top: number; obstacles: Rect[] } {
+    const key = `${window.scrollY}|${window.innerWidth}|${window.innerHeight}|${header?.className ?? ''}|${html.classList.contains('intro-done')}`;
+    const now = performance.now();
+    // Раз в секунду — всё равно перечитать (шрифты, смена языка без remeasure).
+    if (cache && cache.key === key && now - cache.at < 1000) return cache;
+    const top = (header?.getBoundingClientRect().bottom ?? 0) + CHIP_GAP;
+    cache = { key, at: now, top, obstacles: obstacles() };
+    return cache;
+  }
+
+  /** Препятствия в координатах окна: строки текста имени и остальные data-scene-avoid. */
+  function obstacles(): Rect[] {
+    const out: Rect[] = [];
     const vh = window.innerHeight;
-    svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
-    const drone: Rect = {
-      x: frame.rect.x,
-      y: frame.rect.y,
-      w: frame.rect.width,
-      h: frame.rect.height,
+    const add = (r: DOMRect) => {
+      if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh)
+        out.push({ x: r.left, y: r.top, w: r.width, h: r.height });
     };
-    const key = `${vw}x${vh}|${frame.lang}`;
-    if (locked?.key !== key) locked = { key, dirs: new Map() };
-    const phone = vw < 768;
-    const byId = new Map<string, CalloutPoint>(frame.points.map((p) => [p.id, p]));
-    const obs = obstacles();
-    const parts: SVGElement[] = [];
-
-    const ids = phone ? LEADER_IDS.slice(0, PHONE_LEADERS) : LEADER_IDS;
-    let k = 0;
-    for (const id of ids) {
-      const pt = byId.get(id);
-      if (!pt) continue;
-      let dir = locked.dirs.get(id);
-      if (!dir) {
-        dir = leaderDir(pt, drone);
-        locked.dirs.set(id, dir);
-      }
-      const g = leaderGeometry(pt, dir, { len: phone ? 40 : 56 });
-      if (obs.some((o) => overlaps(g.box, o, 4))) continue;
-      const grp = el('g', {
-        class: 'leader',
-        'data-draw': 'leader',
-        'data-leader': id,
-        style: `--k: ${k++}`,
-      });
-      grp.append(
-        el('circle', { class: 'leader__dot', cx: f(g.dot.x), cy: f(g.dot.y), r: '2.5' }),
-        el('polyline', {
-          class: 'leader__line',
-          pathLength: '1',
-          points: `${f(g.dot.x)},${f(g.dot.y)} ${f(g.knee.x)},${f(g.knee.y)} ${f(g.end.x)},${f(g.end.y)}`,
-        }),
-      );
-      const num = el('text', { class: 'leader__num', x: f(g.text.x), y: f(g.text.y) });
-      num.textContent = String(posOf(id));
-      grp.append(num);
-      parts.push(grp);
+    for (const el of avoid) {
+      if (name && el.contains(name) && document.documentElement.classList.contains('intro-done')) {
+        // Строки имени по самому тексту (блок h1 шире строк); во время входа буквы
+        // сдвинуты transform-ом — тогда берётся весь блок.
+        const range = document.createRange();
+        range.selectNodeContents(name);
+        const lines = Array.from(range.getClientRects());
+        if (lines.length) lines.forEach(add);
+        else add(name.getBoundingClientRect());
+        range.detach();
+      } else add(el.getBoundingClientRect());
     }
+    if (name && !avoid.some((el) => el.contains(name))) add(name.getBoundingClientRect());
+    return out;
+  }
 
-    // Размер размаха: подпись — текущий текст строки таблицы ([УТОЧНИТЬ] / [TBD]).
-    const wing = byId.get('wingspan');
-    const label = rows.get('wingspan')?.querySelector('.when-nodim')?.textContent?.trim() ?? '';
-    const d = dimensionGeometry(drone, wing ? wing.y : drone.y + drone.h / 2, phone ? 18 : 28);
-    if (d.b.y < vh - 8) {
-      const grp = el('g', { class: 'dim', 'data-draw': 'dim' });
-      grp.append(
-        el('line', {
-          class: 'dim__ext',
-          x1: f(d.extA[0].x),
-          y1: f(d.extA[0].y),
-          x2: f(d.extA[1].x),
-          y2: f(d.extA[1].y),
-        }),
-        el('line', {
-          class: 'dim__ext',
-          x1: f(d.extB[0].x),
-          y1: f(d.extB[0].y),
-          x2: f(d.extB[1].x),
-          y2: f(d.extB[1].y),
-        }),
-        el('line', {
-          class: 'dim__line',
-          pathLength: '1',
-          x1: f(d.a.x + 10),
-          y1: f(d.a.y),
-          x2: f(d.b.x - 10),
-          y2: f(d.b.y),
-        }),
-        el('path', { class: 'dim__arrow', d: arrow(d.a.x, d.a.y, 1) }),
-        el('path', { class: 'dim__arrow', d: arrow(d.b.x, d.b.y, -1) }),
-      );
-      const t = el('text', { class: 'dim__text', x: f(d.text.x), y: f(d.text.y) });
-      t.textContent = label;
-      grp.append(t);
-      parts.push(grp);
-    }
-    // Прорисовка после прилёта: время идёт отрицательной задержкой (CSS, v3.css).
-    const t = arrivedAt ? performance.now() - arrivedAt : Infinity;
-    const drawing = t < DRAW_WINDOW && !motion.reduced;
-    svg.classList.toggle('is-drawing', drawing);
-    if (drawing) svg.style.setProperty('--draw-t', `${-Math.round(t)}ms`);
-    else arrivedAt = 0;
-    svg.replaceChildren(...parts);
-    svg.style.opacity = String(Math.min(1, Math.max(0, frame.opacity)));
+  function attach(): void {
+    anchored = true;
+    cache = null;
+    box.classList.add('is-anchored');
+    sizes.clear();
+  }
+
+  function setNear(v: boolean): void {
+    if (near === v) return;
+    near = v;
+    box.classList.toggle('is-near', v);
+  }
+
+  /** Какие чипы показать: по порядку кадра, с учётом showOn, не больше COUNT. */
+  function pick(points: CalloutPoint[], screen: Screen): HTMLElement[] {
+    const ids = points.length
+      ? points.filter((p) => !p.showOn?.length || p.showOn.includes(screen)).map((p) => p.id)
+      : chips.map((el) => el.dataset.callout!);
+    return ids
+      .map((id) => byId.get(id))
+      .filter((el): el is HTMLElement => Boolean(el))
+      .slice(0, COUNT[screen]);
+  }
+
+  function place(el: HTMLElement, x: number, y: number, i: number, n: number): void {
+    setStyle(el, 'transform', `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`);
+    setStyle(el, '--i', String(i));
+    setStyle(el, '--ri', String(n - 1 - i));
   }
 
   return {
     update(frame) {
-      const next = isArrived(on, frame.introDone ?? true, frame.hover ?? 1);
-      html.classList.add('has-callouts-scene');
-      setArrived(next);
-      if (!next) return;
-      if (!frame.active || frame.opacity <= 0.01) {
-        if (svg) svg.style.opacity = '0';
+      arrived = chipsArrived(arrived, frame.introDone ?? true, frame.hover ?? 1);
+      if (!arrived && anchored) {
+        // Ещё влетает / ушёл в маршевый полёт: чипы гаснут на месте (без перелёта).
+        setNear(false);
         return;
       }
-      draw(frame);
+      if (!arrived) return;
+      if (!frame.active || frame.opacity <= 0.01) {
+        if (anchored) {
+          setNear(false);
+          setStyle(box, 'opacity', String(Math.max(0, frame.opacity)));
+        }
+        return;
+      }
+      const rect = frame.rect ?? boundsOf(frame.points);
+      if (!rect) return;
+      if (!anchored) attach();
+      setStyle(box, 'opacity', String(Math.min(1, frame.opacity)));
+
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const screen: Screen = vw < 768 ? 'phone' : vw < 1024 ? 'tablet' : 'desktop';
+      const candidates = pick(frame.points, screen);
+      const items = note ? [...candidates, note] : candidates;
+
+      // Границы: ниже шапки, в окне с полями. Препятствия: строки имени (по тексту,
+      // не по блоку h1) и плашка героя — чипы в них не заходят никогда (QA-3 П1-2).
+      const reads = layoutReads();
+      const top = reads.top;
+      const margin = Math.min(24, vw * 0.04);
+      const key = `${vw}x${vh}|${frame.lang}`;
+      if (locked && locked.key !== key) locked = null;
+      const { layout, side } = placeChipsSide({
+        drone: { x: rect.x, y: rect.y, w: rect.width, h: rect.height },
+        sizes: items.map(size),
+        hasNote: Boolean(note),
+        obstacles: reads.obstacles,
+        bounds: { x: margin, y: top, w: vw - 2 * margin, h: vh - top - margin },
+        mode: screen === 'phone' ? 'row' : 'column',
+        gap: CHIP_GAP,
+        gapToDrone: GAP_TO_DRONE,
+        clear: CLEAR_NAME,
+        ...(locked ? { side: locked.side } : {}),
+      });
+      if (!locked && side) locked = { key, side };
+      const shown: HTMLElement[] = [];
+      let order = 0;
+      const visible = layout.filter(Boolean).length;
+      items.forEach((el, i) => {
+        const at = layout[i];
+        if (!at) return;
+        if (el !== note) shown.push(el);
+        place(el, at.x, at.y, order++, visible);
+      });
+      chips.forEach((el) => setClass(el, 'is-placed', shown.includes(el)));
+      if (note) setClass(note, 'is-placed', layout[items.length - 1] != null);
+      // Появление — со следующего кадра, чтобы переход начался с позиции, а не с нуля.
+      if (!near) requestAnimationFrame(() => setNear(true));
     },
     detach() {
-      on = false;
-      arrivedAt = 0;
+      anchored = false;
+      near = false;
+      arrived = false;
       locked = null;
-      html.classList.remove('has-callouts-scene');
-      sheet.classList.remove('is-arrived');
-      svg?.replaceChildren();
+      box.classList.remove('is-anchored', 'is-near');
+      box.style.opacity = '';
+      [...chips, note].forEach((el) => {
+        if (!el) return;
+        el.classList.remove('is-placed');
+        el.style.removeProperty('transform');
+        el.style.removeProperty('--i');
+        el.style.removeProperty('--ri');
+      });
     },
     remeasure() {
-      locked = null;
-      obstacleCache = null;
+      sizes.clear();
+      cache = null;
+      locked = null; // размеры чипов другие (язык) — сторона выбирается заново
     },
   };
 }
 
-const f = (n: number) => n.toFixed(1);
+/** Сцена v2 без rect: габарит по точкам выносок. */
+function boundsOf(points: CalloutPoint[]): DroneRect | null {
+  if (!points.length) return null;
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
 
-/** Стрелка размерной линии 10 × 3,4 px (drawing.dimension.arrow); dir 1 — остриём влево. */
-function arrow(x: number, y: number, dir: 1 | -1): string {
-  const l = 10 * dir;
-  return `M${f(x)},${f(y)} L${f(x + l)},${f(y - 1.7)} L${f(x + l)},${f(y + 1.7)} Z`;
+/** Записать свойство стиля, только если значение изменилось. */
+function setStyle(el: HTMLElement, prop: string, value: string): void {
+  if (el.style.getPropertyValue(prop) !== value) el.style.setProperty(prop, value);
+}
+
+function setClass(el: HTMLElement, name: string, on: boolean): void {
+  if (el.classList.contains(name) !== on) el.classList.toggle(name, on);
 }

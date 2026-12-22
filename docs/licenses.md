@@ -36,8 +36,6 @@
 | Фото «Top of Atmosphere» (ISS013-E-54329), 3027×2010 — меньше требования ТЗ ≥3840×2160 | NASA Earth Observatory / Expedition 13 | Public domain (PD-USGov) | https://commons.wikimedia.org/wiki/File:Top_of_Atmosphere.jpg | кандидат (только второстепенно) |
 | Шрифт Geist (кириллица есть, VF 100–900) | The Geist Project Authors (Vercel) | SIL OFL 1.1 | https://fontsource.org/fonts/geist/about | кандидат (замечен у Mecha, Artis) |
 | Шрифт Geist Mono (кириллица есть, VF 100–900) | The Geist Project Authors (Vercel) | SIL OFL 1.1 | https://fontsource.org/fonts/geist-mono/about | кандидат (моно-метки; замечен у Exosat, indx, Artis) |
-| Шрифт OpenGost Type B 0.3 (кириллица, латиница, цифры; «OpenGost Type B TT Regular»), `assets/fonts/opengost/OpenGostTypeB-Regular.woff2` | © 2011–2012 Nikita Volchenkov, © 2012 Valek Filippov | SIL OFL 1.1, **Reserved Font Name «OpenGost Type B»** (и «OpenGost Type A»); текст — `assets/fonts/opengost/LICENSE.txt` (LICENSE автора без изменений) | архив автора `opengostfont-ttf-0.3.tar.xz`, https://bitbucket.org/fat_angel/opengostfont, зеркало openSUSE (api.opensuse.org …/openSUSE:Factory/opengost-fonts) | подтверждён (v3, чертёжный слой, 2026-12-22). **Данные шрифта не изменены**: без сабсета, переименования и правки таблиц; TTF упакован в WOFF2 (fonttools 4.69 + brotli, `--no-glyf-transform`; распаковка даёт те же таблицы, в head отличаются только checkSumAdjustment и бит flags 11, которые задаёт контейнер WOFF2). Имя семейства в CSS — «OpenGost Type B» (это не модифицированная версия, RFN не нарушается) |
-| Шрифт IBM Plex Sans, переменный wght 100–700 / wdth 75–100 (используется как IBM Plex Sans Condensed, wdth 75), `assets/fonts/ibm-plex-sans-condensed/` | © 2019 IBM Corp. | SIL OFL 1.1, Reserved Font Name в LICENSE пакета не объявлен; текст — `assets/fonts/ibm-plex-sans-condensed/OFL.txt` | npm `@fontsource-variable/ibm-plex-sans` 5.3.1 (woff2 cyrillic/latin, normal/italic без изменений) | подтверждён (v3, текст; в `@fontsource/ibm-plex-sans-condensed` 5.3.1 нет основной кириллицы) |
 
 Примечание 2026-12-19: фото «Bliss» по решению владельца уходит из фона (plan.md, «Новое направление после КТ2»); строка выше оставлена для истории.
 
@@ -50,5 +48,3 @@
 - Dji Tello, DJI Inspire 2, ANAFI Parrot, RC Quadcopter — товарные знаки и/или NC/ND лицензии.
 
 Версия OFL (1.1) указана по общему правилу Google Fonts. Сверить с `OFL.txt` каждого семейства при скачивании.
-
-Примечание 2026-12-22 (UI/UX, v3): OpenGost Type B подключён вместо временной замены Jura (OFL 1.1, без RFN; файлы `assets/fonts/jura/` удалены, в сборке не используются). «GOST type B» АСКОН встраивать нельзя (лицензия КОМПАС).

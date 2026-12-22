@@ -1,0 +1,2023 @@
+/*
+ * Гибрид Б + А (решение руководителя после живого разбора; токены design-tokens.json
+ * v0.5, docs/design/hybrid/). Тёмная стратосфера, Geologica, тёмное стекло; из А —
+ * рейка-высотомер и «зрение дрона». Подключается после main.css и переопределяет
+ * раскладку героя, листов, витрины, прелоадера.
+ *
+ * Правило владельца №1: имя видно целиком всегда. Поэтому герой — поток (grid), а не
+ * абсолютные слои от кадра фото: имя, текст и характеристики не могут лечь друг на
+ * друга. Зона дрона на десктопе — справа-снизу, на телефоне — в потоке между именем и
+ * текстом. Без WebGL характеристики — компактный ряд под зоной дрона, не над именем.
+ *
+ * Бюджет стекла над холстом (токены glass.note): backdrop-filter только у шапки, одной
+ * плашки (глава-витрина) и меню/подсказки; чипы, подписи узлов, рейка — без blur.
+ */
+
+/* ---------- основа ---------- */
+/* Альфа стекла меняется по фазе неба (html[data-sky], src/ui/rail.ts). Раньше —
+   transition зарегистрированного НАСЛЕДУЕМОГО --glass-alpha на html: 600 мс каждой
+   смены фазы браузер пересчитывал стили всего документа в каждом кадре. Теперь
+   значение меняется сразу, а плавно (background-color) — только у плашек шапки. */
+@property --glass-alpha {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.72;
+}
+.site-header__plate {
+  transition: background-color 0.6s var(--ease-glide, ease);
+}
+html {
+  color-scheme: dark;
+  background: var(--color-paper);
+}
+body {
+  font-size: var(--type-body-size);
+}
+.section-title,
+.statement {
+  font-weight: var(--type-h2-weight);
+}
+:focus-visible {
+  outline-color: var(--color-focus-on-paper);
+}
+
+/* ---------- небо без WebGL по фазам ---------- */
+/* CSS-кадр неба следует фазе html[data-sky] (рейка): ночь в главах и навыках,
+   рассвет у контактов — как у сцены (QA-4 П3, c07 против 06). Слои фаз — под
+   холстом сцены (z −1 внутри .stage__env), градиенты из пререндера
+   (--env-bg-night / --env-bg-dawn, src/lib/sky-phases.ts); переход — прозрачностью. */
+.stage__env::before,
+.stage__env::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.2s var(--ease-glide, ease);
+}
+.stage__env::before {
+  background: var(--env-bg-night, transparent);
+}
+.stage__env::after {
+  background: var(--env-bg-dawn, transparent);
+}
+html[data-sky='night'] .stage__env::before,
+html[data-sky='dawn'] .stage__env::after {
+  opacity: 1;
+}
+/* Под непрозрачным холстом WebGL-фона слои фаз не видны — не держать их (лишний
+   полноэкранный слой композитора и переход прозрачности при каждой смене фазы). */
+html[data-scene-env-state='webgl'] .stage__env::before,
+html[data-scene-env-state='webgl'] .stage__env::after {
+  display: none;
+}
+
+/* ---------- кнопки ---------- */
+.btn {
+  gap: 0.6em;
+  min-height: var(--size-button-h, 52px);
+  padding: 0 26px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  border-color: var(--color-ink);
+  font-weight: var(--type-ui-weight);
+  transition:
+    background-color var(--dur-micro) var(--ease-tap),
+    color var(--dur-micro) var(--ease-tap),
+    box-shadow var(--dur-micro) var(--ease-tap);
+}
+.btn:hover {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-paper);
+}
+.btn:focus-visible {
+  outline-color: var(--color-focus-on-paper);
+}
+.btn--ghost {
+  background: transparent;
+  color: var(--color-ink);
+  border-color: rgb(234 242 250 / 0.5);
+}
+.btn--ghost:hover {
+  background: rgb(234 242 250 / 0.1);
+  color: var(--color-ink);
+  border-color: var(--color-ink);
+}
+.btn--glass {
+  background: rgb(var(--glass-rgb) / var(--chip-alpha, 0.8));
+  color: var(--color-ink);
+  border-color: var(--glass-edge, rgb(190 215 255 / 0.16));
+  box-shadow: var(--glass-highlight, none);
+}
+.btn--glass:hover {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+/* Стрелка «↗» у внешних ссылок — только CSS, вне доступного имени (QA П3-2). */
+[data-arrow]::after {
+  content: '↗';
+  content: '↗' / '';
+  display: inline-block;
+  margin-inline-start: 0.4em;
+  transition: transform var(--dur-tap) var(--ease-tap);
+}
+[data-arrow]:hover::after,
+[data-arrow]:focus-visible::after {
+  transform: translate(3px, -3px);
+}
+
+/* ---------- шапка ---------- */
+.site-header__plate {
+  border-radius: var(--radius-control);
+}
+/* Шапка уезжает при прокрутке вниз и возвращается вверх (src/ui/header.ts, review-2 №3):
+   крупные заголовки не оказываются под ней. translate, не transform: в видимом
+   состоянии шапка не становится блоком отсчёта для position: fixed (меню без Popover). */
+.site-header {
+  transition: translate 0.45s var(--ease-glide);
+}
+.site-header.is-hidden {
+  translate: 0 calc(-100% - var(--header-top) - 56px);
+}
+.site-header.is-hidden .site-header__plate {
+  pointer-events: none;
+}
+.site-nav__link::after,
+.lang-switch__item::after {
+  height: 1.5px;
+}
+.menu-button {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+}
+.menu-button__icon {
+  position: relative;
+  width: 18px;
+  height: 10px;
+  border-block: 1.5px solid currentColor;
+}
+.menu-button__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 1023px) {
+  .menu-button {
+    display: inline-flex;
+  }
+}
+/* «Резюме, PDF» в шапке: на средних ширинах — коротко «PDF» (полное имя — в скрытом тексте). */
+.site-header__pdf-short {
+  display: none;
+}
+@media (max-width: 1279px) {
+  .site-header__pdf-long {
+    display: none;
+  }
+  .site-header__pdf-short {
+    display: inline;
+  }
+}
+@media (max-width: 767px) {
+  .site-header__pdf {
+    display: none;
+  }
+}
+
+/* ---------- меню (popover, телефон) ---------- */
+.menu {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-menu);
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: calc(var(--header-top) + 4px) var(--M) var(--space-7);
+  border: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--color-ink);
+  background: rgb(var(--glass-rgb) / var(--menu-alpha, 0.94));
+  pointer-events: auto;
+}
+@supports (backdrop-filter: blur(1px)) {
+  .menu {
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+  }
+}
+@supports not selector(:popover-open) {
+  .menu {
+    display: none;
+  }
+  .menu.is-open {
+    display: block;
+  }
+}
+.menu:popover-open {
+  display: block;
+  animation: menu-in 0.32s var(--ease-thrust, ease-out);
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    translate: 0 -12px;
+  }
+}
+.menu__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: var(--header-h);
+  margin-bottom: var(--space-6);
+}
+.menu__title,
+.menu__subtitle {
+  font-size: var(--type-small-size);
+  color: var(--color-ink-muted);
+}
+.menu__close {
+  width: 48px;
+  height: 48px;
+  font-size: 1.75rem;
+  line-height: 1;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(234 242 250 / 0.3);
+}
+.menu__list {
+  display: grid;
+  gap: var(--space-1);
+}
+.menu__link {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  font-size: clamp(1.75rem, 1.2rem + 3vw, 2.5rem);
+  font-weight: 260;
+  letter-spacing: -0.03em;
+  border-bottom: var(--line-hairline, 1px solid rgb(234 242 250 / 0.16));
+}
+.menu__chapters {
+  margin-top: var(--space-7);
+}
+.menu__subtitle {
+  margin-bottom: var(--space-3);
+}
+.menu__chapter-list {
+  display: grid;
+  gap: 2px;
+}
+.menu__chapter {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  font-size: var(--type-ui-size);
+}
+.menu__num {
+  font-family: var(--font-mono);
+  font-size: var(--type-counter-size, 0.8125rem);
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- герой ---------- */
+.section--hero {
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  padding: calc(var(--header-top) + var(--header-h) + clamp(24px, 5.3svh, 72px)) var(--M)
+    clamp(24px, 4svh, 56px);
+  /* без container-type: он делает секцию блоком отсчёта для position: fixed (чипы у дрона) */
+}
+.hero__name-box {
+  position: relative;
+  z-index: var(--z-name);
+  justify-self: start;
+  max-width: 100%;
+  pointer-events: none;
+}
+.hero__name {
+  font-size: var(--type-name-size);
+  font-weight: var(--type-name-weight);
+  line-height: var(--type-name-lh);
+  letter-spacing: var(--type-name-tracking);
+  margin-inline-start: var(--optical-name-start-a, -0.035em);
+  /* всегда две строки: «Александр / Терсков» (токены type.name.use) */
+  width: min-content;
+  max-width: 100%;
+  overflow-wrap: normal;
+  font-variation-settings: 'SHRP' 0;
+}
+/* Вход «на скорости» режет имя на буквы (inline-block). При width: min-content между
+   буквами появляются точки переноса и имя на миг вставало в столбик (QA-3 П1-3):
+   слово SplitText — неразрывное. */
+.hero__name .name-word {
+  white-space: nowrap;
+}
+.hero__plate {
+  position: relative;
+  z-index: var(--z-content);
+  margin-top: clamp(16px, 2.6svh, 28px);
+  max-width: min(34rem, calc(40vw - var(--M) - 24px));
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.hero__role {
+  font-size: var(--type-role-size);
+  font-weight: var(--type-role-weight);
+  line-height: var(--type-role-lh);
+  letter-spacing: var(--type-role-tracking);
+  text-wrap: balance;
+}
+.hero__lead {
+  font-size: var(--type-lead-size);
+  font-weight: var(--type-lead-weight);
+  line-height: var(--type-lead-lh);
+  letter-spacing: var(--type-lead-tracking);
+  max-width: var(--type-lead-measure);
+  margin-top: var(--space-3);
+  color: var(--color-ink-muted);
+  text-wrap: pretty;
+}
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: clamp(20px, 3.5svh, 36px);
+}
+/* Зона дрона (токены hero.droneZone): справа-снизу, не заходит в имя и текст. */
+.hero__drone-zone {
+  position: absolute;
+  left: 40vw;
+  right: 5vw;
+  top: 44.4svh;
+  bottom: 13.3svh;
+  pointer-events: none;
+}
+/* Статичный кадр дрона: только без сцены (нет WebGL, ?scene=off, сцена упала) и без JS. */
+.hero__still {
+  display: none;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 60%;
+  -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent);
+  mask-image: radial-gradient(closest-side, #000 72%, transparent);
+  filter: saturate(0.9) brightness(1.02);
+  opacity: 0.94;
+}
+html:not(.js) .hero__still,
+html[data-scene='static'] .hero__still {
+  display: block;
+}
+.js:not(.intro-ready) .hero__name,
+.js:not(.intro-ready) .hero__plate {
+  opacity: 0;
+  animation: failsafe-show 0.01s 4.5s forwards; /* страховка, если JS не отработал */
+}
+@keyframes failsafe-show {
+  to {
+    opacity: 1;
+  }
+}
+/* Световая трасса над именем (motion S2), создаёт src/motion/reveal.ts. */
+.name-streak {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 46%;
+  height: 0.9em;
+  font-size: var(--type-name-size);
+  translate: 0 -50%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(143 211 255 / 0.55) 40%,
+    rgb(234 242 250 / 0.9) 50%,
+    rgb(143 211 255 / 0.55) 60%,
+    transparent
+  );
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+/* Линия скана заголовка (motion S6), создаёт src/motion/reveal.ts. */
+.scan-beam {
+  position: absolute;
+  top: 8%;
+  bottom: 8%;
+  left: 0;
+  width: 1px;
+  background: var(--color-ink);
+  box-shadow:
+    0 0 12px 2px rgb(143 211 255 / 0.55),
+    0 0 24px 6px rgb(143 211 255 / 0.25);
+  pointer-events: none;
+}
+
+/* Высокий узкий десктоп и планшет: текст под зоной дрона, всё в потоке. */
+@media (max-width: 1023px), (max-height: 600px) {
+  .section--hero {
+    min-height: auto;
+  }
+  .hero__drone-zone {
+    position: relative;
+    inset: auto;
+    order: 2;
+    width: 100%;
+    aspect-ratio: 2 / 1;
+    max-height: 42svh;
+    margin-top: clamp(8px, 2svh, 24px);
+  }
+  .hero__name-box {
+    order: 1;
+  }
+  .hero__plate {
+    order: 3;
+    max-width: 40rem;
+  }
+  .callouts {
+    order: 4;
+  }
+}
+@media (max-width: 767px) {
+  .hero__name {
+    font-size: var(--type-name-size-phone, clamp(3.25rem, 15.4vw, 4.25rem));
+    font-weight: var(--type-name-weight-phone, 250);
+    line-height: var(--type-name-lh-phone, 0.96);
+  }
+  .hero__drone-zone {
+    aspect-ratio: 1.7 / 1;
+  }
+  .hero__actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+/* ---------- характеристики дрона без сцены: компактный ряд, не над именем ---------- */
+.callouts:not(.is-anchored) {
+  position: absolute;
+  z-index: var(--z-content);
+  left: 40vw;
+  right: var(--M);
+  bottom: clamp(12px, 3svh, 32px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.callouts__title {
+  flex: 0 0 auto;
+  font-size: var(--type-small-size);
+  color: var(--color-ink-muted);
+}
+.callouts:not(.is-anchored) .callouts__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: 0;
+}
+.callouts:not(.is-anchored) .callout {
+  display: inline-flex;
+  flex-direction: row;
+  gap: 0.4em;
+  align-items: baseline;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: rgb(var(--glass-rgb) / var(--chip-alpha, 0.8));
+  box-shadow: inset 0 0 0 1px var(--glass-edge, rgb(190 215 255 / 0.16));
+}
+.callout__name {
+  font-size: var(--type-small-size);
+  color: var(--color-ink-muted);
+}
+.callout__value {
+  font-size: var(--type-small-size);
+  font-weight: var(--type-data-strong-weight);
+}
+.callout--tbd .callout__value {
+  color: var(--color-ink-muted);
+  font-weight: 400;
+}
+.callouts__note {
+  font-size: var(--type-small-size);
+  color: var(--color-ink-muted);
+}
+.callouts:not(.is-anchored) .callouts__note {
+  flex-basis: 100%;
+  margin: 0;
+}
+[data-scene='webgl'] .callouts:not(.is-anchored) {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (max-width: 1023px), (max-height: 600px) {
+  .callouts:not(.is-anchored) {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    margin-top: var(--space-6);
+  }
+}
+/* Сцена работает: чипы у дрона компактнее (≤ 4, без blur). */
+.callouts.is-anchored .callout {
+  display: flex;
+  flex-direction: row;
+  gap: 0.45em;
+  align-items: baseline;
+  padding: 5px 10px;
+  border-radius: var(--radius-chip);
+}
+
+/* ---------- листы ---------- */
+/* Без чередования сторон и без «призрачных» прямоугольников (QA П2-3): лист на всю
+   ширину, текст слева в 12-колоночной сетке, справа видна сцена; подложка — мягкая
+   шторка-градиент без края и без blur. Без WebGL текст занимает шире. */
+.sheet,
+.sheet--right,
+.sheet--left {
+  margin: 0;
+}
+.sheet__paper {
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(var(--glass-rgb) / 0.82) 0%,
+      rgb(var(--glass-rgb) / 0.62) 46%,
+      rgb(var(--glass-rgb) / 0) 78%
+    ),
+    linear-gradient(180deg, transparent, rgb(var(--glass-rgb) / 0.2) 50%, transparent);
+  box-shadow: none;
+  border-radius: 0;
+  /* Шов на рассвете (QA-3 14a, разбор сцены v6): горизонтальный градиент подложки
+     обрывался по верхней/нижней кромке листа — растушёвываем её по вертикали.
+     Длина растушёвки не больше верхнего отступа текста (на телефоне он ~72 px). */
+  --sheet-fade: min(var(--space-9), var(--space-section-y, var(--space-9)));
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    transparent,
+    #000 var(--sheet-fade),
+    #000 calc(100% - var(--sheet-fade)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    180deg,
+    transparent,
+    #000 var(--sheet-fade),
+    #000 calc(100% - var(--sheet-fade)),
+    transparent
+  );
+}
+/* Внутренние страницы: текст начинается через --space-7 — растушёвка короче. */
+.sheet--page .sheet__paper {
+  --sheet-fade: var(--space-6);
+}
+.sheet__body,
+.sheet--left .sheet__body {
+  container: sheet / inline-size;
+  width: min(100%, calc(var(--grid-max) + 2 * var(--M)));
+  margin-inline: auto;
+  padding: var(--space-section-y, var(--space-9)) var(--M);
+}
+.sheet__body > * {
+  max-width: min(64rem, 62%);
+}
+html[data-scene='static'] .sheet__body > *,
+html:not(.js) .sheet__body > * {
+  max-width: min(72rem, 86%);
+}
+html[data-scene='static'] .sheet__paper {
+  background: linear-gradient(
+    90deg,
+    rgb(var(--glass-rgb) / 0.8),
+    rgb(var(--glass-rgb) / 0.55) 70%,
+    rgb(var(--glass-rgb) / 0.3)
+  );
+}
+@media (max-width: 1023px) {
+  .sheet__body > *,
+  html[data-scene='static'] .sheet__body > * {
+    max-width: none;
+  }
+  .sheet__paper {
+    background: rgb(var(--glass-rgb) / 0.7);
+  }
+}
+.spec,
+.timeline,
+.contact-list,
+.credits {
+  border-top: var(--line-rule, 1px solid rgb(234 242 250 / 0.32));
+}
+@container sheet (max-width: 640px) {
+  .spec__row,
+  .timeline__item {
+    grid-template-columns: 1fr;
+    row-gap: var(--space-1);
+  }
+}
+
+/* ---------- 70 %: одометр ---------- */
+.section--ru70 .statement {
+  font-size: clamp(2.5rem, 1.4rem + 4.2vw, 5.5rem);
+  max-width: 16ch;
+}
+.odo {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+.odo__value,
+.odo__cols {
+  font-size: var(--type-display-number-size, clamp(6rem, 3rem + 12vw, 14rem));
+  font-weight: var(--type-display-number-weight, 160);
+  line-height: 0.86;
+  letter-spacing: var(--type-display-number-tracking, -0.06em);
+}
+.section--ru70 .odo {
+  display: flex;
+  margin-bottom: var(--space-4);
+}
+.odo.has-cols .odo__value {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.odo__cols {
+  display: inline-flex;
+}
+.odo__col {
+  display: inline-block;
+  height: 1em;
+  line-height: 1em;
+  overflow: hidden;
+}
+.odo__strip {
+  display: block;
+  white-space: pre;
+  line-height: 1em;
+  transform: translateY(0);
+}
+.odo.is-rolling .odo__strip {
+  transform: translateY(calc(var(--odo-to, 0) * -1em));
+  transition: transform var(--odo-dur, 1.4s) var(--ease-roll, cubic-bezier(0.7, 0, 0.18, 1))
+    var(--odo-delay, 0s);
+}
+
+/* ---------- витрина: заголовок и «Пропустить» ---------- */
+.section--projects {
+  position: relative;
+  z-index: var(--z-content);
+}
+.showcase__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: min(100%, calc(var(--grid-max) + 2 * var(--M)));
+  margin-inline: auto;
+  padding: var(--space-section-y, var(--space-9)) var(--M) var(--space-6);
+}
+.skip-chapters {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-control);
+  font-size: var(--type-small-size);
+  color: var(--color-ink-muted);
+  box-shadow: inset 0 0 0 1px rgb(234 242 250 / 0.24);
+  transition:
+    color var(--dur-tap) var(--ease-tap),
+    box-shadow var(--dur-tap) var(--ease-tap);
+}
+.skip-chapters:hover,
+.skip-chapters:focus-visible {
+  color: var(--color-ink);
+  box-shadow: inset 0 0 0 1px var(--color-ink);
+}
+
+/* ---------- витрина: глава ---------- */
+.chapter {
+  position: relative;
+  /* 250 svh: прилёт, поворот, взрыв, сборка и уход идут 1,5 экрана прокрутки, а не
+     0,3 (QA-3 П2-1; токен space.chapter-h ещё 130svh — заявка дизайнеру). */
+  height: var(--chapter-len, 250svh);
+  view-timeline: --chapter block;
+}
+.chapter__frame {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: clip;
+  /* без container-type: подписи узлов со сценой — position: fixed в координатах окна */
+}
+/* Кадр модели (токены layout.project.stage: центр-право, ≤ 60 % высоты окна). */
+.chapter__visual {
+  position: absolute;
+  inset: 16.7svh 9vw 22svh 30.5vw;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.chapter__posters {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+}
+.chapter__poster {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  /* серый фон превью превращается в мягкое «студийное» пятно на ночном небе */
+  -webkit-mask-image: radial-gradient(closest-side, #000 58%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 58%, transparent 100%);
+  opacity: 0.96;
+  transition: opacity 0.5s var(--ease-lift);
+}
+.chapter__poster--exploded {
+  opacity: 0;
+}
+/* Постер — запасной вариант (без WebGL, после scene:lost, глава с ошибкой загрузки):
+   в полном режиме раскрывается прокруткой главы (animation-timeline), как модель. */
+@supports (animation-timeline: view()) {
+  html[data-motion='full'] .chapter__poster--exploded {
+    animation: poster-explode linear both;
+    animation-timeline: --chapter;
+    animation-range: contain 30% contain 85%;
+  }
+  html[data-motion='full'] .chapter__poster--assembled {
+    animation: poster-assemble linear both;
+    animation-timeline: --chapter;
+    animation-range: contain 30% contain 85%;
+  }
+  html[data-motion='full'] .chapter__posters {
+    animation: poster-turn linear both;
+    animation-timeline: --chapter;
+    animation-range: cover 0% cover 100%;
+  }
+}
+@keyframes poster-explode {
+  0%,
+  20% {
+    opacity: 0;
+  }
+  45%,
+  75% {
+    opacity: 0.96;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes poster-assemble {
+  0%,
+  20% {
+    opacity: 0.96;
+  }
+  45%,
+  75% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0.96;
+  }
+}
+@keyframes poster-turn {
+  from {
+    transform: translateY(6svh) scale(0.9);
+  }
+  50% {
+    transform: none;
+  }
+  to {
+    transform: translateY(-6svh) scale(0.94);
+  }
+}
+/* ТЗ v3: при работающем WebGL постеров нет вообще — модель (или облако точек со
+   сканом) рисует сцена; display: none — ленивые картинки не качаются. Постер
+   возвращается только в главе, где сцена сообщила 'error' (src/ui/showcase.ts). */
+html[data-scene='webgl'] .chapter:not(.is-fallback) .chapter__posters {
+  display: none;
+}
+/* Уголки «зрения дрона» вокруг кадра (lidar.bracket) — без линий-выносок. */
+.chapter__corners {
+  position: absolute;
+  inset: 4%;
+  pointer-events: none;
+  --b: var(--bracket-size, 14px);
+  --s: var(--bracket-stroke, 1.5px);
+  --c: var(--bracket-color, rgb(234 242 250 / 0.85));
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--b) var(--s),
+    linear-gradient(var(--c), var(--c)) top left / var(--s) var(--b),
+    linear-gradient(var(--c), var(--c)) top right / var(--b) var(--s),
+    linear-gradient(var(--c), var(--c)) top right / var(--s) var(--b),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--b) var(--s),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--s) var(--b),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--b) var(--s),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--s) var(--b);
+  background-repeat: no-repeat;
+  opacity: 0.55;
+}
+.chapter__badge {
+  position: absolute;
+  right: 4%;
+  bottom: 0;
+  font-size: var(--type-small-size);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+
+/* Подписи узлов: без сцены — по углам кадра; со сценой — у якорей модели. */
+.chapter__hotspots {
+  position: absolute;
+  inset: 16.7svh 9vw 22svh 30.5vw;
+  z-index: var(--z-hotspots);
+  pointer-events: none;
+}
+.hotspot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--type-hotspot-size, 0.875rem);
+  font-weight: var(--type-hotspot-weight, 460);
+  line-height: var(--type-hotspot-lh, 1.2);
+  white-space: nowrap;
+}
+.hotspot__label {
+  padding: var(--size-chip-pad, 8px 12px);
+  border-radius: var(--radius-chip);
+  background: rgb(var(--glass-rgb) / var(--chip-alpha, 0.8));
+  box-shadow: inset 0 0 0 1px var(--glass-edge, rgb(190 215 255 / 0.16));
+}
+.hotspot__ring {
+  position: relative;
+  flex: none;
+  width: var(--hotspot-ring-size, 14px);
+  height: var(--hotspot-ring-size, 14px);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 var(--hotspot-ring-stroke, 1.5px) var(--hotspot-ring-color, #8fd3ff);
+}
+.hotspot__ring::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - var(--hotspot-dot-size, 6px) / 2);
+  border-radius: 50%;
+  background: var(--hotspot-dot-color, #eaf2fa);
+}
+/* Без сцены (нет WebGL, мягкий режим, модель ещё не в кадре) подписи поверх постера
+   не ставим — они не совпали бы с узлами на картинке (QA-3 П2-3); узлы — списком
+   под заголовком (.chapter__parts). */
+.chapter:not(.has-anchors) .chapter__hotspots {
+  display: none;
+}
+/* Со сценой: слой на весь экран, позиция — transform из src/ui/showcase.ts. */
+.chapter.has-anchors .chapter__hotspots {
+  position: fixed;
+  inset: 0;
+}
+.chapter.has-anchors .hotspot {
+  left: 0;
+  top: 0;
+  translate: calc(var(--hotspot-ring-size, 14px) / -2) -50%;
+  transition: opacity 0.2s linear;
+}
+/* Подписи и чипы двигаются transform каждый кадр модели/дрона: свой небольшой слой,
+   иначе каждый сдвиг перерисовывал область в общем слое поверх холстов. */
+.chapter.is-active.has-anchors .hotspot.is-on,
+html[data-scene='webgl'] .callouts.is-anchored.is-near :is(.callout, .callouts__note).is-placed {
+  will-change: transform;
+}
+/* Раскладка без наложений (src/ui/place.ts): подпись слева от кольца и/или на строку
+   выше-ниже (--dy); кольцо всегда на якоре. */
+.chapter.has-anchors .hotspot.is-left {
+  flex-direction: row-reverse;
+  translate: calc(-100% + var(--hotspot-ring-size, 14px) / 2) -50%;
+}
+.chapter.has-anchors .hotspot__label {
+  translate: 0 var(--dy, 0px);
+  transition: translate 0.25s var(--ease-lift);
+}
+
+/* Узлы модели списком под заголовком: без сцены — все; со сценой — только те, чьи
+   подписи не поместились у модели (.is-listed), остальные — для чтения с экрана. */
+.chapter__parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chapter__part {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px 3px 8px;
+  border-radius: var(--radius-chip);
+  font-size: var(--type-small-size);
+  line-height: 1.3;
+  color: var(--color-ink-muted);
+  box-shadow: inset 0 0 0 1px var(--glass-edge, rgb(190 215 255 / 0.16));
+}
+.chapter__part::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--hotspot-ring-color, #8fd3ff);
+}
+.chapter.has-anchors .chapter__part:not(.is-listed) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.chapter.has-anchors .chapter__parts:not(:has(.is-listed)) {
+  margin: 0;
+}
+
+/* Текст главы — внизу слева на стекле (токены layout.project.plate, ≤ 41 % ширины). */
+.chapter__text {
+  position: absolute;
+  z-index: var(--z-content);
+  left: var(--M);
+  bottom: clamp(20px, 5.3svh, 56px);
+  width: min(41vw, 40rem);
+  padding: var(--space-plate-pad, 28px);
+  border-radius: var(--radius-plate);
+}
+.chapter__index {
+  font-family: var(--font-mono);
+  font-size: var(--type-counter-size, 0.8125rem);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-muted);
+  margin-bottom: var(--space-3);
+}
+.chapter__title {
+  font-size: var(--type-project-title-size, clamp(2.5rem, 1.5rem + 3.6vw, 5rem));
+  font-weight: var(--type-project-title-weight, 240);
+  line-height: var(--type-project-title-lh, 1);
+  letter-spacing: var(--type-project-title-tracking, -0.035em);
+  text-wrap: balance;
+}
+.chapter__tagline {
+  margin-top: var(--space-3);
+  font-size: var(--type-lead-size);
+  font-weight: var(--type-lead-weight);
+  line-height: var(--type-lead-lh);
+  color: var(--color-ink-muted);
+  max-width: var(--type-lead-measure, 44ch);
+  text-wrap: pretty;
+}
+.chapter__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin-top: var(--space-5);
+}
+.chapter__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--type-small-size);
+}
+.chapter__mark {
+  width: var(--size-status-mark, 8px);
+  height: var(--size-status-mark, 8px);
+  border-radius: 50%;
+  background: var(--color-status, #ffc9a3);
+  box-shadow: 0 0 0 4px rgb(255 201 163 / 0.16);
+}
+.chapter__soon {
+  font-size: var(--type-small-size);
+  color: var(--color-ink-muted);
+}
+.chapter__repo,
+.chapter__repos > summary {
+  min-height: 44px;
+  padding: 0 18px;
+}
+.chapter__repos {
+  position: relative;
+}
+.chapter__repos > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.chapter__repos > summary::-webkit-details-marker {
+  display: none;
+}
+.chapter__repos-count {
+  font-family: var(--font-mono);
+  font-size: var(--type-counter-size, 0.8125rem);
+  opacity: 0.7;
+}
+.chapter__repos-list {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  min-width: 16rem;
+  padding: var(--space-2);
+  border-radius: var(--radius-chip);
+  background: rgb(var(--glass-rgb) / 0.94);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    var(--glass-shadow);
+}
+.chapter__repos-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: 8px;
+  font-size: var(--type-ui-size);
+}
+.chapter__repos-list a:hover {
+  background: rgb(234 242 250 / 0.08);
+}
+/* Стекло главы «конденсируется» при входе (motion S5, F6): clip-path + прозрачность;
+   backdrop-filter статичен (не анимируется — дорого). */
+/* Появление плашки — только opacity и scale (композитор). Было clip-path 0,9 с:
+   перерисовка плашки с размытием в каждом кадре входа в главу. Скругление —
+   статичный clip-path (не анимируется). */
+.js .chapter__text.plate {
+  opacity: 0;
+  scale: 0.94;
+  clip-path: inset(0 round var(--radius-plate));
+  transition:
+    opacity 0.6s var(--ease-lift),
+    scale 0.9s var(--ease-thrust, var(--ease-lift));
+}
+.js .chapter.is-active .chapter__text.plate,
+.js .chapter:focus-within .chapter__text.plate {
+  opacity: 1;
+  scale: none;
+}
+/* Прокрутка через главы (.is-scrolling на активной главе и шапке, src/ui/showcase.ts):
+   размытие над холстами пересчитывалось каждый кадр холста — на время прокрутки стекло
+   той же плашки становится плотной заливкой без backdrop-filter, через 150 мс после
+   остановки размытие возвращается. Класс — на узких элементах, не на html: смена
+   класса корня пересчитывала стили всего документа дважды за каждый жест. */
+.chapter.is-scrolling :is(.plate, [data-glass]),
+.site-header.is-scrolling .site-header__plate {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgb(var(--glass-rgb) / var(--_ga-solid));
+}
+.site-header.is-scrolling .site-header__plate {
+  transition: none;
+}
+/* Блик-«конденсат» (glass.sheen) один раз пробегает по стеклу при появлении. */
+.chapter__text.plate::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--glass-sheen, linear-gradient(160deg, rgb(225 238 255 / 0.08), transparent 42%));
+  pointer-events: none;
+  z-index: -1;
+}
+/* Текст главы появляется, когда глава активна (S6 упрощённо: подъём + прозрачность). */
+.js .chapter__text > * {
+  opacity: 0;
+  translate: 0 0.6em;
+  transition:
+    opacity 0.6s var(--ease-lift),
+    translate 0.7s var(--ease-thrust, var(--ease-lift));
+}
+.js .chapter.is-active .chapter__text > *,
+.js .chapter:focus-within .chapter__text > * {
+  opacity: 1;
+  translate: none;
+}
+.js .chapter.is-active .chapter__text > :nth-child(2) {
+  transition-delay: 0.06s;
+}
+.js .chapter.is-active .chapter__text > :nth-child(3) {
+  transition-delay: 0.14s;
+}
+.js .chapter.is-active .chapter__text > :nth-child(4) {
+  transition-delay: 0.2s;
+}
+.js .chapter.is-active .chapter__text > :nth-child(5) {
+  transition-delay: 0.26s;
+}
+
+/* Телефон и планшет: глава = экран, модель сверху, текст снизу во всю ширину. */
+@media (max-width: 1023px) {
+  .chapter {
+    height: auto;
+    min-height: var(--space-chapter-h-phone, 100svh);
+  }
+  .chapter__frame {
+    position: relative;
+    height: auto;
+    min-height: var(--space-chapter-h-phone, 100svh);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: calc(var(--header-top) + var(--header-h) + 8px) 0 var(--space-5);
+    overflow: visible;
+  }
+  .chapter__visual,
+  .chapter__hotspots {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    max-height: 52svh;
+  }
+  .chapter__hotspots {
+    position: absolute;
+    top: calc(var(--header-top) + var(--header-h) + 8px);
+    left: 0;
+    right: 0;
+  }
+  .chapter__text {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    width: auto;
+    margin: var(--space-4) var(--M) 0;
+  }
+  .hotspot {
+    font-size: 0.8125rem;
+  }
+  .hotspot__label {
+    padding: 5px 9px;
+  }
+}
+
+/* Телефон: главы — горизонтальная лента со scroll-snap (spec §4 п. 4), нативная прокрутка. */
+@media (max-width: 767px) {
+  .chapters {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(234 242 250 / 0.3) transparent;
+  }
+  .chapter {
+    flex: 0 0 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+}
+
+/* ---------- индекс всех проектов после глав ---------- */
+/* Одна плашка во всю ширину сетки (spec §5): ровная шторка, текст на всю ширину. */
+.sheet--wide .sheet__body > *,
+html[data-scene='static'] .sheet--wide .sheet__body > * {
+  max-width: none;
+}
+.sheet--wide .sheet__paper {
+  background: linear-gradient(
+    180deg,
+    rgb(var(--glass-rgb) / 0) 0%,
+    rgb(var(--glass-rgb) / 0.74) 14%,
+    rgb(var(--glass-rgb) / 0.74) 86%,
+    rgb(var(--glass-rgb) / 0) 100%
+  );
+}
+.showcase__index {
+  scroll-margin-top: calc(var(--header-top) + var(--header-h));
+}
+.showcase__index-title {
+  margin-bottom: var(--space-6);
+}
+.prow__chapter {
+  grid-row: 3;
+  margin: 0 0 var(--space-3);
+  font-size: var(--type-small-size);
+}
+.prow__chapter .text-link {
+  font-size: var(--type-small-size);
+}
+.prow__links a[data-arrow]::after {
+  margin-inline-start: auto;
+}
+
+/* ---------- рейка-высотомер ---------- */
+.rail {
+  display: none;
+}
+@media (min-width: 1024px) and (min-height: 560px) {
+  .rail {
+    position: fixed;
+    z-index: var(--z-rail);
+    right: var(--rail-right, 24px);
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+    justify-items: end;
+    gap: var(--space-3);
+  }
+}
+.rail__count {
+  font-family: var(--font-mono);
+  font-size: var(--type-counter-size, 0.8125rem);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-muted);
+}
+.rail__now {
+  color: var(--color-ink);
+}
+.rail__list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  height: var(--rail-height, min(46svh, 420px));
+  width: var(--rail-width, 24px);
+}
+.rail__item {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+}
+.rail__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 44px;
+  height: 22px;
+  margin-right: -10px;
+  padding-right: 10px;
+}
+/* засечка */
+.rail__link::after {
+  content: '';
+  width: var(--rail-tick-major, 16px);
+  height: var(--rail-tick-thickness, 1.5px);
+  background: var(--rail-color-inactive, rgb(234 242 250 / 0.45));
+  transition:
+    width var(--dur-tap) var(--ease-tap),
+    background-color var(--dur-tap) var(--ease-tap);
+}
+.rail__item--chapter .rail__link::after {
+  width: var(--rail-tick-minor, 8px);
+}
+.rail__link[aria-current='true']::after,
+.rail__link:hover::after,
+.rail__link:focus-visible::after {
+  width: var(--rail-tick-major, 16px);
+  background: var(--rail-color-active, #8fd3ff);
+}
+.rail__num {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.rail__label {
+  position: absolute;
+  right: calc(100% + 4px);
+  top: 50%;
+  translate: 6px -50%;
+  padding: 4px 10px;
+  border-radius: var(--radius-chip);
+  background: rgb(var(--glass-rgb) / var(--rail-alpha, 0.64));
+  box-shadow: inset 0 0 0 1px var(--glass-edge, rgb(190 215 255 / 0.16));
+  font-size: var(--type-small-size);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-tap) var(--ease-tap),
+    translate var(--dur-tap) var(--ease-tap);
+}
+.rail__link[aria-current='true'] .rail__label,
+.rail__link:hover .rail__label,
+.rail__link:focus-visible .rail__label {
+  opacity: 1;
+  translate: 0 -50%;
+}
+.rail__link:focus-visible {
+  outline-offset: 0;
+}
+/* шкала: тонкая линия и «поплавок» заполнения по прокрутке страницы */
+.rail__track {
+  position: absolute;
+  right: calc(var(--rail-tick-major, 16px) + 6px);
+  bottom: 0;
+  height: var(--rail-height, min(46svh, 420px));
+  width: 1px;
+  background: rgb(234 242 250 / 0.14);
+}
+.rail__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--rail-color-fill, #eaf2fa);
+  transform-origin: top;
+  transform: scaleY(var(--rail-p, 0));
+}
+@supports (animation-timeline: scroll()) {
+  html[data-motion='full'] .rail__fill {
+    animation: rail-fill linear both;
+    animation-timeline: scroll(root);
+  }
+}
+@keyframes rail-fill {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* ---------- прелоадер «Предполётная проверка» ---------- */
+.preloader {
+  display: none;
+}
+.js:not(.no-preloader) .preloader {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-preloader);
+  animation: preloader-failsafe 0.3s 4s forwards;
+}
+.preflight {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: calc(var(--header-top) + var(--space-5)) var(--M) clamp(24px, 6svh, 72px);
+  color: var(--color-ink);
+  clip-path: inset(0 0 0% 0);
+}
+.preflight__glass {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 80% at 70% 110%, rgb(143 211 255 / 0.12), transparent 60%),
+    rgb(var(--glass-rgb) / 0.96);
+}
+.preflight > :not(.preflight__glass) {
+  position: relative;
+}
+.preflight__title {
+  font-size: var(--type-small-size);
+  color: var(--color-ink-muted);
+}
+.preflight__list {
+  align-self: center;
+  display: grid;
+  gap: var(--space-2);
+  width: min(30rem, 100%);
+}
+.preflight__row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: var(--type-ui-size);
+  opacity: 0.45;
+  transition: opacity 0.3s var(--ease-tap);
+}
+.preflight__row[data-state] {
+  opacity: 1;
+}
+.preflight__lead {
+  border-bottom: 1px dotted rgb(234 242 250 / 0.35);
+  translate: 0 -0.3em;
+}
+.preflight__val {
+  font-family: var(--font-mono);
+  font-size: var(--type-counter-size, 0.8125rem);
+  color: var(--color-ink-muted);
+}
+.preflight__row[data-state='ok'] .preflight__val {
+  color: var(--color-accent);
+}
+.preflight__bottom {
+  position: relative;
+  display: grid;
+  gap: var(--space-4);
+}
+.preflight__counter {
+  font-family: var(--font-mono);
+  font-size: clamp(4rem, 2rem + 9vw, 10rem);
+  font-weight: 300;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.preflight__ruler {
+  position: relative;
+  height: 14px;
+}
+.preflight__ticks {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px calc(100% / 96));
+  opacity: 0.22;
+}
+.preflight__ticks--lit {
+  opacity: 1;
+  color: var(--color-accent);
+  clip-path: inset(0 calc((1 - var(--pf, 0)) * 100%) 0 0);
+}
+.preflight__horizon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 7px;
+  height: 1px;
+  background: var(--color-glow, #9fd8ff);
+  box-shadow: 0 0 12px var(--color-glow, #9fd8ff);
+  opacity: 0;
+  transform-origin: 50% 50%;
+}
+@keyframes preloader-failsafe {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* ---------- подвал ---------- */
+/* Верх подвала растушёван (QA-4 П2-4, 12a): ровная кромка заливки .92 и линия
+   резали свечение рассвета по всей ширине. Заливка набирается за верхний отступ
+   (--space-8), текст подвала всегда на полной заливке. */
+.site-footer {
+  background: linear-gradient(
+    180deg,
+    rgb(var(--glass-rgb) / 0) 0,
+    rgb(var(--glass-rgb) / 0.55) calc(var(--space-8) * 0.5),
+    rgb(var(--glass-rgb) / 0.92) var(--space-8)
+  );
+  color: var(--color-ink);
+  border-top: 0;
+}
+/* Последняя секция перед подвалом: нижний отступ короче — в конце страницы заголовок
+   «Контакты» не уходит под шапку (QA-4 П3, кадр 12); воздух даёт растушёвка подвала. */
+.section--contacts .sheet__body {
+  padding-bottom: var(--space-5);
+}
+.section--contacts .sheet__paper {
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    transparent,
+    #000 var(--sheet-fade),
+    #000 calc(100% - var(--space-5)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    180deg,
+    transparent,
+    #000 var(--sheet-fade),
+    #000 calc(100% - var(--space-5)),
+    transparent
+  );
+}
+/* Одна строка: © имя — ссылки (PDF, авторы, наверх) — подпись фона; на узком — столбик. */
+.site-footer {
+  padding-block: var(--space-8) var(--space-6);
+}
+.site-footer__bar {
+  max-width: var(--grid-max);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3) var(--space-6);
+}
+.site-footer__name {
+  font-weight: var(--type-data-strong-weight, 520);
+}
+.site-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.site-footer__note {
+  margin-inline-start: auto;
+}
+@media (max-width: 767px) {
+  .site-footer__bar {
+    flex-direction: column;
+    align-items: start;
+  }
+  .site-footer__note {
+    margin-inline-start: 0;
+  }
+}
+.site-footer__label,
+.site-footer__note {
+  color: var(--color-ink-muted);
+}
+.site-footer a {
+  text-decoration-color: rgb(234 242 250 / 0.4);
+}
+.site-footer a:hover {
+  text-decoration-color: var(--color-ink);
+}
+.site-footer :focus-visible {
+  outline-color: var(--color-focus-on-paper);
+}
+
+/* ---------- 404 ---------- */
+.page-404 {
+  min-height: 100svh;
+}
+.page--404 {
+  position: relative;
+  z-index: var(--z-content);
+  min-height: 100svh;
+  max-width: none;
+  align-content: center;
+  padding: var(--space-9) var(--M);
+}
+.plain__code {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+}
+.plain__code-num {
+  font-family: var(--font-mono);
+  font-size: clamp(6rem, 3rem + 14vw, 16rem);
+  font-weight: 300;
+  line-height: 0.85;
+  letter-spacing: -0.06em;
+  color: var(--color-ink);
+}
+.plain__code-tag {
+  font-family: var(--font-mono);
+  font-size: var(--type-counter-size, 0.8125rem);
+  color: var(--color-accent);
+}
+.plain__blocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-5);
+  max-width: 64rem;
+}
+.plain__title {
+  font-size: var(--type-h3-size);
+  font-weight: var(--type-h3-weight);
+  line-height: var(--type-h3-lh);
+}
+
+/* ---------- мягкий режим ---------- */
+html[data-motion='soft'] .chapter__posters,
+html[data-motion='soft'] .chapter__poster {
+  animation: none !important;
+  transform: none !important;
+}
+html[data-motion='soft'] .chapter__text.plate {
+  clip-path: none !important;
+  scale: none !important;
+}
+html[data-motion='soft'] .js .chapter__text > *,
+html[data-motion='soft'] .chapter__text > *,
+html[data-motion='soft'] .chapter .hotspot {
+  translate: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion]) .chapter__posters,
+  html:not([data-motion]) .chapter__poster {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+/* ---------- индекс: постер у строки (review-2 №6, src/ui/index-peek.ts) ---------- */
+/* Один кадр на индекс; движется только transform (JS) и opacity/scale (CSS) —
+   вёрстка строк не сдвигается. Без JS, на касаниях и в печати — не виден. */
+.pindex__peek {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-hud);
+  width: clamp(240px, 21vw, 380px);
+  aspect-ratio: 3 / 2;
+  margin: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s var(--ease-tap);
+}
+/* Свой слой — только пока кадр показан (иначе постоянный слой 380×253 над страницей). */
+.pindex__peek.is-on {
+  will-change: transform;
+}
+html:not(.js) .pindex__peek {
+  display: none;
+}
+.pindex__peek img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-chip);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    0 28px 60px -24px rgb(0 0 0 / 0.7);
+  background: var(--color-night, #0a1426);
+  scale: 0.94;
+  opacity: 0;
+  transition:
+    scale 0.42s var(--ease-lift),
+    opacity 0.28s var(--ease-tap);
+}
+/* Уголки-рамки, как у витрины глав. */
+.pindex__peek::before,
+.pindex__peek::after {
+  content: '';
+  position: absolute;
+  width: var(--bracket-size, 14px);
+  height: var(--bracket-size, 14px);
+  border: var(--bracket-stroke, 1.5px) solid var(--bracket-color, rgb(234 242 250 / 0.85));
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-tap) 0.08s;
+}
+.pindex__peek::before {
+  top: calc(-1 * var(--bracket-pad, 10px));
+  left: calc(-1 * var(--bracket-pad, 10px));
+  border-right: 0;
+  border-bottom: 0;
+}
+.pindex__peek::after {
+  right: calc(-1 * var(--bracket-pad, 10px));
+  bottom: calc(-1 * var(--bracket-pad, 10px));
+  border-left: 0;
+  border-top: 0;
+}
+.pindex__peek.is-on {
+  opacity: 1;
+}
+.pindex__peek.is-on.is-ready img,
+.pindex__peek.is-on.is-ready::before,
+.pindex__peek.is-on.is-ready::after {
+  opacity: 1;
+  scale: 1;
+}
+@media (hover: none), (pointer: coarse) {
+  .pindex__peek {
+    display: none;
+  }
+}
+@media print {
+  .pindex__peek {
+    display: none;
+  }
+}
+
+/* ---------- «Все проекты»: сетка карточек с постерами (review-2 №5) ---------- */
+/* Шторка на весь экран, фиксированная: текст читается на любом участке неба, шва
+   под шапкой нет (раньше — растушёванный верх листа-подложки на y≈100). */
+.page--projects::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 15% 0%, rgb(var(--glass-rgb) / 0.35), transparent 70%),
+    linear-gradient(
+      180deg,
+      rgb(var(--glass-rgb) / 0.5) 0%,
+      rgb(var(--glass-rgb) / 0.3) 55%,
+      rgb(var(--glass-rgb) / 0.62) 100%
+    );
+}
+.projects {
+  position: relative;
+  z-index: var(--z-content);
+  width: min(100%, calc(var(--grid-max) + 2 * var(--M)));
+  margin-inline: auto;
+  padding: 0 var(--M) var(--space-9);
+}
+.projects__head {
+  max-width: 60rem;
+  margin-bottom: clamp(32px, 4vw, 64px);
+}
+.projects__title {
+  margin-bottom: var(--space-4);
+}
+.projects__count {
+  margin-inline-start: 0.25em;
+  font-family: var(--font-mono);
+  font-size: 0.22em;
+  font-weight: 400;
+  letter-spacing: 0;
+  vertical-align: super;
+  color: var(--color-accent);
+}
+.projects__lead {
+  color: var(--color-ink-muted);
+}
+
+.pgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: clamp(16px, 1.8vw, 32px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pcard {
+  position: relative;
+  min-width: 0;
+}
+.pcard__inner {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  border-radius: 22px;
+  background: rgb(var(--glass-rgb) / 0.66);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    var(--glass-highlight),
+    0 24px 60px -32px rgb(0 0 0 / 0.6);
+  transition:
+    translate 0.5s var(--ease-lift),
+    box-shadow 0.3s var(--ease-tap);
+}
+.pcard__visual {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 3 / 2;
+  display: grid;
+  overflow: hidden;
+  background: var(--color-night, #0a1426);
+}
+.pcard__poster {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition:
+    opacity 0.5s var(--ease-lift),
+    scale 0.9s var(--ease-lift);
+}
+.pcard__poster--exploded {
+  opacity: 0;
+}
+.pcard__corners {
+  position: absolute;
+  inset: 6%;
+  pointer-events: none;
+  --b: var(--bracket-size, 14px);
+  --s: var(--bracket-stroke, 1.5px);
+  --c: var(--bracket-color, rgb(234 242 250 / 0.85));
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--b) var(--s),
+    linear-gradient(var(--c), var(--c)) top left / var(--s) var(--b),
+    linear-gradient(var(--c), var(--c)) top right / var(--b) var(--s),
+    linear-gradient(var(--c), var(--c)) top right / var(--s) var(--b),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--b) var(--s),
+    linear-gradient(var(--c), var(--c)) bottom left / var(--s) var(--b),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--b) var(--s),
+    linear-gradient(var(--c), var(--c)) bottom right / var(--s) var(--b);
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition:
+    opacity 0.3s var(--ease-tap),
+    inset 0.5s var(--ease-lift);
+}
+.pcard__badge {
+  position: absolute;
+  left: 6%;
+  bottom: 5%;
+  font-family: var(--font-mono);
+  font-size: var(--type-counter-size, 0.8125rem);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+.pcard__body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: clamp(18px, 1.4vw, 28px);
+}
+.pcard__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+.pcard__num {
+  font-family: var(--font-mono);
+  font-size: var(--type-counter-size, 0.8125rem);
+  letter-spacing: 0.04em;
+  color: var(--color-ink-muted);
+}
+.pcard__status {
+  font-size: var(--type-small-size);
+}
+.pcard__title {
+  font-size: clamp(1.375rem, 1.1rem + 0.8vw, 2rem);
+  font-weight: var(--type-h3-weight);
+  line-height: 1.1;
+  letter-spacing: var(--type-h3-tracking);
+  text-wrap: balance;
+}
+.pcard__text {
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-lh);
+  color: var(--color-ink-muted);
+  text-wrap: pretty;
+}
+.pcard__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pcard__tag {
+  padding: 3px 10px;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--color-rule);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+.pcard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  margin-top: var(--space-2);
+}
+.pcard__repo {
+  min-height: 44px;
+}
+.pcard__soon,
+.pcard__repos-label {
+  font-size: var(--type-small-size);
+  color: var(--color-ink-muted);
+}
+.pcard__repos-label {
+  flex-basis: 100%;
+}
+.pcard__repos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pcard__repos a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--glass-edge);
+  font-size: var(--type-small-size);
+}
+.pcard__repos a:hover {
+  background: rgb(234 242 250 / 0.08);
+}
+
+/* Наведение и фокус: постер «в разборе», уголки-рамки, карточка чуть выше. */
+.pcard:hover .pcard__inner,
+.pcard:focus-within .pcard__inner {
+  box-shadow:
+    inset 0 0 0 1px rgb(143 211 255 / 0.45),
+    var(--glass-highlight),
+    0 32px 70px -30px rgb(0 0 0 / 0.7);
+}
+.pcard:hover .pcard__poster--exploded,
+.pcard:focus-within .pcard__poster--exploded {
+  opacity: 1;
+}
+.pcard:hover .pcard__poster:not(.pcard__poster--exploded),
+.pcard:focus-within .pcard__poster:not(.pcard__poster--exploded) {
+  opacity: 0;
+}
+.pcard:hover .pcard__corners,
+.pcard:focus-within .pcard__corners {
+  opacity: 0.7;
+  inset: 4%;
+}
+html:not([data-motion='soft']) .pcard:hover .pcard__inner {
+  translate: 0 -4px;
+}
+html:not([data-motion='soft']) .pcard:hover .pcard__poster {
+  scale: 1.03;
+}
+/* Без постера «в разборе» — остаётся «собрано». */
+.pcard__visual:not(:has(.pcard__poster--exploded)) .pcard__poster {
+  opacity: 1 !important;
+}
+
+/* Первая карточка на широком экране — во две колонки: постер слева, текст справа. */
+@media (min-width: 1200px) {
+  .pcard:first-child {
+    grid-column: span 2;
+  }
+  .pcard:first-child .pcard__inner {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .pcard:first-child .pcard__visual {
+    aspect-ratio: auto;
+    min-height: 100%;
+  }
+  .pcard:first-child .pcard__body {
+    align-content: center;
+    padding: clamp(24px, 2.4vw, 44px);
+  }
+  .pcard:first-child .pcard__title {
+    font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.75rem);
+  }
+  .pcard:first-child .pcard__text {
+    font-size: var(--type-body-size);
+  }
+}
+@media (hover: none) {
+  .pcard:hover .pcard__poster--exploded {
+    opacity: 0;
+  }
+  .pcard:hover .pcard__poster:not(.pcard__poster--exploded) {
+    opacity: 1;
+  }
+}
+
+/* ---------- флаги замера производительности (src/lib/debug-flags.ts) ---------- */
+/* Только из адресной строки: ?noglass ?noheaderfx ?nobgfx (?nosun — в сцене). В
+   интерфейс не входят; html[data-perf] ставится один раз при загрузке. */
+html[data-perf~='noglass'] :is(.plate, .site-header__plate, .motion-hint, .menu, [data-glass]) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: rgb(var(--glass-rgb) / var(--_ga-solid, 0.9)) !important;
+}
+html[data-perf~='noheaderfx'] .site-header {
+  transition: none !important;
+  translate: none !important;
+}
+html[data-perf~='nobgfx'] .stage__env::before,
+html[data-perf~='nobgfx'] .stage__env::after,
+html[data-perf~='nobgfx'] .page--projects::before {
+  display: none !important;
+}
+html[data-perf~='nobgfx'] :is(.sheet__paper, .chapter__poster, .hero__still) {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  filter: none !important;
+}
+html[data-perf~='nobgfx'] .site-footer {
+  background: rgb(var(--glass-rgb) / 0.92) !important;
+}

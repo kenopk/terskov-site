@@ -26,17 +26,17 @@
     },
     {
       "kind": "font",
-      "title": "OpenGost Type B",
-      "author": "Nikita Volchenkov, Valek Filippov",
+      "title": "Geologica",
+      "author": "Monokrom (Sindre Bremnes, Frode Helland)",
       "license": "SIL Open Font License 1.1",
-      "url": "https://bitbucket.org/fat_angel/opengostfont"
+      "url": "https://github.com/google/fonts/tree/main/ofl/geologica"
     },
     {
       "kind": "font",
-      "title": "IBM Plex Sans (Condensed, wdth 75)",
-      "author": "IBM Corp.",
+      "title": "Geist Mono",
+      "author": "Vercel",
       "license": "SIL Open Font License 1.1",
-      "url": "https://github.com/IBM/plex"
+      "url": "https://github.com/google/fonts/tree/main/ofl/geistmono"
     },
     {
       "kind": "library",
@@ -44,6 +44,13 @@
       "author": "three.js authors",
       "license": "MIT",
       "url": "https://threejs.org/"
+    },
+    {
+      "kind": "library",
+      "title": "GSAP 3.15.1",
+      "author": "GreenSock / Webflow",
+      "license": "GSAP Standard “No Charge” License",
+      "url": "https://gsap.com/standard-license"
     },
     {
       "kind": "library",

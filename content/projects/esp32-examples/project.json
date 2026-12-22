@@ -4,8 +4,8 @@
     "en": "ESP32 drivers and examples"
   },
   "summary": {
-    "ru": "Учебные примеры на ESP-IDF: кнопка, датчик температуры, дисплей, SD-карта.",
-    "en": "Learning examples on ESP-IDF: a button, a temperature sensor, a display and an SD card."
+    "ru": "Учебные примеры для ESP32 на ESP-IDF: кнопка, датчик температуры, дисплей, SD-карта.",
+    "en": "Learning examples for ESP32 on ESP-IDF: a button, a temperature sensor, a display and an SD card."
   },
   "status": "in-progress",
   "tags": ["esp32", "esp-idf", "c", "cpp"],
@@ -36,8 +36,8 @@
   "showcase": {
     "model": "esp32-examples",
     "shortTitle": {
-      "ru": "Примеры ESP-IDF",
-      "en": "ESP-IDF examples"
+      "ru": "Примеры ESP32",
+      "en": "ESP32 examples"
     },
     "tagline": {
       "ru": "Четыре учебных примера на ESP-IDF: кнопка, датчик, дисплей, SD-карта",

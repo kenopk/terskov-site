@@ -39,21 +39,10 @@
  * Кнопки «Собрать/разобрать» больше нет (setExploded страница не зовёт; разбор
  * по прокрутке — в сцене). В кадре выносок — introDone: чипы характеристик
  * показываются только после прилёта дрона (introDone и hover ≥ 0,95).
- *
- * v8 (вёрстка v3, тема по местному времени): необязательный setTheme('light' |
- * 'dark'). Тему выбирает страница (скрипт в <head> ставит html[data-theme] до
- * первой отрисовки, кнопка «Тема» в шапке, проверка раз в минуту); сцена при
- * старте читает html[data-theme] сама, дальше каркас зовёт setTheme при смене.
- * Небо: время суток одно на всю страницу (день / ночь), высота камеры по прокрутке
- * растёт в обеих темах. Секции главной v3: hero → education → experience →
- * projects → contacts.
  */
 import type { Lang, SectionId } from './content/schema';
 
 export type TextSide = 'left' | 'right' | 'center';
-
-/** v8: тема страницы, html[data-theme]: светлая 07:00–18:59 по часам устройства, тёмная иначе. */
-export type PageTheme = 'light' | 'dark';
 
 export interface SceneSection {
   /** id секции (= атрибут id и data-section в HTML). */
@@ -231,8 +220,6 @@ export interface SceneHandle {
   setProgress(progress: number): void;
   /** Язык сменился без перезагрузки страницы. */
   setLanguage(lang: Lang): void;
-  /** v8: тема страницы сменилась (кнопка «Тема», граница часа) — дневное или ночное небо. */
-  setTheme?(theme: PageTheme): void;
   /** Вкладка скрыта/показана — сцена должна остановить/возобновить рендер. Необязательно. */
   setVisible?(visible: boolean): void;
   /**

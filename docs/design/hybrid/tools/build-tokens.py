@@ -189,11 +189,5 @@ T = {
  }
 }
 T["color"]["contrast"] = contrast.get("summary", {"note": "заполняет tools/contrast.py"})
-# v0.6 «чертёж» (ТЗ v3): слой поверх v0.5 — docs/design/v3/tools/tokens_v3.py
-import sys
-sys.dont_write_bytecode = True
-sys.path.insert(0, str(ROOT / 'docs' / 'design' / 'v3' / 'tools'))
-from tokens_v3 import apply_v3  # noqa: E402
-apply_v3(T)
 (ROOT / 'design-tokens.json').write_text(json.dumps(T, ensure_ascii=False, indent=2) + "\n")
 print('written v', T['version'])

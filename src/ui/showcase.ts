@@ -1,31 +1,47 @@
 /**
- * Главы-виды на листе 4 (spec §10; docs/ux/showcase.md §1.2, §1.6; scene-api v5–v7).
+ * Главы-витрины на главной (docs/ux/showcase.md §1.2, §1.6; scene-api v5).
  *
  * - Прокрутка: активная глава — та, что содержит середину окна; прогресс 0…1 —
  *   доля пройденного закреплённого кадра. Каркас передаёт сцене
  *   showProject(id, progress) не чаще кадра и только при изменении; CSS получает
- *   класс is-active у главы и is-current у строки спецификации проектов.
+ *   только класс is-active. Пользовательские свойства (--p, --explode) на элемент
+ *   главы каждый кадр больше не пишутся: CSS их не читал, а наследуемое свойство
+ *   заставляло пересчитывать стили всего поддерева главы (заявка сцены 01:00).
+ * - Прокрутка в главах: класс is-scrolling на АКТИВНОЙ главе и на шапке (не на
+ *   корне: переключение класса html пересчитывало стили всего документа), пока идёт
+ *   прокрутка (+150 мс) и сцена работает, — стекло без backdrop-filter, плотной
+ *   заливкой той же плашки: размытие над холстами пересчитывалось каждый кадр холста.
  * - Геометрия глав (верх и высота в координатах документа) кэшируется: в кадре
- *   прокрутки — только scrollY (сброс — resize, высота страницы, page:relayout).
- * - Постер главы — только запасной вариант (scene-api v7): при работающем WebGL
- *   (html[data-scene='webgl']) постеры не показываются вообще — ни до загрузки
- *   модели (сцена рисует облако точек габарита со сканом), ни в мягком режиме.
- *   Постер виден без WebGL, после scene:lost (каркас ставит data-scene='static')
- *   и в главе, для которой сцена прислала scene:chapter-visual { state: 'error' } —
- *   класс is-fallback.
- * - Выноски к узлам: точка на якоре модели, наклонная линия, полка с номером узла
- *   (= «Узел N» в таблице). Стоят у экранных координат якорей (только transform),
- *   сторона — без наложений (src/ui/place.ts → layoutLabels): вправо/влево от точки,
- *   не на таблице проекта и не под шапкой. Только когда модель главы в кадре (inFrame
- *   v6) и проявлена целиком (scene:chapter-visual 'ready', v7); не показываются, если
- *   сцена пометила якорь hidden, и в фазе поворота модели (TURN).
- * - Длина главы 170 svh (v3.css): после остановки прокрутки рядом с точкой покоя —
- *   мягкий snap на неё; PageDown/PageUp/Пробел в витрине ведут от точки покоя к
- *   точке покоя, после последней главы — спецификация проектов.
+ *   прокрутки — только scrollY, без getBoundingClientRect (сброс — resize, высота
+ *   страницы, page:relayout, прокрутка ленты глав на телефоне).
+ * - Постер главы — только запасной вариант (ТЗ v3, scene-api v7): при работающем
+ *   WebGL (html[data-scene='webgl']) постеры не показываются вообще (display: none,
+ *   ленивые картинки не качаются) — ни до загрузки модели (сцена рисует облако
+ *   точек габарита со сканом), ни в мягком режиме (сцена показывает модель
+ *   статично в точке покоя). Постер виден без WebGL, после scene:lost (каркас
+ *   ставит data-scene='static') и в главе, для которой сцена прислала
+ *   scene:chapter-visual { state: 'error' } (GLB не загрузится) — класс is-fallback.
+ * - Подписи узлов: со сценой стоят у экранных координат якорей (только transform),
+ *   раскладка без наложений (src/ui/place.ts): справа/слева от кольца, строкой
+ *   выше/ниже, не на плашке, шапке и рейке; видимых ≥ 2, не поместившиеся — в
+ *   списке узлов под заголовком (.chapter__parts). Без сцены (нет WebGL, мягкий
+ *   режим, модель не в кадре) подписей поверх постера нет — только этот список.
+ * - Метки узлов: только когда модель главы в кадре (inFrame v6) и проявлена
+ *   целиком (scene:chapter-visual 'ready', v7); не показываются, если сцена
+ *   пометила якорь hidden (задняя сторона, закрыт деталью, ещё не раскрыт — v6) и
+ *   в фазе поворота модели (TURN, полный оборот).
+ * - Длина главы 250 svh (hybrid.css): прогресс 0…1 = 1,5 экрана прокрутки.
+ *   После остановки прокрутки рядом с точкой покоя — мягкий snap на неё;
+ *   PageDown/PageUp/Пробел в витрине ведут от точки покоя к точке покоя.
+ * - Кнопки «Разобрать/Собрать» нет (ТЗ v3 §7): модель раскрывается и собирается
+ *   только прокруткой (фазы сцены), без ручного состояния.
+ * - Клавиши: после последней главы следующая остановка — индекс проектов, а не
+ *   пустой конец главы (QA-4 П3).
  * - Вход по #project-…: браузер ставит верх главы под шапку (scroll-padding-top),
  *   отсюда — к точке покоя (QA-4 П2-2); то же при hashchange.
  * - Мягкий режим: сцене уходит текущая глава с прогрессом точки покоя (REST) —
- *   модель стоит раскрытой анфас, без прилёта, поворота и разбора по прокрутке.
+ *   модель стоит раскрытой анфас, без прилёта, поворота и разбора по прокрутке
+ *   (сцена в режиме reduced переставляет без движения).
  */
 import {
   SCENE_EVENTS,
@@ -37,12 +53,15 @@ import { motion } from '../motion/env';
 import { getLenis } from '../motion/smooth';
 import { layoutLabels, type LabelPlace, type Rect } from './place';
 import { REST, anchorOffset, inTurn, isStickyChapter, restOffset } from './chapter-rest';
-import { chapterLabelsOn, chapterPosterShown, keyStop, landedAtAnchor } from './page-math';
+import { chapterLabelsOn, chapterPosterShown, landedAtAnchor, nextStop } from './page-math';
 /** Окно притяжения к точке покоя после остановки прокрутки (|p − REST| меньше — snap). */
 const SNAP_WINDOW = 0.17;
 const SNAP_IDLE_MS = 220;
 /** Подпись «лишняя» столько кадров подряд — уходит в список под заголовком (и обратно). */
 const LIST_AFTER = 10;
+/** Класс активной главы и шапки на время прокрутки в главах и задержка его снятия. */
+const SCROLL_CLASS = 'is-scrolling';
+const SCROLL_GLASS_MS = 150;
 
 interface Chapter {
   id: string;
@@ -91,12 +110,6 @@ export function initShowcase(): ShowcaseController | null {
     };
   });
   const byId = new Map(chapters.map((c) => [c.id, c]));
-  const specRows = new Map(
-    Array.from(document.querySelectorAll<HTMLElement>('[data-spec-row]')).map((r) => [
-      r.dataset.specRow!,
-      r,
-    ]),
-  );
 
   let handle: SceneHandle | null = null;
   let unsub: (() => void) | null = null;
@@ -141,6 +154,7 @@ export function initShowcase(): ShowcaseController | null {
       const span = Math.max(1, r.height - vh);
       const p = clamp01(-r.top / span);
       c.p = p;
+      // Телефон: главы — горизонтальная лента, активна та, что в середине и по ширине.
       if (!next && r.top <= mid && r.bottom > mid && r.left <= midX && r.right > midX) {
         next = c;
         progress = p;
@@ -148,9 +162,7 @@ export function initShowcase(): ShowcaseController | null {
     }
     if (next !== active) {
       active?.el.classList.remove('is-active');
-      if (active) specRows.get(active.id)?.classList.remove('is-current');
       next?.el.classList.add('is-active');
-      if (next) specRows.get(next.id)?.classList.add('is-current');
       active = next;
     }
     send(next?.id ?? null, progress);
@@ -190,8 +202,7 @@ export function initShowcase(): ShowcaseController | null {
   addEventListener('pointerup', () => (pointerDown = false), { passive: true });
   addEventListener('pointercancel', () => (pointerDown = false), { passive: true });
 
-  // PageDown / PageUp / Пробел: в витрине — к соседней точке покоя (не через главу),
-  // вне листа проектов — обычная прокрутка.
+  // PageDown / PageUp / Пробел: в витрине — к соседней точке покоя (не через главу).
   const KEYS: Record<string, 1 | -1> = { PageDown: 1, PageUp: -1, ' ': 1 };
   document.addEventListener('keydown', (e) => {
     let dir = KEYS[e.key];
@@ -208,21 +219,40 @@ export function initShowcase(): ShowcaseController | null {
     // После последней главы — индекс проектов, а не пустой конец главы (QA-4 П3).
     const after = document.getElementById('projects-index');
     if (after) stops.push(Math.round(window.scrollY + after.getBoundingClientRect().top));
-    // Верх каждого листа: клавиша не перескакивает лист (QA-11 П2) — вне листа
-    // проектов PageDown/Пробел работают как обычная прокрутка.
-    const sheets = Array.from(document.querySelectorAll<HTMLElement>('[data-sheet-n]'), (s) =>
-      Math.round(window.scrollY + s.getBoundingClientRect().top),
-    );
-    const next = keyStop(stops, sheets, window.scrollY, dir, window.innerHeight);
+    const next = nextStop(stops, window.scrollY, dir, window.innerHeight);
     if (next === undefined) return;
     e.preventDefault();
     glideTo(next);
   });
 
+  // Стекло без размытия на время прокрутки в главах (над холстами сцены): класс —
+  // на активной главе и шапке (узкие поддеревья), не на корне документа.
+  const headerEl = document.querySelector<HTMLElement>('.site-header');
+  let scrollGlass = 0;
+  let marked: HTMLElement[] = [];
+  const unmark = () => {
+    for (const el of marked) el.classList.remove(SCROLL_CLASS);
+    marked = [];
+  };
+  const markScrolling = () => {
+    if (!handle || !active || motion.reduced) return;
+    if (marked[0] !== active.el) {
+      unmark();
+      marked = headerEl ? [active.el, headerEl] : [active.el];
+      for (const el of marked) el.classList.add(SCROLL_CLASS);
+    }
+    clearTimeout(scrollGlass);
+    scrollGlass = window.setTimeout(() => {
+      scrollGlass = 0;
+      unmark();
+    }, SCROLL_GLASS_MS);
+  };
+
   let queued = false;
   const onScroll = () => {
     clearTimeout(idle);
     idle = window.setTimeout(snapToRest, SNAP_IDLE_MS);
+    markScrolling();
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => {
@@ -241,7 +271,16 @@ export function initShowcase(): ShowcaseController | null {
     },
     { passive: true },
   );
-  // Высота страницы (постеры, шрифты, альбом) и перекладка после resize.
+  // Лента глав на телефоне: левый/правый край глав меняются её прокруткой.
+  document.querySelector('[data-chapters]')?.addEventListener(
+    'scroll',
+    () => {
+      dropGeo();
+      onScroll();
+    },
+    { passive: true },
+  );
+  // Высота страницы (постеры, шрифты, индекс) и перекладка после resize.
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(dropGeo).observe(document.body);
   addEventListener('page:relayout', dropGeo);
   addEventListener('load', dropGeo, { once: true });
@@ -276,7 +315,8 @@ export function initShowcase(): ShowcaseController | null {
     }
     return s;
   };
-  const header = document.querySelector<HTMLElement>('.head');
+  const header = document.querySelector<HTMLElement>('.site-header');
+  const rail = document.querySelector<HTMLElement>('[data-rail]');
   const toRect = (r: DOMRect): Rect => ({ x: r.left, y: r.top, w: r.width, h: r.height });
 
   const hideLabel = (el: HTMLElement) => {
@@ -288,19 +328,21 @@ export function initShowcase(): ShowcaseController | null {
     c.parts.get(id)?.classList.toggle('is-listed', on);
 
   /**
-   * Препятствия подписей (шапка, таблица главы) в координатах окна: читаются
+   * Препятствия подписей (шапка, плашка главы, рейка) в координатах окна: читаются
    * из DOM, только когда сменились прокрутка, глава или окно — кадры якорей в покое
    * (поворот модели) не заставляют пересчитывать раскладку.
    */
   let obst: { key: string; top: number; list: Rect[] } | null = null;
   const dropObstacles = () => (obst = null);
   const obstaclesOf = (c: Chapter) => {
-    const key = `${c.id}|${window.scrollY}|${window.innerWidth}|${window.innerHeight}`;
+    const key = `${c.id}|${window.scrollY}|${window.innerWidth}|${window.innerHeight}|${headerEl?.className ?? ''}`;
     if (obst && obst.key === key) return obst;
     const top = (header?.getBoundingClientRect().bottom ?? 0) + 8;
     const list: Rect[] = [];
     const text = c.el.querySelector<HTMLElement>('.chapter__text');
     if (text) list.push(toRect(text.getBoundingClientRect()));
+    const rr = rail?.getBoundingClientRect();
+    if (rr && rr.width > 0) list.push(toRect(rr));
     obst = { key, top, list };
     return obst;
   };
@@ -434,7 +476,7 @@ export function initShowcase(): ShowcaseController | null {
       visual = null;
       lastFrame = null;
       failed.clear();
-      document.documentElement.classList.remove('has-showcase-scene');
+      document.documentElement.classList.remove('has-showcase-scene', SCROLL_CLASS);
       chapters.forEach((c) => {
         clearAnchors(c);
         c.el.classList.remove('is-fallback');

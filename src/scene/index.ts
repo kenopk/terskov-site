@@ -304,7 +304,6 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
       signal,
       ease: motion.transfer.ease,
       quality: Q,
-      theme: pageTheme(),
     });
   } catch (err) {
     console.warn('[scene] фон WebGL не запущен — остаётся фото / CSS-градиент', err);
@@ -1258,12 +1257,6 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
         requestFrame();
       }, 320);
     },
-    setTheme(theme) {
-      env?.setTheme(theme);
-      // Свет дрона и отражения догоняют новую атмосферу (onChange фона) — кадр сразу.
-      needsRender = true;
-      requestFrame();
-    },
     setSection(id) {
       activeId = id;
       requestFrame();
@@ -1450,9 +1443,3 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   requestFrame();
   return handle;
 };
-
-/** v13: тема страницы из html[data-theme] (ставит скрипт в <head>); нет — по секциям. */
-function pageTheme(): 'light' | 'dark' | null {
-  const t = typeof document === 'undefined' ? null : document.documentElement.dataset.theme;
-  return t === 'light' || t === 'dark' ? t : null;
-}

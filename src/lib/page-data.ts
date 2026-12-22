@@ -13,8 +13,12 @@ export interface PageData {
   alternates: Record<Lang, string>;
   build: string;
   projects: number;
+  /** Шаблоны строк прелоадера на языке страницы (content/ui.json → preloader). */
+  preloader: Record<string, string>;
   /** Главы-витрины главной (scene-api v5 → context.showcase); на других страницах нет. */
   showcase?: ShowcaseProject[];
+  /** Подписи прелоадера «Предполётная проверка» (content/ui.json → preflight). */
+  preflight?: Record<string, string>;
 }
 
 /** Тексты соседнего языка (<script id="i18n-alt">). */

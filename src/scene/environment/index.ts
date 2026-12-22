@@ -33,7 +33,6 @@ import {
   type Atmosphere,
   type PresetDef,
   type PresetId,
-  type SkyTheme,
 } from './presets.ts';
 import { encodeSrgb, skyUniforms } from './sky-model.ts';
 import { featureDefines, makeSkyUniforms, writeSky, type U } from './uniforms.ts';
@@ -87,11 +86,6 @@ export interface EnvironmentOptions {
   ease?: (t: number) => number;
   /** Профиль качества машины (src/scene/perf.ts); по умолчанию mid. */
   quality?: Quality;
-  /**
-   * v13: тема страницы (html[data-theme]) — время суток неба одно на всю страницу
-   * (presets.ts → themes). null — время суток по секциям (как до ТЗ v3).
-   */
-  theme?: SkyTheme | null;
 }
 
 /** Дрон на экране для пресета flow: центр и радиус силуэта, CSS px; скорость, ширин экрана/с. */
@@ -114,8 +108,6 @@ export interface EnvironmentHandle {
   lightingAt(u?: number): DroneLighting;
   /** Сменить пресет без пересоздания холста (кроссфейд 0,5 с). */
   setPreset(id: string): void;
-  /** v13: тема страницы — дневное или ночное небо при той же высоте; null — по секциям. */
-  setTheme(theme: SkyTheme | null): void;
   /** Ведущая координата секций снаружи (null — своя, по прокрутке). */
   setSectionCoordinate(u: number | null): void;
   /** Положение дрона для линий тока (пресет flow); null — дрона нет (поток без тела). */
@@ -244,8 +236,7 @@ export function initEnvironment(
   /** Высокое окно (высота > ширины): поправки portrait пресета (горизонт ниже). */
   let portrait = window.innerHeight > window.innerWidth;
   const ids = sections.map((s) => s.id);
-  let theme: SkyTheme | null = opts.theme ?? null;
-  let list = sectionAtmospheres(def, ids, portrait, theme);
+  let list = sectionAtmospheres(def, ids, portrait);
 
   const renderer = new WebGLRenderer({
     antialias: false,
@@ -509,7 +500,7 @@ export function initEnvironment(
     textDoc = null;
     if (height > width !== portrait) {
       portrait = height > width;
-      list = sectionAtmospheres(def, ids, portrait, theme);
+      list = sectionAtmospheres(def, ids, portrait);
     }
     const sy = window.scrollY;
     centers = sections.map((s) => {
@@ -868,14 +859,6 @@ export function initEnvironment(
     lightingAt(u) {
       return droneLighting(def, atmosphereAt(list, u ?? uSmooth));
     },
-    setTheme(next) {
-      if (next === theme) return;
-      theme = next;
-      list = sectionAtmospheres(def, ids, portrait, theme);
-      lastNotifyU = -1;
-      needsRender = true;
-      request();
-    },
     setPreset(id) {
       const next = readEnvironmentConfig(opts.rawEnv, id);
       if (!next.def || next.def.id === def.id) return;
@@ -888,7 +871,7 @@ export function initEnvironment(
       window.setTimeout(() => {
         if (destroyed || !cfg.def) return;
         def = cfg.def;
-        list = sectionAtmospheres(def, ids, portrait, theme);
+        list = sectionAtmospheres(def, ids, portrait);
         gov = makeGov();
         scale = gov.value;
         applyScale();

@@ -4,7 +4,6 @@
  * В клиентский бандл не попадает.
  */
 import {
-  certificatesSchema,
   creditsSchema,
   DRAFT_MARKERS,
   droneForPageSchema,
@@ -13,7 +12,6 @@ import {
   siteSchema,
   tagsSchema,
   uiSchema,
-  type Certificate,
   type CreditsData,
   type DroneForPage,
   type I18nText,
@@ -40,12 +38,6 @@ const rootFiles = import.meta.glob<unknown>(
   ],
   { eager: true, import: 'default' },
 );
-
-/** Диплом и сертификаты (ТЗ v3, п. 8): данные готовят исследователи, картинки — assets/certs/. */
-const certificateFiles = import.meta.glob<unknown>('/src/content/certificates.json', {
-  eager: true,
-  import: 'default',
-});
 
 const manifestFiles = import.meta.glob<unknown>('/assets/models/projects/manifest.json', {
   eager: true,
@@ -91,8 +83,6 @@ export interface Content {
   projects: Project[];
   /** manifest.json моделей проектов (ведут 3D); null — файла нет или он не читается. */
   models: ModelsManifest | null;
-  /** Диплом и сертификаты по порядку альбома (лист 2). */
-  certificates: Certificate[];
   /** Предупреждения: маркеры [УТОЧНИТЬ]/[ЗАПОЛНИТЬ]/[ЧЕРНОВИК] и мягкие правила. */
   warnings: string[];
 }
@@ -153,12 +143,6 @@ export function loadContent(opts: LoadOptions = {}): Content {
     warnings.push(...soft.map((w) => `${w} (главы-витрины без моделей)`));
   }
 
-  const certRaw = certificateFiles['/src/content/certificates.json'];
-  const certificates =
-    certRaw === undefined
-      ? []
-      : (check(certificatesSchema, certRaw, 'src/content/certificates.json', problems) ?? []);
-
   const projects: Project[] = [];
   for (const [key, raw] of Object.entries(projectFiles)) {
     const file = key.slice(1);
@@ -206,17 +190,7 @@ export function loadContent(opts: LoadOptions = {}): Content {
     throw new ContentError(warnings.map((w) => `[STRICT] ${w}`));
   }
 
-  return {
-    site: site!,
-    ui: ui!,
-    credits: credits!,
-    tags: tags!,
-    drone,
-    projects,
-    models,
-    certificates,
-    warnings,
-  };
+  return { site: site!, ui: ui!, credits: credits!, tags: tags!, drone, projects, models, warnings };
 }
 
 /** project.json → showcase + manifest → глава; чего нет в контенте — берётся из manifest. */

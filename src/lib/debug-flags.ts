@@ -1,15 +1,18 @@
 /**
  * Флаги изоляции производительности (только адресная строка, в интерфейс не входят):
  *
- *   ?nosun        — диск солнца только в куполе фона (холст дрона его не рисует)
- *   ?scene=off    — без WebGL (src/lib/capabilities.ts)
+ *   ?nosun        — диск солнца рисует шейдер фона (без DOM-спрайта [data-scene-sun])
+ *   ?noglass      — стекло без backdrop-filter везде (плотная заливка той же плашки)
+ *   ?noheaderfx   — шапка неподвижна: без авто-прятания, докрутки и перехода translate
+ *   ?nobgfx       — без слоёв неба по фазам (.stage__env::before/::after), растушёвок
+ *                   mask-image (листы, постеры, кадр дрона) и градиента-шторки подвала
+ *   ?scene=off    — без WebGL (было раньше, src/lib/capabilities.ts)
  *   ?debug=fps    — HUD: к/с, среднее за 5 с, кадры > 50/100 мс, long tasks
  *
- * v3: флаги ?noglass, ?noheaderfx, ?nobgfx убраны вместе со стеклом, прячущейся
- * шапкой и слоями неба по фазам. Ставятся один раз при загрузке в
- * html[data-perf~='…'] — во время прокрутки корень не меняется.
+ * Флаги можно сочетать: ?nosun&noglass&debug=fps. Ставятся один раз при загрузке в
+ * html[data-perf~='…'] (CSS) — во время прокрутки корень не меняется.
  */
-export const PERF_FLAGS = ['nosun'] as const;
+export const PERF_FLAGS = ['nosun', 'noglass', 'noheaderfx', 'nobgfx'] as const;
 export type PerfFlag = (typeof PERF_FLAGS)[number];
 
 /** Флаги из строки запроса (`?nosun`, `?nosun=1`, `?perf=nosun,noglass`). */

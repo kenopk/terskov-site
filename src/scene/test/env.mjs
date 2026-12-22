@@ -90,42 +90,6 @@ export function runEnvTests(test, near, droneConfig) {
     near(al[1].sunElevation, P.atmosphereAt(P.sectionAtmospheres(def, ['experience']), 0).sunElevation, 1e-12);
   });
 
-  test('v13 тема страницы: время суток одно на всю страницу, высота — по секциям', () => {
-    const def = P.PRESETS.stratosphere;
-    const order = droneConfig?.sections?.order ?? IDS;
-    const plain = P.sectionAtmospheres(def, order);
-    for (const theme of ['light', 'dark']) {
-      const list = P.sectionAtmospheres(def, order, false, theme);
-      const sun = new Set(list.map((a) => a.sunElevation));
-      assert.equal(sun.size, 1, `${theme}: одно солнце на все секции`);
-      list.forEach((a, i) => assert.equal(a.altitudeKm, plain[i].altitudeKm));
-    }
-    const day = P.sectionAtmospheres(def, ['hero'], false, 'light')[0];
-    const night = P.sectionAtmospheres(def, ['hero'], false, 'dark')[0];
-    assert.ok(day.sunElevation > 0 && night.sunElevation < -12, 'день — солнце над горизонтом, ночь — ниже −12°');
-  });
-
-  test('ТЗ v3 «взлёт»: высота камеры фона не убывает по всей странице (секции и переходы)', () => {
-    const def = P.PRESETS.stratosphere;
-    const order = droneConfig?.sections?.order ?? IDS;
-    const glide = (t) => t * t * (3 - 2 * t);
-    for (const portrait of [false, true]) {
-      const list = P.sectionAtmospheres(def, order, portrait);
-      for (const ease of [undefined, glide]) {
-        let prev = -Infinity;
-        for (let u = 0; u <= list.length - 1 + 1e-9; u += 0.05) {
-          const h = P.atmosphereAt(list, u, ease).altitudeKm;
-          assert.ok(h >= prev - 1e-9, `высота убывает в u=${u.toFixed(2)}: ${prev} → ${h}`);
-          prev = h;
-        }
-      }
-      for (let i = 0; i + 1 < list.length; i++)
-        assert.ok(list[i + 1].altitudeKm >= list[i].altitudeKm, `${order[i]} → ${order[i + 1]}`);
-      assert.ok(list.at(-1).altitudeKm > list[0].altitudeKm + 10, 'к концу заметно выше героя');
-    }
-    console.log(`    высота по секциям: ${P.sectionAtmospheres(def, order).map((a) => a.altitudeKm).join(' → ')} км`);
-  });
-
   test('horizonY (контракт motion C4): горизонт ложится на заданную долю высоты', () => {
     for (const id of ['stratosphere', 'relief', 'blueprint']) {
       const base = P.PRESETS[id];

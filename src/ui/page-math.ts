@@ -6,9 +6,9 @@
  * - «браузер довёл до якоря #project-…» с учётом scroll-padding/scroll-margin (QA-4 П2-2);
  * - якорь прокрутки при изменении размера окна: что было на экране — то и остаётся
  *   (QA-4 П2-3);
- * - витрина при WebGL (ТЗ v3): когда показывать метки узлов и постер-фолбэк главы.
- * v3: фазы неба по прокрутке и прячущаяся шапка убраны (тема — по времени, шапка
- * всегда на виду).
+ * - витрина при WebGL (ТЗ v3): когда показывать метки узлов и постер-фолбэк главы;
+ * - фазы неба: цель рейки → day/night/dawn и секция-образец каждой фазы для
+ *   CSS-фолбэка неба без WebGL (QA-4 П3).
  */
 
 /**
@@ -52,27 +52,6 @@ export function nextStop(
       : stops.filter((y) => y < now - 4).sort((a, b) => b - a)[0];
   if (next === undefined || Math.abs(next - now) > maxScreens * vh) return undefined;
   return next;
-}
-
-/**
- * Остановка клавиши с учётом листов (QA-11 П2): если между текущим положением и
- * остановкой лежит верх листа (`sheets`, px документа), клавиша работает как обычная
- * прокрутка — иначе короткий лист («Опыт») пролетался целиком к первой витрине.
- * Остановки перехватываются только внутри листа проектов.
- */
-export function keyStop(
-  stops: readonly number[],
-  sheets: readonly number[],
-  now: number,
-  dir: 1 | -1,
-  vh: number,
-  maxScreens = 2.6,
-): number | undefined {
-  const next = nextStop(stops, now, dir, vh, maxScreens);
-  if (next === undefined) return undefined;
-  const lo = Math.min(now, next) + 4;
-  const hi = Math.max(now, next) - 4;
-  return sheets.some((y) => y > lo && y < hi) ? undefined : next;
 }
 
 /**
@@ -174,30 +153,78 @@ export function chapterPosterShown(o: { scene: 'webgl' | 'static'; failed: boole
   return o.scene !== 'webgl' || o.failed;
 }
 
-/**
- * Высотомер (QA-8 П2-1): засечки листов стоят равномерно (доля i / n, последний
- * отрезок — под подпись «Контакты»), маркер идёт кусочно-линейно: между началом
- * листа i и листа i + 1 — по отрезку между их засечками. `tops` — начала листов
- * в координатах прокрутки, `max` — предельная прокрутка. Дальше последнего
- * начала (или конца страницы) маркер стоит на засечке последнего листа.
- */
-export const altimeterTickAt = (i: number, count: number): number =>
-  count > 0 ? Math.min(1, Math.max(0, i / count)) : 0;
+/* ---------- фазы неба ---------- */
 
-export function altimeterMarkAt(scrollY: number, tops: readonly number[], max: number): number {
-  const n = tops.length;
-  if (n === 0) return 0;
-  const knots = tops.map((t) => Math.min(Math.max(0, t), max));
-  // Последний лист обычно не доезжает до верха окна: конец страницы = его засечка.
-  for (let i = 1; i < n; i++) knots[i] = Math.max(knots[i] as number, knots[i - 1] as number);
-  if (scrollY <= (knots[0] as number)) return altimeterTickAt(0, n);
-  for (let i = 0; i < n - 1; i++) {
-    const a = knots[i] as number;
-    const b = knots[i + 1] as number;
-    if (scrollY < b) {
-      const f = b > a ? (scrollY - a) / (b - a) : 1;
-      return altimeterTickAt(i, n) + f * (altimeterTickAt(i + 1, n) - altimeterTickAt(i, n));
-    }
+export type SkyPhase = 'day' | 'night' | 'dawn';
+export const SKY_PHASES: readonly SkyPhase[] = ['day', 'night', 'dawn'];
+
+/** Фаза по цели рейки (токены scene.skyPhase); главы project-… — как «projects». */
+export function phaseOf(target: string, map: Readonly<Record<string, string>>): SkyPhase {
+  const raw = map[target] ?? (target.startsWith('project') ? (map.projects ?? 'night') : 'day');
+  return (SKY_PHASES as readonly string[]).includes(raw) ? (raw as SkyPhase) : 'day';
+}
+
+/**
+ * Секция-образец каждой фазы (первая по порядку токенов): из неё считается CSS-кадр
+ * неба этой фазы — тот же, что у сцены в этих секциях (day → hero, night → projects,
+ * dawn → contacts). Фаза без секции — hero.
+ */
+export function phaseSections(map: Readonly<Record<string, string>>): Record<SkyPhase, string> {
+  const out: Record<SkyPhase, string> = { day: 'hero', night: 'hero', dawn: 'hero' };
+  const seen = new Set<SkyPhase>();
+  for (const [section, phase] of Object.entries(map)) {
+    const ph = phaseOf(section, { [section]: phase });
+    if (seen.has(ph) || ph !== phase) continue;
+    seen.add(ph);
+    out[ph] = section;
   }
-  return altimeterTickAt(n - 1, n);
+  return out;
+}
+
+/* ---------- шапка над крупными заголовками (review-2 №3) ---------- */
+
+export interface Span {
+  top: number;
+  bottom: number;
+}
+
+/**
+ * Крупный заголовок под шапкой в покое → на сколько сдвинуть прокрутку (px; «+» —
+ * вниз по странице, заголовок уходит вверх за край окна; «−» — вверх, заголовок
+ * опускается под шапку с зазором `gap`). Выбирается меньший сдвиг не длиннее `max`.
+ * 0 — ни один заголовок не пересекает полосу шапки; null — пересекает, но сдвиг
+ * длиннее `max` (тогда шапка прячется, а прокрутка не трогается).
+ */
+export function headingNudge(
+  headings: readonly Span[],
+  band: Span,
+  max: number,
+  gap = 16,
+): number | null {
+  for (const h of headings) {
+    if (h.bottom - h.top <= 0) continue;
+    if (!(h.top < band.bottom + gap && h.bottom > band.top)) continue;
+    const down = h.top - (band.bottom + gap); // ≤ 0: заголовок вниз, под шапку
+    const up = h.bottom; // > 0: заголовок целиком выше окна
+    const best = Math.abs(down) <= up ? down : up;
+    return Math.abs(best) <= max ? Math.round(best) : null;
+  }
+  return 0;
+}
+
+/**
+ * Шапка прячется при прокрутке вниз и возвращается при прокрутке вверх. `from` —
+ * где сменилось направление, `y` — сейчас. Порог `step` гасит дрожь колеса и
+ * тачпада; выше `top` шапка видна всегда.
+ */
+export function headerHidden(
+  was: boolean,
+  from: number,
+  y: number,
+  opts: { top: number; step: number },
+): boolean {
+  if (y <= opts.top) return false;
+  if (y - from >= opts.step) return true;
+  if (from - y >= opts.step) return false;
+  return was;
 }

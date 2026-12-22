@@ -1,12 +1,14 @@
 /**
- * Плавная прокрутка Lenis (storyboard §10): свой rAF (autoRaf). Не создаётся при
- * мягком режиме («Движение: выключено», системное reduce) и на телефоне.
+ * Плавная прокрутка Lenis (storyboard §10): ведётся тикером GSAP, связана
+ * с ScrollTrigger. Не создаётся при reduced-motion/паузе и на телефоне.
  */
 import Lenis from 'lenis';
+import { gsap, ScrollTrigger } from './gsap';
 import { motion, T } from './env';
 import { restOffset } from '../ui/chapter-rest';
 
 let lenis: Lenis | null = null;
+let tick: ((time: number) => void) | null = null;
 
 export function getLenis(): Lenis | null {
   return lenis;
@@ -21,16 +23,22 @@ export function startSmooth(): void {
     wheelMultiplier: o.wheelMultiplier,
     touchMultiplier: o.touchMultiplier,
     syncTouch: o.syncTouch,
-    autoRaf: true,
+    autoRaf: false,
     anchors: false, // якоря ведём сами: длительность по расстоянию (storyboard §6)
     stopInertiaOnNavigate: o.stopInertiaOnNavigate,
   });
+  lenis.on('scroll', ScrollTrigger.update);
+  tick = (time) => lenis?.raf(time * 1000);
+  gsap.ticker.add(tick);
+  gsap.ticker.lagSmoothing(o.gsapTickerLagSmoothing);
 }
 
 export function stopSmooth(): void {
   if (!lenis) return;
+  if (tick) gsap.ticker.remove(tick);
   lenis.destroy();
   lenis = null;
+  tick = null;
 }
 
 /**
@@ -39,13 +47,7 @@ export function stopSmooth(): void {
  * главы, где модели ещё нет и висел бы постер (QA-3 П2-2).
  */
 export function scrollToTarget(target: HTMLElement, onDone?: () => void): void {
-  // Явная прокрутка (Lenis и window.scrollTo с top) scroll-padding-top не учитывает:
-  // заголовок листа уходил под шапку (QA-8 П3-1). Главе — точка покоя, без поля.
-  const rest = restOffset(target);
-  const pad = rest
-    ? 0
-    : parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-  const top = target.getBoundingClientRect().top + rest - pad;
+  const top = target.getBoundingClientRect().top + restOffset(target);
   if (!lenis || motion.reduced) {
     window.scrollTo({ top: window.scrollY + top, behavior: motion.reduced ? 'auto' : 'smooth' });
     onDone?.();
@@ -105,6 +107,10 @@ export function initAnchors(): void {
     const target = id ? document.getElementById(id) : null;
     if (!target) return;
     ev.preventDefault();
+    // Глава в горизонтальной ленте (телефон): сначала сдвинуть ленту к ней.
+    const ribbon = target.closest<HTMLElement>('[data-chapters]');
+    if (ribbon && ribbon.scrollWidth > ribbon.clientWidth)
+      ribbon.scrollTo({ left: target.offsetLeft - ribbon.offsetLeft, behavior: 'auto' });
     scrollToTarget(target, () => {
       if (
         !target.hasAttribute('tabindex') &&

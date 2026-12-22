@@ -19,8 +19,6 @@ import { motion } from '../motion/env';
 import type { CalloutsController } from '../ui/callouts';
 import type { ShowcaseController } from '../ui/showcase';
 import { RELAYOUT_EVENT } from '../ui/resize-anchor';
-import { onTheme } from '../ui/theme';
-import { daySkyStops, skyGradient, themedSkyStops } from './theme-sky';
 
 /* Модуль сцены ищется через glob: пока файла нет, сборка не падает. */
 const sceneModules = import.meta.glob<SceneModule>('../scene/index.ts');
@@ -61,36 +59,16 @@ function envFromUrl(): string | null {
  */
 async function applyCssEnv(preset: string): Promise<void> {
   const loadConfig = droneConfigs['/content/drone.config.json'];
-  const [{ applyEnvFallback }, config] = await Promise.all([
+  const [{ applyEnvFallback }, { phaseVarsFor }, config] = await Promise.all([
     import('../scene/environment/fallback.ts'),
+    import('./sky-phases-env'),
     loadConfig ? loadConfig() : null,
   ]);
   const rawEnv = (config as { environment?: unknown } | null)?.environment;
   const html = document.documentElement;
-  const css = applyEnvFallback(html, rawEnv, 'hero', preset);
-  // v3: кадр неба для обеих тем — один и тот же (другой пресет — только для показов).
-  // QA-8 П1-1: каждой теме — свой предел яркости (theme.sky → --sky-light / --sky-dark).
-  if (css) {
-    const cs = getComputedStyle(html);
-    const limit = (name: string, dflt: string) => cs.getPropertyValue(name).trim() || dflt;
-    // Цвета текста текущей темы (переменные другой темы здесь не видны) — только предел.
-    const mix = Number(limit('--sky-tint-mix', '0.55'));
-    html.style.setProperty(
-      '--env-bg-light',
-      skyGradient(
-        daySkyStops(
-          css.stops,
-          limit('--sky-tint', '#DCE5E9'),
-          Number.isFinite(mix) ? mix : 0.55,
-          limit('--sky-light', '#D3DCE2'),
-        ),
-      ),
-    );
-    html.style.setProperty(
-      '--env-bg-dark',
-      skyGradient(themedSkyStops(css.stops, limit('--sky-dark', '#0B1A2C'), 'dark')),
-    );
-  }
+  applyEnvFallback(html, rawEnv, 'hero', preset);
+  // Кадры ночи и рассвета того же пресета (фазы неба без WebGL, QA-4 П3).
+  for (const [k, v] of Object.entries(phaseVarsFor(rawEnv, preset))) html.style.setProperty(k, v);
 }
 
 export function startScene(
@@ -160,7 +138,7 @@ export function startScene(
     textSide: (element.dataset.textSide ?? 'left') as TextSide,
   }));
   const controller = new AbortController();
-  root.dataset.intro = 'manual'; // влёт — после загрузки шрифтов (main.ts)
+  root.dataset.intro = 'manual'; // влёт — после прелоадера
 
   const fallback = (reason: string, err?: unknown) => {
     if (err) console.error('[scene] не запустилась, остаётся статичный кадр', err);
@@ -197,9 +175,10 @@ export function startScene(
     }
     html.dataset.sceneReady = 'true';
     wire(handle, sections);
-    // Зоны листа 1 страница задаёт атрибутами (data-scene-avoid на имени и таблицах,
-    // data-scene-zone на окне дрона); сцена меряет их сама при resize, здесь — ещё раз
-    // после загрузки шрифтов.
+    // Зоны героя страница задаёт атрибутами (data-scene-avoid на имени и плашке,
+    // data-scene-zone на окне дрона); сцена меряет их сама при resize и после
+    // загрузки шрифтов. После входа героя (плашка доехала до места) — ещё раз.
+    document.addEventListener('hero:intro-done', refreshZones, { once: true });
     void document.fonts.ready.then(refreshZones);
     // Окно изменило размер (src/ui/resize-anchor.ts): после восстановления прокрутки —
     // зоны героя и чипы заново (QA-4 П2-3).
@@ -211,8 +190,6 @@ export function startScene(
     // висения и петель. Передаётся всегда — в т. ч. «полный» при системном reduce.
     handle.setMotionPaused?.(motion.reduced);
     motion.onChange(() => handle?.setMotionPaused?.(motion.reduced));
-    // v8: тема страницы (кнопка «Тема», граница часа) — дневное или ночное небо.
-    onTheme((t) => handle?.setTheme?.(t));
     if (callouts) {
       const onFrame = (f: CalloutsFrame) => callouts.update(f);
       if (handle.onCallouts) handle.onCallouts(onFrame);

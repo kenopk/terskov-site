@@ -1,90 +1,139 @@
 /**
- * Шапка-штамп (spec §4): всегда на виду, не прячется. Здесь:
- * - графы «Раздел» и «Лист» (и «Лист N из 5» на телефоне) — лист, в котором
- *   середина окна; считается по прокрутке раз в кадр (не IntersectionObserver
- *   с rootMargin: в cross-origin iframe он игнорируется — QA П2-3);
- * - событие sheet:change { n, id } — высотомеру;
- * - лист-меню «Ещё» (popover): aria-expanded у кнопки, закрытие после выбора пункта.
+ * Шапка не ложится на крупные заголовки (review-2 №3: «70 %» и «Опыт» уходили под
+ * чип «Александр Терсков»).
+ *
+ * - Прокрутка вниз (дальше полэкрана от верха) — шапка уезжает вверх; прокрутка
+ *   вверх на ≥ 24 px, верх страницы, фокус внутри шапки, открытое меню, подсказка
+ *   «Анимации» — шапка видна.
+ *   Читая вниз, посетитель не видит шапку поверх текста вовсе.
+ * - Остановка прокрутки (≥ 200 мс) при видимой шапке: если крупный заголовок
+ *   (имя, «70», заголовки секций) пересекает полосу шапки — плавно докручиваем на
+ *   меньший сдвиг (≤ 30 % окна), чтобы он встал под шапку с зазором или ушёл за
+ *   верх окна; в мягком режиме и при большом сдвиге — шапка прячется, прокрутка
+ *   не трогается.
+ * - Главы-витрины сюда не входят: у них своя точка покоя (showcase.ts).
+ * Математика — page-math.ts (headingNudge, headerHidden), тесты — tests/unit.
  */
+import { motion } from '../motion/env';
+import { getLenis } from '../motion/smooth';
+import { headerHidden, headingNudge, type Span } from './page-math';
+import { perfFlag } from '../lib/debug-flags';
 
-export const SHEET_EVENT = 'sheet:change';
-
-export interface SheetChange {
-  n: number;
-  id: string;
-}
+const BIG = '.hero__name, .odo, .section-title';
+const IDLE_MS = 200;
+const STEP = 24;
+const NUDGE_MAX = 0.3;
+const GAP = 16;
 
 export function initHeader(): void {
-  initMore();
-  const sheets = Array.from(document.querySelectorAll<HTMLElement>('[data-sheet-n]'));
-  if (!sheets.length) return;
-  const names = Array.from(document.querySelectorAll<HTMLElement>('[data-head-name]'));
-  const numCells = document.querySelectorAll<HTMLElement>('[data-head-sheet]');
-  let current = -1;
+  const header = document.querySelector<HTMLElement>('.site-header');
+  if (!header) return;
+  // ?noheaderfx — шапка неподвижна (замер: без обработчиков прокрутки и докрутки).
+  if (perfFlag('noheaderfx')) return;
+  const menu = document.querySelector<HTMLElement>('[data-menu]');
+  const plates = Array.from(header.querySelectorAll<HTMLElement>('.site-header__plate'));
 
-  const pick = (): number => {
-    // Конец страницы: последний лист (подвал «Контакты») короче половины окна и
-    // до середины не доезжает — включаем его по достижении низа (QA-8 П3-2).
-    const doc = document.documentElement;
-    if (window.scrollY > 0 && window.scrollY >= doc.scrollHeight - window.innerHeight - 4) {
-      return sheets.length - 1;
-    }
-    const mid = window.innerHeight / 2;
-    let idx = 0;
-    for (let i = 0; i < sheets.length; i++) {
-      const r = sheets[i]!.getBoundingClientRect();
-      if (r.top <= mid) idx = i;
-    }
-    return idx;
+  let hidden = false;
+  let from = window.scrollY;
+  let lastY = from;
+  let quietUntil = 0;
+  let pointerDown = false;
+
+  const menuOpen = () =>
+    Boolean(menu && (menu.classList.contains('is-open') || safeMatches(menu, ':popover-open')));
+  const pinned = () =>
+    menuOpen() ||
+    header.matches(':focus-within') ||
+    Boolean(header.querySelector('.motion-hint.is-shown'));
+
+  const set = (h: boolean) => {
+    if (h && pinned()) h = false;
+    if (h === hidden) return;
+    hidden = h;
+    header.classList.toggle('is-hidden', h);
   };
 
-  const set = (idx: number) => {
-    if (idx === current) return;
-    current = idx;
-    const el = sheets[idx]!;
-    const n = Number(el.dataset.sheetN ?? idx + 1);
-    // В графе «Раздел» лежат названия всех листов (переводятся вместе со страницей).
-    names.forEach((nm, i) => (nm.hidden = i !== idx));
-    numCells.forEach((c) => (c.textContent = String(n)));
-    document.dispatchEvent(new CustomEvent<SheetChange>(SHEET_EVENT, { detail: { n, id: el.id } }));
+  /** Полоса шапки в окне (по плашкам: шапка сама — во всю ширину, без фона). */
+  const band = (): Span => {
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (const p of plates) {
+      const r = p.getBoundingClientRect();
+      if (r.height <= 0) continue;
+      top = Math.min(top, r.top);
+      bottom = Math.max(bottom, r.bottom);
+    }
+    return Number.isFinite(top) ? { top, bottom } : { top: 0, bottom: 0 };
   };
 
+  const headings = (): Span[] => {
+    const vh = window.innerHeight;
+    const out: Span[] = [];
+    document.querySelectorAll<HTMLElement>(BIG).forEach((el) => {
+      if (el.closest('[data-chapter]')) return;
+      const r = el.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < vh) out.push({ top: r.top, bottom: r.bottom });
+    });
+    return out;
+  };
+
+  const settle = () => {
+    if (hidden || pointerDown || performance.now() < quietUntil) return;
+    const b = band();
+    if (b.bottom <= 0) return;
+    const d = headingNudge(headings(), b, window.innerHeight * NUDGE_MAX, GAP);
+    if (d === 0) return;
+    if (d === null || motion.reduced) return set(true);
+    quietUntil = performance.now() + 900;
+    const y = Math.max(0, window.scrollY + d);
+    const lenis = getLenis();
+    if (lenis) lenis.scrollTo(y, { duration: 0.6 });
+    else window.scrollTo({ top: y, behavior: 'smooth' });
+  };
+
+  let idle = 0;
   let queued = false;
   const onScroll = () => {
+    clearTimeout(idle);
+    idle = window.setTimeout(settle, IDLE_MS);
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
-      set(pick());
+      const y = window.scrollY;
+      // Смена направления — новая точка отсчёта порога.
+      if ((y - lastY) * (lastY - from) < 0) from = lastY;
+      lastY = y;
+      // Своя докрутка не прячет и не показывает шапку.
+      if (performance.now() < quietUntil) return;
+      const next = headerHidden(hidden, from, y, { top: window.innerHeight * 0.5, step: STEP });
+      if (next !== hidden) {
+        set(next);
+        from = y;
+      }
     });
   };
-  addEventListener('scroll', onScroll, { passive: true });
-  addEventListener('resize', onScroll, { passive: true });
-  set(pick());
+
+  window.addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('pointerdown', () => (pointerDown = true), { passive: true });
+  addEventListener('pointerup', () => (pointerDown = false), { passive: true });
+  addEventListener('pointercancel', () => (pointerDown = false), { passive: true });
+  header.addEventListener('focusin', () => set(false));
+  menu?.addEventListener('toggle', () => menuOpen() && set(false));
+  // Курсор у верхнего края окна — шапка возвращается (мышь, не касание).
+  addEventListener(
+    'pointermove',
+    (e) => {
+      if (hidden && e.pointerType === 'mouse' && e.clientY < 24) set(false);
+    },
+    { passive: true },
+  );
 }
 
-/** «Ещё»: popover открывается без JS (popovertarget); здесь — состояние и закрытие. */
-function initMore(): void {
-  const menu = document.querySelector<HTMLElement>('[data-more]');
-  const btn = document.querySelector<HTMLButtonElement>('[data-more-open]');
-  if (!menu || !btn) return;
-  const isOpen = () => {
-    try {
-      return menu.matches(':popover-open');
-    } catch {
-      return false;
-    }
-  };
-  menu.addEventListener('toggle', () => btn.setAttribute('aria-expanded', String(isOpen())));
-  // Выбор пункта: ссылка уводит (лист, PDF, язык) — меню закрывается; кнопки
-  // «Тема» и «Движение» оставляют меню открытым, чтобы видеть новое значение.
-  menu.addEventListener('click', (e) => {
-    const a = (e.target as Element | null)?.closest('a');
-    if (!a || !isOpen()) return;
-    try {
-      menu.hidePopover();
-    } catch {
-      /* без Popover API меню — обычный блок */
-    }
-  });
+function safeMatches(el: Element, sel: string): boolean {
+  try {
+    return el.matches(sel);
+  } catch {
+    return false;
+  }
 }

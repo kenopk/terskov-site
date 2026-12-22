@@ -67,12 +67,12 @@ const near = (a, b, eps, msg) =>
   assert.ok(Math.abs(a - b) <= eps, `${msg ?? ''} ожидалось ${b} ± ${eps}, получено ${a}`);
 
 /* Страница по docs/ux/structure.md §3 и решению руководителя. */
-// Главная v3 (вёрстка 2026-12-22): О себе → Образование → Опыт → Пет-проекты → Контакты.
 const PAGE = [
   { id: 'hero', textSide: 'center' },
-  { id: 'education', textSide: 'left' },
-  { id: 'experience', textSide: 'right' },
+  { id: 'ru70', textSide: 'left' },
   { id: 'projects', textSide: 'right' },
+  { id: 'skills', textSide: 'left' },
+  { id: 'experience', textSide: 'right' },
   { id: 'contacts', textSide: 'left' },
 ];
 
@@ -293,16 +293,13 @@ const cfg = readSceneConfig(droneConfig, motionTokens);
 test('секции в порядке конфига, позы и свет прочитаны', () => {
   assert.deepEqual(
     cfg.sections.map((s) => s.id),
-    ['hero', 'education', 'experience', 'projects', 'contacts'],
+    ['hero', 'ru70', 'projects', 'skills', 'experience', 'contacts'],
   );
   const hero = cfg.sections[0];
   assert.equal(hero.pose.depth, droneConfig.sections.items.hero.depth);
   assert.equal(hero.pose.yaw, droneConfig.sections.items.hero.rotationDeg.yaw);
   assert.equal(hero.showCallouts, true);
-  assert.equal(
-    cfg.sections.find((x) => x.id === 'contacts').light.sun,
-    droneConfig.lighting.perSection.contacts.sunIntensityMul,
-  );
+  assert.equal(cfg.sections[5].light.sun, droneConfig.lighting.perSection.contacts.sunIntensityMul);
   assert.equal(cfg.intro.x, droneConfig.sections.intro.from.x);
   assert.equal(cfg.callouts.length, droneConfig.callouts.items.length);
   assert.equal(cfg.propellers.axis, 'y');
@@ -327,7 +324,7 @@ test('сторона дрона — напротив текста страниц
   }
   const by = Object.fromEntries(resolved.map((r) => [r.id, r]));
   assert.ok(by.projects.pose.x < 0, 'проекты: дрон слева');
-  assert.ok(by.education.pose.x > 0, 'образование: дрон справа');
+  assert.ok(by.skills.pose.x > 0, 'навыки: дрон справа');
   assert.ok(by.experience.pose.x < 0, 'опыт: дрон слева');
 });
 test('устаревшие стороны конфига отзеркалены и помечены', () => {
@@ -368,13 +365,13 @@ test('псевдонимы и секции без позы', () => {
   const r = resolveSections(
     [
       { id: 'hero', textSide: 'center' },
-      { id: 'work', textSide: 'right' },
+      { id: 'about', textSide: 'left' },
       { id: 'teaching', textSide: 'right' },
     ],
     cfg.sections,
   );
   assert.equal(r[1].origin, 'alias');
-  assert.equal(r[1].pose.depth, cfg.sections.find((x) => x.id === 'experience').pose.depth);
+  assert.equal(r[1].pose.depth, cfg.sections[1].pose.depth);
   assert.equal(r[2].origin, 'side');
   assert.ok(r[2].pose.x < 0);
 });

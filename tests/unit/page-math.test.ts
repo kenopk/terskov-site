@@ -10,16 +10,17 @@ import {
   chapterLabelsOn,
   chapterPosterShown,
   chapterProgress,
-  keyStop,
   landedAtAnchor,
   nextStop,
+  phaseOf,
+  phaseSections,
   restOffsetOf,
   restoreY,
   type Block,
 } from '../../src/ui/page-math.ts';
 
 const VH = 897;
-const CH = Math.round(1.7 * VH); // глава 170svh (v3)
+const CH = Math.round(2.5 * VH); // глава 250svh
 
 test('точка покоя: 0,55 закреплённого пути; нелипкая глава — 0', () => {
   assert.equal(restOffsetOf(CH, VH), Math.round(REST * (CH - VH)));
@@ -50,43 +51,6 @@ test('PageDown: от покоя к покою, после последней г�
   assert.equal(nextStop(stops, 0, 1, VH), undefined);
 });
 
-test('QA-11 П2: с конца листа 2 PageDown не перескакивает короткий лист 3', () => {
-  // Лист 2 «Образование», лист 3 «Опыт» (короче 2,6 экрана), лист 4 — проекты.
-  const education = 1000;
-  const experience = education + 2 * VH;
-  const projects = experience + VH;
-  const rests = [0, 1, 2].map((i) => projects + 120 + i * CH + restOffsetOf(CH, VH));
-  const index = projects + 120 + 3 * CH;
-  const stops = [...rests, index];
-  const sheets = [0, education, experience, projects, index + 2 * VH];
-  // Конец «Образования»: внизу окна уже заголовок «Опыт».
-  const now = experience - VH + 60;
-  // Старое поведение: ближайшая остановка в 2,6 экрана — первая витрина, лист 3 пропущен.
-  assert.equal(nextStop(stops, now, 1, VH), rests[0]);
-  // Теперь между ними верх листа «Опыт» (и «Проекты») — обычная прокрутка.
-  assert.equal(keyStop(stops, sheets, now, 1, VH), undefined);
-  // Из «Опыта» к витрине — тоже обычная прокрутка (верх листа проектов между ними).
-  assert.equal(keyStop(stops, sheets, experience + 200, 1, VH), undefined);
-  // Внутри листа проектов — по-прежнему от покоя к покою и к индексу.
-  assert.equal(keyStop(stops, sheets, projects + 10, 1, VH), rests[0]);
-  assert.equal(keyStop(stops, sheets, rests[0]!, 1, VH), rests[1]);
-  assert.equal(keyStop(stops, sheets, rests[2]!, 1, VH), index);
-  assert.equal(keyStop(stops, sheets, index, -1, VH), rests[2]);
-  // PageUp с первой витрины вверх не уводит через верх листа.
-  assert.equal(keyStop(stops, sheets, rests[0]!, -1, VH), undefined);
-  // Ни один шаг PageDown (обычный шаг ≈ 0,875 экрана) от «Образования» не минует лист 3.
-  let y = education;
-  let sawExperience = false;
-  while (y < rests[0]!) {
-    const stop = keyStop(stops, sheets, y, 1, VH);
-    const nextY = stop ?? y + Math.round(0.875 * VH);
-    if (nextY + VH > experience && y < projects) sawExperience = true;
-    assert.ok(!(y < experience && nextY > projects), 'лист «Опыт» пролетели');
-    y = nextY;
-  }
-  assert.ok(sawExperience);
-});
-
 function page(vh: number, chapterH: number): Block[] {
   // герой, 3 главы, индекс, контакты; вложенные (главы) — раньше секций.
   const hero = { id: 'hero', top: 0, height: vh, chapter: false };
@@ -109,7 +73,7 @@ test('resize: глава в покое остаётся в покое при н�
   const anchor = captureAnchor(a, y, VH);
   assert.deepEqual(anchor.kind, 'chapter');
   const vh2 = 1080;
-  const ch2 = Math.round(1.7 * vh2);
+  const ch2 = Math.round(2.5 * vh2);
   const b = page(vh2, ch2);
   const y2 = restoreY(anchor, b, vh2, 1e9)!;
   const top = b.find((x) => x.id === 'project-1')!.top;
@@ -123,14 +87,14 @@ test('resize: прогресс главы вне покоя сохраняетс
   const anchor = captureAnchor(a, y, VH);
   assert.ok(anchor.kind === 'chapter' && !anchor.atRest && Math.abs(anchor.p - 0.9) < 0.01);
   const vh2 = 700;
-  const b = page(vh2, Math.round(1.7 * vh2));
+  const b = page(vh2, Math.round(2.5 * vh2));
   const ch = b.find((x) => x.id === 'project-0')!;
   const y2 = restoreY(anchor, b, vh2, 1e9)!;
   assert.ok(Math.abs(chapterProgress(ch.top - y2, ch.height, vh2) - 0.9) < 0.01);
 });
 
 test('resize: «Контакты» остаются «Контактами» (QA-4 c06: уходило на ter-1)', () => {
-  // Короткий телефон: главы без закрепления (в экран); десктоп: 170svh.
+  // Телефон 500: главы — лента высотой в экран; десктоп: 250svh.
   const phone = page(VH, VH);
   const c = phone.find((b) => b.id === 'contacts')!;
   const y = c.top + 200 - VH / 2;
@@ -163,17 +127,42 @@ test('витрина v7: метки узлов — после проявлени
   assert.equal(chapterLabelsOn({ ...base, visual: null }), true, 'сцена без события v11');
 });
 
-test('высотомер (QA-8 П2-1): засечки через 1/n, маркер кусочно по листам', async () => {
-  const { altimeterMarkAt, altimeterTickAt } = await import('../../src/ui/page-math.ts');
-  assert.deepEqual([0, 1, 2, 3, 4].map((i) => altimeterTickAt(i, 5)), [0, 0.2, 0.4, 0.6, 0.8]);
-  // Листы 1–3 короткие, пет-проекты длинные, контакты не доезжают до верха окна.
-  const tops = [0, 900, 2400, 4000, 16500];
-  const max = 16000;
-  assert.equal(altimeterMarkAt(0, tops, max), 0);
-  assert.equal(altimeterMarkAt(450, tops, max), 0.1);
-  assert.equal(altimeterMarkAt(2400, tops, max), 0.4);
-  assert.ok(Math.abs(altimeterMarkAt(10000, tops, max) - 0.7) < 1e-9);
-  assert.equal(altimeterMarkAt(max, tops, max), 0.8);
-  assert.equal(altimeterMarkAt(max + 50, tops, max), 0.8);
-  assert.equal(altimeterMarkAt(0, [], max), 0);
+test('фазы неба: цель рейки → фаза, фаза → секция-образец', () => {
+  const map = {
+    hero: 'day',
+    ru70: 'day',
+    projects: 'night',
+    index: 'night',
+    skills: 'night',
+    experience: 'night',
+    contacts: 'dawn',
+  };
+  assert.equal(phaseOf('project-ter-1', map), 'night'); // глава — как «Проекты»
+  assert.equal(phaseOf('contacts', map), 'dawn');
+  assert.equal(phaseOf('unknown', map), 'day');
+  assert.equal(phaseOf('x', { x: 'noon' }), 'day'); // неизвестная фаза — день
+  assert.deepEqual(phaseSections(map), { day: 'hero', night: 'projects', dawn: 'contacts' });
+  assert.deepEqual(phaseSections({}), { day: 'hero', night: 'hero', dawn: 'hero' });
+});
+
+test('шапка над крупным заголовком: меньший сдвиг, в пределах max; нет пересечения — 0', async () => {
+  const { headingNudge } = await import('../../src/ui/page-math.ts');
+  const band = { top: 16, bottom: 64 };
+  // Заголовок ниже шапки с зазором — не трогаем.
+  assert.equal(headingNudge([{ top: 90, bottom: 180 }], band, 300), 0);
+  // «70» верхом под шапкой (кадр 02): вниз на 80 px дешевле, чем увести вверх на 200.
+  assert.equal(headingNudge([{ top: 0, bottom: 200 }], band, 300), -80);
+  // Почти ушёл вверх: остаток 30 px — докручиваем вниз.
+  assert.equal(headingNudge([{ top: -60, bottom: 30 }], band, 300), 30);
+  // Сдвиг длиннее max — null (шапка прячется).
+  assert.equal(headingNudge([{ top: -150, bottom: 180 }], band, 100), null);
+});
+
+test('шапка: прячется вниз, возвращается вверх, у верха страницы видна', async () => {
+  const { headerHidden } = await import('../../src/ui/page-math.ts');
+  const o = { top: 400, step: 24 };
+  assert.equal(headerHidden(false, 1000, 1030, o), true);
+  assert.equal(headerHidden(true, 1030, 1010, o), true); // дрожь < step
+  assert.equal(headerHidden(true, 1030, 1000, o), false);
+  assert.equal(headerHidden(true, 1000, 300, o), false);
 });

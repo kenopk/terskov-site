@@ -15,6 +15,9 @@
  * - размерная линия размаха под дроном (по краям силуэта) с подписью из строки
  *   «Размах крыла» таблицы ([УТОЧНИТЬ]); тогда в таблице — «см. размер».
  * Хуки анимации: data-draw="leader" / "dim" у групп SVG, класс is-arrived у листа.
+ * «Черчение» после прилёта (spec §13): таблица — как таблицы (draw.ts → drawIn, один
+ * раз); выноски и размер — CSS по классу is-drawing у SVG, время с прилёта — в --draw-t
+ * (узлы пересоздаются каждый кадр, отрицательная задержка продолжает с того же места).
  */
 import type { CalloutsFrame, CalloutPoint } from '../scene-api';
 import {
@@ -26,6 +29,9 @@ import {
   type LeaderDir,
   type Rect,
 } from './place';
+import { motion } from '../motion/env';
+import { drawIn } from './draw';
+import { DUR } from './draw-plan';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Выноски: id выноски конфига → номер позиции (= строка таблицы). */
@@ -60,6 +66,10 @@ export function createCallouts(box: HTMLElement): CalloutsController {
   let on = false;
   let locked: { key: string; dirs: Map<string, LeaderDir> } | null = null;
   let obstacleCache: { key: string; list: Rect[] } | null = null;
+  /** Когда дрон прилетел (performance.now), для прорисовки выносок; 0 — не рисовать. */
+  let arrivedAt = 0;
+  /** Выноски 300 мс, размер: линия с 80 мс по 500 мс, число с 560 мс по 160 мс. */
+  const DRAW_WINDOW = Math.max(DUR.leader + 2 * 40, 80 + DUR.dim, 560 + 160) + 40;
 
   const posOf = (id: string) => Number(rows.get(id)?.dataset.pos ?? 0);
 
@@ -80,6 +90,11 @@ export function createCallouts(box: HTMLElement): CalloutsController {
     on = v;
     sheet.classList.toggle('is-arrived', v);
     if (!v && svg) svg.replaceChildren();
+    if (v) {
+      // Первый прилёт — прорисовка; повторный (дрон снова завис) — сразу конечный вид.
+      arrivedAt = !box.dataset.drawReplayed && !motion.reduced ? performance.now() : 0;
+      drawIn(box);
+    }
   };
 
   function draw(frame: CalloutsFrame): void {
@@ -101,6 +116,7 @@ export function createCallouts(box: HTMLElement): CalloutsController {
     const parts: SVGElement[] = [];
 
     const ids = phone ? LEADER_IDS.slice(0, PHONE_LEADERS) : LEADER_IDS;
+    let k = 0;
     for (const id of ids) {
       const pt = byId.get(id);
       if (!pt) continue;
@@ -111,11 +127,17 @@ export function createCallouts(box: HTMLElement): CalloutsController {
       }
       const g = leaderGeometry(pt, dir, { len: phone ? 40 : 56 });
       if (obs.some((o) => overlaps(g.box, o, 4))) continue;
-      const grp = el('g', { class: 'leader', 'data-draw': 'leader', 'data-leader': id });
+      const grp = el('g', {
+        class: 'leader',
+        'data-draw': 'leader',
+        'data-leader': id,
+        style: `--k: ${k++}`,
+      });
       grp.append(
         el('circle', { class: 'leader__dot', cx: f(g.dot.x), cy: f(g.dot.y), r: '2.5' }),
         el('polyline', {
           class: 'leader__line',
+          pathLength: '1',
           points: `${f(g.dot.x)},${f(g.dot.y)} ${f(g.knee.x)},${f(g.knee.y)} ${f(g.end.x)},${f(g.end.y)}`,
         }),
       );
@@ -148,6 +170,7 @@ export function createCallouts(box: HTMLElement): CalloutsController {
         }),
         el('line', {
           class: 'dim__line',
+          pathLength: '1',
           x1: f(d.a.x + 10),
           y1: f(d.a.y),
           x2: f(d.b.x - 10),
@@ -161,6 +184,12 @@ export function createCallouts(box: HTMLElement): CalloutsController {
       grp.append(t);
       parts.push(grp);
     }
+    // Прорисовка после прилёта: время идёт отрицательной задержкой (CSS, v3.css).
+    const t = arrivedAt ? performance.now() - arrivedAt : Infinity;
+    const drawing = t < DRAW_WINDOW && !motion.reduced;
+    svg.classList.toggle('is-drawing', drawing);
+    if (drawing) svg.style.setProperty('--draw-t', `${-Math.round(t)}ms`);
+    else arrivedAt = 0;
     svg.replaceChildren(...parts);
     svg.style.opacity = String(Math.min(1, Math.max(0, frame.opacity)));
   }
@@ -179,6 +208,7 @@ export function createCallouts(box: HTMLElement): CalloutsController {
     },
     detach() {
       on = false;
+      arrivedAt = 0;
       locked = null;
       html.classList.remove('has-callouts-scene');
       sheet.classList.remove('is-arrived');

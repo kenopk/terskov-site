@@ -798,9 +798,6 @@ html:not(.js) .about__still,
 html[data-scene='static'] .about__still {
   display: block;
 }
-.specs {
-  transition: opacity 0.2s var(--ease-draw);
-}
 /* Со сценой таблица ждёт прилёта дрона; без сцены видна сразу. */
 html[data-scene='webgl'] .sheet--about:not(.is-arrived) .specs {
   visibility: hidden;
@@ -1307,7 +1304,10 @@ html.has-dialog {
     padding: 40px;
   }
   .viewer__top {
-    grid-template-columns: 130px minmax(0, 1fr) minmax(140px, 250px) minmax(120px, 190px) 120px 110px;
+    grid-template-columns: 130px minmax(0, 1fr) minmax(140px, 250px) minmax(
+        120px,
+        190px
+      ) 120px 110px;
   }
   .vcell {
     min-height: 52px;
@@ -2247,13 +2247,233 @@ html.theme-anim .sheet-grid {
     color 0.6s var(--ease-draw),
     border-color 0.6s var(--ease-draw);
 }
-html[data-motion='full'] [data-draw='table'],
-html[data-motion='full'] [data-draw='dim'] {
-  transition: opacity 0.2s var(--ease-draw);
+/*
+ * «Черчение» (spec §13; сценарий отдела анимации, хуки — handoff-motion.md).
+ * Одно движение: линия прочерчивается, потом проявляется текст (opacity, без сдвига).
+ * Анимируются только clip-path, transform, opacity и stroke-dashoffset; размеры и
+ * раскладка не меняются. Всё — только при data-motion='full'. Прятать до прорисовки
+ * можно только под html.draw-ready (ставит src/ui/draw.ts): без JS всё видно сразу.
+ * Длительности совпадают с DUR в src/ui/draw-plan.ts. Кривая — --ease-draw.
+ */
+@keyframes draw-clip {
+  from {
+    clip-path: var(--clip-from, inset(0 100% 0 0));
+  }
+  to {
+    clip-path: var(--clip-to, inset(0 0 0 0));
+  }
 }
-html.draw-ready[data-motion='full'] [data-draw='table']:not(.is-drawn),
-html.draw-ready[data-motion='full'] [data-draw='dim']:not(.is-drawn) {
+@keyframes draw-sx {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes draw-sy {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes draw-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes draw-dash {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Рамка листа: первая отрисовка, 600 мс, от левого верхнего угла — горизонтали
+   слева направо, вертикали сверху вниз. Режим ставит скрипт в <head> до отрисовки,
+   так что рамка не мигает; html.frame-drawn (draw.ts) возвращает обычную границу. */
+html[data-motion='full']:not(.frame-drawn) .sheet-frame {
+  border-color: transparent;
+}
+html[data-motion='full']:not(.frame-drawn) .sheet-frame::before,
+html[data-motion='full']:not(.frame-drawn) .sheet-frame::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--line-s));
+  border: 0 solid var(--ink);
+  animation: draw-clip 0.6s var(--ease-draw) backwards;
+}
+html[data-motion='full']:not(.frame-drawn) .sheet-frame::before {
+  border-block-width: var(--line-s);
+}
+html[data-motion='full']:not(.frame-drawn) .sheet-frame::after {
+  --clip-from: inset(0 0 100% 0);
+  border-inline-width: var(--line-s);
+}
+/* Шапка-штамп вместе с рамкой: нижняя линия слева направо, разделители граф сверху
+   вниз со ступенькой 30 мс. Сама шапка видна сразу и не сдвигается. */
+html[data-motion='full']:not(.frame-drawn) .head {
+  border-bottom-color: transparent;
+}
+html[data-motion='full']:not(.frame-drawn) .head::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: var(--line-s);
+  background: var(--ink);
+  transform-origin: left;
+  animation: draw-sx 0.6s var(--ease-draw) backwards;
+  will-change: transform;
+}
+html[data-motion='full']:not(.frame-drawn) .head > .cell {
+  position: relative;
+  border-right-color: transparent;
+}
+html[data-motion='full']:not(.frame-drawn) .head > .cell::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  border-right-width: inherit;
+  border-right-style: inherit;
+  border-right-color: var(--ink);
+  transform-origin: top;
+  animation: draw-sy 0.36s var(--ease-draw) backwards;
+  animation-delay: var(--cell-d, 0ms);
+}
+.head > .cell:nth-child(2) {
+  --cell-d: 30ms;
+}
+.head > .cell:nth-child(3) {
+  --cell-d: 60ms;
+}
+.head > .cell:nth-child(4) {
+  --cell-d: 90ms;
+}
+.head > .cell:nth-child(5) {
+  --cell-d: 120ms;
+}
+.head > .cell:nth-child(6) {
+  --cell-d: 150ms;
+}
+.head > .cell:nth-child(7) {
+  --cell-d: 180ms;
+}
+.head > .cell:nth-child(8) {
+  --cell-d: 210ms;
+}
+.head > .cell:nth-child(n + 9) {
+  --cell-d: 240ms;
+}
+
+/* Таблицы, заголовки листов, альбом, штамп (data-draw="table"): контур и линии
+   прочерчиваются слева направо (clip-path, 420 мс), затем строки и миниатюры
+   проявляются (opacity 260 мс) со ступенькой 30 мс, с 300 мс. Один раз, при входе. */
+html.draw-ready[data-motion='full'] :is([data-draw='table'], [data-draw='dim']):not(.is-drawn) {
+  clip-path: inset(0 100% 0 0);
+}
+html.draw-ready[data-motion='full'] [data-draw]:not(.is-drawn) [data-draw-row] {
   opacity: 0;
+}
+html.draw-ready[data-motion='full']
+  :is([data-draw='table'], [data-draw='dim']).is-drawn:not(.is-done) {
+  animation: draw-clip 0.42s var(--ease-draw) backwards;
+  will-change: clip-path;
+}
+html.draw-ready[data-motion='full'] [data-draw].is-drawn:not(.is-done) [data-draw-row] {
+  animation: draw-in 0.26s var(--ease-draw) backwards;
+  animation-delay: calc(300ms + var(--i, 0) * 30ms);
+}
+html.draw-ready[data-motion='full'] .album.is-drawn:not(.is-done) [data-draw-row] {
+  will-change: opacity;
+}
+
+/* Размерная цепь опыта (data-draw="dim"): поле прочерчивается, ось слева направо
+   (на узком — сверху вниз), засечки по очереди, размерные линии растут от середины
+   к стрелкам (500 мс), должность и длительность — последними. */
+html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) .chain__axis {
+  --clip-from: inset(-2px 100% -2px 0);
+  --clip-to: inset(-2px 0 -2px 0);
+  animation: draw-clip 0.42s var(--ease-draw) 80ms backwards;
+}
+html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) .chain__tick {
+  animation: draw-in 0.26s var(--ease-draw) backwards;
+  animation-delay: calc(200ms + var(--i, 0) * 30ms);
+}
+html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) .chain__line {
+  --clip-from: inset(-4px 50% -4px 50%);
+  --clip-to: inset(-4px 0 -4px 0);
+  animation: draw-clip 0.5s var(--ease-draw) backwards;
+  animation-delay: calc(300ms + var(--k, 0) * 40ms);
+}
+html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) .chain__ext {
+  animation: draw-in 0.2s var(--ease-draw) backwards;
+  animation-delay: calc(300ms + var(--k, 0) * 40ms);
+}
+html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) :is(.chain__title, .chain__len) {
+  animation: draw-in 0.26s var(--ease-draw) backwards;
+  animation-delay: calc(720ms + var(--k, 0) * 40ms);
+}
+@media (max-width: 1023px) {
+  html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) .chain__axis {
+    --clip-from: inset(0 -2px 100% -2px);
+    --clip-to: inset(0 -2px 0 -2px);
+  }
+  html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) .chain__line {
+    --clip-from: inset(50% -4px 50% -4px);
+    --clip-to: inset(0 -4px 0 -4px);
+  }
+}
+
+/* Выноски и размер размаха листа 1 после прилёта (src/ui/callouts.ts). SVG
+   перерисовывается каждый кадр сцены, поэтому время идёт отрицательной задержкой
+   --draw-t (сколько уже прошло с прилёта): новый узел продолжает с того же места.
+   Выноска: точка → линия и полка (stroke-dashoffset, pathLength = 1) → номер,
+   300 мс, ступенька 40 мс. Размер: выносные → линия от середины (500 мс) → стрелки
+   → число. */
+.leaders.is-drawing .leader {
+  --d: calc(var(--draw-t, 0ms) + var(--k, 0) * 40ms);
+}
+.leaders.is-drawing .leader__dot {
+  animation: draw-in 80ms var(--ease-draw) backwards;
+  animation-delay: var(--d);
+}
+.leaders.is-drawing .leader__line {
+  stroke-dasharray: 1;
+  animation: draw-dash 160ms var(--ease-draw) backwards;
+  animation-delay: calc(var(--d) + 60ms);
+}
+.leaders.is-drawing .leader__num {
+  animation: draw-in 100ms var(--ease-draw) backwards;
+  animation-delay: calc(var(--d) + 200ms);
+}
+.leaders.is-drawing .dim__ext {
+  animation: draw-in 160ms var(--ease-draw) backwards;
+  animation-delay: var(--draw-t, 0ms);
+}
+.leaders.is-drawing .dim__line {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: draw-sx 0.5s var(--ease-draw) backwards;
+  animation-delay: calc(var(--draw-t, 0ms) + 80ms);
+}
+.leaders.is-drawing .dim__arrow {
+  animation: draw-in 120ms var(--ease-draw) backwards;
+  animation-delay: calc(var(--draw-t, 0ms) + 460ms);
+}
+.leaders.is-drawing .dim__text {
+  animation: draw-in 160ms var(--ease-draw) backwards;
+  animation-delay: calc(var(--draw-t, 0ms) + 560ms);
 }
 @media (prefers-reduced-motion: reduce) {
   *,

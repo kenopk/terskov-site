@@ -1,56 +1,148 @@
 /**
- * Хуки «черчения» (spec §13; полный сценарий — отдел анимации, описание хуков —
- * docs/design/v3/handoff-motion.md). Вёрстка даёт только минимальное появление:
- * - элементы с data-draw="table" | "dim" получают класс is-drawn, когда ≥ 25 %
- *   их высоты (или 25 % окна для высоких) попало в окно — один раз;
- * - html.draw-ready ставится здесь: до этого (и без JS, и если модуль не загрузился)
- *   всё видно сразу, CSS прячет непрорисованное только под html.draw-ready;
- * - мягкий режим («Движение: выключено», системное reduce) — всё сразу is-drawn.
- * Событие draw:in { el } — для отдела анимации (свой сценарий вместо CSS-перехода).
+ * «Черчение» (spec §13, хуки — docs/design/v3/handoff-motion.md). Одно движение:
+ * сначала прочерчиваются линии, потом проявляется текст. Анимации — CSS (v3.css,
+ * блок «черчение»), здесь только классы и один наблюдатель:
+ * - data-draw="table" | "dim" получают is-drawn, когда ≥ 25 % их высоты (или 25 %
+ *   окна для высоких) попало в окно — один раз; событие draw:in { el };
+ * - через totalMs() — is-done: анимация и will-change сняты, остаётся конечный вид;
+ * - строки, миниатюры альбома, засечки цепи получают data-draw-row и --i (ступенька);
+ * - html.draw-ready ставится здесь: до него (без JS, модуль не загрузился) всё видно,
+ *   CSS прячет непрорисованное только под html.draw-ready[data-motion='full'];
+ * - рамка листа и разделители шапки рисуются чистым CSS с первой отрисовки (режим
+ *   ставит скрипт в <head>), здесь — html.frame-drawn, чтобы не повторять их при
+ *   смене режима;
+ * - мягкий режим и уже видимое при загрузке — сразу конечный вид (draw-plan.ts).
  */
 import { motion } from '../motion/env';
+import { DONE, DRAWN, firstPass, settle, stepDelay, totalMs, type DrawKind } from './draw-plan';
 
 export const DRAW_EVENT = 'draw:in';
 
+const ROW = 'data-draw-row';
+const timers = new WeakMap<HTMLElement, number>();
+
+/** Строки, которые проявляются по очереди: --i на каждой (один раз, без чтения размеров). */
+function markRows(el: HTMLElement): number {
+  // Рамка вида главы: только подпись «Вид Г» и ось — точки узлов и витрину ведёт сцена.
+  let rows = el.matches('.view')
+    ? Array.from(el.querySelectorAll<HTMLElement>(':scope > .view__label, :scope > .view__axis'))
+    : Array.from(el.querySelectorAll<HTMLElement>('tr, .album__cell, .stamp__right > *'));
+  if (!rows.length && !el.matches('.view')) rows = Array.from(el.children) as HTMLElement[];
+  rows.forEach((r, i) => {
+    r.setAttribute(ROW, '');
+    r.style.setProperty('--i', String(Math.min(i, 10)));
+  });
+  return rows.length;
+}
+
+/** Цепь опыта: засечки и размеры по очереди. */
+function markChain(el: HTMLElement): void {
+  el.querySelectorAll<HTMLElement>('.chain__tick').forEach((t, i) =>
+    t.style.setProperty('--i', String(Math.min(i, 10))),
+  );
+  el.querySelectorAll<HTMLElement>('.chain__dim').forEach((d, i) =>
+    d.style.setProperty('--k', String(i)),
+  );
+}
+
+const kindOf = (el: HTMLElement): DrawKind => (el.dataset.draw === 'dim' ? 'dim' : 'table');
+const rowsOf = new WeakMap<HTMLElement, number>();
+
+function finishLater(el: HTMLElement): void {
+  window.clearTimeout(timers.get(el));
+  const ms = totalMs(kindOf(el), rowsOf.get(el) ?? 1) + 60;
+  timers.set(
+    el,
+    window.setTimeout(() => el.classList.add(DONE), ms),
+  );
+}
+
+/** Запустить сценарий элемента (вход в кадр или прилёт дрона для таблицы характеристик). */
+function play(el: HTMLElement): void {
+  if (motion.reduced) {
+    settle(el);
+    return;
+  }
+  el.classList.remove(DONE);
+  el.classList.add(DRAWN);
+  finishLater(el);
+}
+
+/**
+ * Прорисовать элемент заново один раз (таблица характеристик после прилёта: на
+ * первом экране она уже is-done, но скрыта до прилёта). Без draw-ready или в мягком
+ * режиме — просто конечный вид.
+ */
+export function drawIn(el: HTMLElement): void {
+  if (!document.documentElement.classList.contains('draw-ready') || motion.reduced) {
+    settle(el);
+    return;
+  }
+  if (el.dataset.drawReplayed) return;
+  el.dataset.drawReplayed = '1';
+  play(el);
+}
+
 export function initDraw(): void {
   const html = document.documentElement;
+  // Рамка и шапка: CSS-анимация с первой отрисовки (DUR.frame). Когда она закончится
+  // (или если её уже нет) — статичная граница того же вида; при включении движения
+  // позже рамка не перерисовывается.
+  const frameDone = () => html.classList.add('frame-drawn');
+  const running = [document.querySelector('.sheet-frame'), document.querySelector('.head')].flatMap(
+    (n) => n?.getAnimations?.({ subtree: true }) ?? [],
+  );
+  if (motion.reduced || !running.length) frameDone();
+  else void Promise.all(running.map((a) => a.finished)).then(frameDone, frameDone);
+
   const els = Array.from(
     document.querySelectorAll<HTMLElement>('[data-draw="table"], [data-draw="dim"]'),
   );
+  for (const el of els) {
+    if (kindOf(el) === 'dim') markChain(el);
+    else rowsOf.set(el, markRows(el));
+  }
   const mark = (el: HTMLElement) => {
-    if (el.classList.contains('is-drawn')) return;
-    el.classList.add('is-drawn');
+    if (el.classList.contains(DRAWN)) return;
+    play(el);
     el.dispatchEvent(new CustomEvent(DRAW_EVENT, { bubbles: true, detail: { el } }));
   };
-  if (motion.reduced || typeof IntersectionObserver === 'undefined') {
-    els.forEach(mark);
-    return;
-  }
-  // Уже видимые при загрузке — сразу, без перехода (первый экран не мигает).
-  const vh = window.innerHeight;
-  const rest: HTMLElement[] = [];
-  for (const el of els) {
-    const r = el.getBoundingClientRect();
-    if (r.top < vh && r.bottom > 0) el.classList.add('is-drawn');
-    else rest.push(el);
-  }
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        const r = e.boundingClientRect;
-        const need = Math.min(r.height * 0.25, window.innerHeight * 0.25);
-        if (e.intersectionRect.height >= need - 1) {
-          mark(e.target as HTMLElement);
-          io.unobserve(e.target);
-        }
-      }
+
+  const rest = firstPass(
+    els,
+    {
+      reduced: motion.reduced,
+      hasObserver: typeof IntersectionObserver !== 'undefined',
+      vh: window.innerHeight,
     },
-    { threshold: [0, 0.1, 0.25, 0.5] },
+    (el) => el.getBoundingClientRect(),
   );
-  rest.forEach((el) => io.observe(el));
+
+  if (rest.length) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          const r = e.boundingClientRect;
+          const need = Math.min(r.height * 0.25, window.innerHeight * 0.25);
+          if (e.intersectionRect.height >= need - 1) {
+            mark(e.target as HTMLElement);
+            io.unobserve(e.target);
+          }
+        }
+      },
+      { threshold: [0, 0.1, 0.25, 0.5] },
+    );
+    rest.forEach((el) => io.observe(el));
+  }
   html.classList.add('draw-ready');
+  // Движение выключили посреди прорисовки — сразу конечный вид у всего.
   motion.onChange(() => {
-    if (motion.reduced) els.forEach(mark);
+    if (!motion.reduced) return;
+    html.classList.add('frame-drawn');
+    els.forEach(settle);
   });
 }
+
+/** Ступенька для кода вне CSS (выноски): та же, что у строк. */
+export { stepDelay };

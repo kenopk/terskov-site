@@ -10,8 +10,20 @@
  *   прокрутка внутри окна). На касании — штатный жест увеличения.
  * - Загрузка — рамка нужного размера (pages[].w/h) и «Загружается скан…»; ошибка —
  *   та же рамка и текст --signal. Скачивания и pdf.js нет.
+ * - Движение (spec §13): открытие и закрытие — лист opacity + scale 0,98 → 1 и подложка
+ *   opacity за 200 мс; смена документа — страницы проявляются за 120 мс. Web Animations
+ *   API, только opacity/transform. Мягкий режим — без анимации.
  */
 import { getLenis } from '../motion/smooth';
+import { motion } from '../motion/env';
+import { DUR } from './draw-plan';
+
+const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
+const SHEET_IN: Keyframe[] = [
+  { opacity: 0, transform: 'scale(0.98)' },
+  { opacity: 1, transform: 'scale(1)' },
+];
+const FADE_IN: Keyframe[] = [{ opacity: 0 }, { opacity: 1 }];
 
 interface Page {
   src: string;
@@ -52,6 +64,24 @@ export function initViewer(): void {
     return;
   }
   const $ = <T extends HTMLElement>(sel: string) => dialog.querySelector<T>(sel)!;
+  const sheet = dialog.querySelector<HTMLElement>('.viewer__sheet');
+  /** Анимация листа и подложки; reverse — закрытие. Возвращает, когда закончится. */
+  function animateDialog(reverse: boolean): Promise<unknown> {
+    if (motion.reduced || !sheet || typeof sheet.animate !== 'function') return Promise.resolve();
+    const opts: KeyframeAnimationOptions = {
+      duration: DUR.dialog,
+      easing: EASE,
+      direction: reverse ? 'reverse' : 'normal',
+    };
+    const runs: Animation[] = [sheet.animate(SHEET_IN, opts)];
+    try {
+      runs.push(dialog.animate(FADE_IN, { ...opts, pseudoElement: '::backdrop' }));
+    } catch {
+      /* без анимации подложки (старый движок) — лист всё равно мягко */
+    }
+    return Promise.all(runs.map((a) => a.finished)).catch(() => undefined);
+  }
+  let closing = false;
   const pagesBox = $<HTMLElement>('[data-v-pages]');
   const out = {
     pos: $<HTMLElement>('[data-v-pos]'),
@@ -142,16 +172,36 @@ export function initViewer(): void {
 
   function open(i: number, from: HTMLElement): void {
     opener = from;
+    closing = false;
     render(i);
     getLenis()?.stop();
     dialog.showModal();
     document.documentElement.classList.add('has-dialog');
     btnClose.focus();
+    void animateDialog(false);
   }
 
   function close(): void {
-    if (dialog.open) dialog.close();
+    if (!dialog.open || closing) return;
+    closing = true;
+    void animateDialog(true).then(() => {
+      closing = false;
+      if (dialog.open) dialog.close();
+    });
   }
+
+  /** Соседний документ: страницы проявляются за 120 мс (без сдвига). */
+  function swap(i: number): void {
+    render(i);
+    if (!motion.reduced && typeof pagesBox.animate === 'function')
+      pagesBox.animate(FADE_IN, { duration: DUR.swap, easing: EASE });
+  }
+
+  // Esc: то же мягкое закрытие, что и кнопкой (по умолчанию <dialog> закрылся бы сразу).
+  dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    close();
+  });
 
   dialog.addEventListener('close', () => {
     document.documentElement.classList.remove('has-dialog');
@@ -168,8 +218,8 @@ export function initViewer(): void {
     }),
   );
   btnClose.addEventListener('click', close);
-  btnPrev.addEventListener('click', () => render(index - 1));
-  btnNext.addEventListener('click', () => render(index + 1));
+  btnPrev.addEventListener('click', () => swap(index - 1));
+  btnNext.addEventListener('click', () => swap(index + 1));
   // Клик по подложке: цель — сам <dialog> (лист внутри занимает не всё окно).
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog) close();
@@ -177,10 +227,10 @@ export function initViewer(): void {
   dialog.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      render(index - 1);
+      swap(index - 1);
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
-      render(index + 1);
+      swap(index + 1);
     }
   });
   // Масштаб 1:1 мышью: клик по скану.

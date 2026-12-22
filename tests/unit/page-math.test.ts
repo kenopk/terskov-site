@@ -7,19 +7,18 @@ import assert from 'node:assert/strict';
 import {
   REST,
   captureAnchor,
+  chapterLabelsOn,
+  chapterPosterShown,
   chapterProgress,
-  isExplodedNow,
   landedAtAnchor,
   nextStop,
-  phaseOf,
-  phaseSections,
   restOffsetOf,
   restoreY,
   type Block,
 } from '../../src/ui/page-math.ts';
 
 const VH = 897;
-const CH = Math.round(2.5 * VH); // глава 250svh
+const CH = Math.round(1.7 * VH); // глава 170svh (v3)
 
 test('точка покоя: 0,55 закреплённого пути; нелипкая глава — 0', () => {
   assert.equal(restOffsetOf(CH, VH), Math.round(REST * (CH - VH)));
@@ -72,7 +71,7 @@ test('resize: глава в покое остаётся в покое при н�
   const anchor = captureAnchor(a, y, VH);
   assert.deepEqual(anchor.kind, 'chapter');
   const vh2 = 1080;
-  const ch2 = Math.round(2.5 * vh2);
+  const ch2 = Math.round(1.7 * vh2);
   const b = page(vh2, ch2);
   const y2 = restoreY(anchor, b, vh2, 1e9)!;
   const top = b.find((x) => x.id === 'project-1')!.top;
@@ -86,14 +85,14 @@ test('resize: прогресс главы вне покоя сохраняетс
   const anchor = captureAnchor(a, y, VH);
   assert.ok(anchor.kind === 'chapter' && !anchor.atRest && Math.abs(anchor.p - 0.9) < 0.01);
   const vh2 = 700;
-  const b = page(vh2, Math.round(2.5 * vh2));
+  const b = page(vh2, Math.round(1.7 * vh2));
   const ch = b.find((x) => x.id === 'project-0')!;
   const y2 = restoreY(anchor, b, vh2, 1e9)!;
   assert.ok(Math.abs(chapterProgress(ch.top - y2, ch.height, vh2) - 0.9) < 0.01);
 });
 
 test('resize: «Контакты» остаются «Контактами» (QA-4 c06: уходило на ter-1)', () => {
-  // Телефон 500: главы — лента высотой в экран; десктоп: 250svh.
+  // Короткий телефон: главы без закрепления (в экран); десктоп: 170svh.
   const phone = page(VH, VH);
   const c = phone.find((b) => b.id === 'contacts')!;
   const y = c.top + 200 - VH / 2;
@@ -109,55 +108,19 @@ test('resize: «Контакты» остаются «Контактами» (QA
   assert.equal(restoreY(anchor, desk, VH, 100), 100);
 });
 
-test('«Разобрать/Собрать» — фактическое состояние', () => {
-  // Раскрыта прокруткой (кадр сцены) — кнопка «Собрать».
-  assert.equal(isExplodedNow({ sceneExplode: 1, p: REST, scrollDriven: true }), true);
-  assert.equal(isExplodedNow({ sceneExplode: 0.1, p: 0.2, scrollDriven: true }), false);
-  // Ручной выбор главнее прокрутки.
-  assert.equal(isExplodedNow({ manual: false, sceneExplode: 1, p: REST, scrollDriven: true }), false);
-  // Без сцены: постеры по прокрутке — окно раскрытия.
-  assert.equal(isExplodedNow({ sceneExplode: null, p: REST, scrollDriven: true }), true);
-  assert.equal(isExplodedNow({ sceneExplode: null, p: 0.9, scrollDriven: true }), false);
-  // Мягкий режим: только вручную.
-  assert.equal(isExplodedNow({ sceneExplode: null, p: REST, scrollDriven: false }), false);
+test('витрина v7: постер — только запасной вариант', () => {
+  assert.equal(chapterPosterShown({ scene: 'webgl', failed: false }), false, 'WebGL работает — постера нет');
+  assert.equal(chapterPosterShown({ scene: 'webgl', failed: true }), true, 'GLB главы не загрузился');
+  assert.equal(chapterPosterShown({ scene: 'static', failed: false }), true, 'без WebGL / после scene:lost');
 });
 
-test('фазы неба: цель рейки → фаза, фаза → секция-образец', () => {
-  const map = {
-    hero: 'day',
-    ru70: 'day',
-    projects: 'night',
-    index: 'night',
-    skills: 'night',
-    experience: 'night',
-    contacts: 'dawn',
-  };
-  assert.equal(phaseOf('project-ter-1', map), 'night'); // глава — как «Проекты»
-  assert.equal(phaseOf('contacts', map), 'dawn');
-  assert.equal(phaseOf('unknown', map), 'day');
-  assert.equal(phaseOf('x', { x: 'noon' }), 'day'); // неизвестная фаза — день
-  assert.deepEqual(phaseSections(map), { day: 'hero', night: 'projects', dawn: 'contacts' });
-  assert.deepEqual(phaseSections({}), { day: 'hero', night: 'hero', dawn: 'hero' });
-});
-
-test('шапка над крупным заголовком: меньший сдвиг, в пределах max; нет пересечения — 0', async () => {
-  const { headingNudge } = await import('../../src/ui/page-math.ts');
-  const band = { top: 16, bottom: 64 };
-  // Заголовок ниже шапки с зазором — не трогаем.
-  assert.equal(headingNudge([{ top: 90, bottom: 180 }], band, 300), 0);
-  // «70» верхом под шапкой (кадр 02): вниз на 80 px дешевле, чем увести вверх на 200.
-  assert.equal(headingNudge([{ top: 0, bottom: 200 }], band, 300), -80);
-  // Почти ушёл вверх: остаток 30 px — докручиваем вниз.
-  assert.equal(headingNudge([{ top: -60, bottom: 30 }], band, 300), 30);
-  // Сдвиг длиннее max — null (шапка прячется).
-  assert.equal(headingNudge([{ top: -150, bottom: 180 }], band, 100), null);
-});
-
-test('шапка: прячется вниз, возвращается вверх, у верха страницы видна', async () => {
-  const { headerHidden } = await import('../../src/ui/page-math.ts');
-  const o = { top: 400, step: 24 };
-  assert.equal(headerHidden(false, 1000, 1030, o), true);
-  assert.equal(headerHidden(true, 1030, 1010, o), true); // дрожь < step
-  assert.equal(headerHidden(true, 1030, 1000, o), false);
-  assert.equal(headerHidden(true, 1000, 300, o), false);
+test('витрина v7: метки узлов — после проявления модели этой главы', () => {
+  const base = { id: 'a', frameProject: 'a', ready: true, inFrame: true };
+  assert.equal(chapterLabelsOn({ ...base, visual: { id: 'a', state: 'ready' } }), true);
+  assert.equal(chapterLabelsOn({ ...base, visual: { id: 'a', state: 'scan' } }), false, 'облако / проявление');
+  assert.equal(chapterLabelsOn({ ...base, visual: { id: 'a', state: 'error' } }), false);
+  assert.equal(chapterLabelsOn({ ...base, visual: { id: 'b', state: 'ready' } }), false, 'чужая глава');
+  assert.equal(chapterLabelsOn({ ...base, inFrame: false, visual: { id: 'a', state: 'ready' } }), false, 'улетает');
+  assert.equal(chapterLabelsOn({ ...base, frameProject: 'b', visual: null }), false);
+  assert.equal(chapterLabelsOn({ ...base, visual: null }), true, 'сцена без события v11');
 });

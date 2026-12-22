@@ -27,15 +27,14 @@ export function globKey(src: string): string {
 async function loadGlb(cfg: SceneConfig, signal: AbortSignal): Promise<Object3D | null> {
   const loadUrl = modelUrls[globKey(cfg.modelSrc)];
   if (!loadUrl) return null;
-  const [{ GLTFLoader }, { MeshoptDecoder }, url] = await Promise.all([
+  // Без MeshoptDecoder (ТЗ v3, облегчение): ни один .glb не использует
+  // EXT_meshopt_compression; квантование KHR_mesh_quantization GLTFLoader читает сам.
+  const [{ GLTFLoader }, url] = await Promise.all([
     import('three/examples/jsm/loaders/GLTFLoader.js'),
-    import('three/examples/jsm/libs/meshopt_decoder.module.js'),
     loadUrl(),
   ]);
   if (signal.aborted) return null;
-  const loader = new GLTFLoader();
-  loader.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync(url);
+  const gltf = await new GLTFLoader().loadAsync(url);
   return gltf.scene;
 }
 

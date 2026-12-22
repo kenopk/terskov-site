@@ -1,10 +1,16 @@
 import { html, jsonScript, raw, type SafeHtml } from './html';
-import { fmt, same, t, ta, tx, type Ctx } from './context';
+import { fmt, ta, tx, type Ctx } from './context';
 import { absolute, href, LANGS, otherLang, route, siteHref, type PageId } from './routes';
-import { layerSources } from '../content/media';
-import { type I18nText, type SiteData } from '../content/schema';
+import { type I18nText } from '../content/schema';
 import type { PageData } from '../lib/page-data';
 import { envFrame } from './env';
+import { light as themeLight, dark as themeDark } from './theme-colors';
+
+/**
+ * Каркас страниц v3 «Чертёж» (docs/design/v3/spec.md §3–§4, §11, §12): шапка-штамп
+ * с контактами (всегда на виду), рамка листа и координатная сетка над небом, слой
+ * сцены, подвал — основная надпись с контактами. Листы главной — pages/home.ts.
+ */
 
 export interface PageMeta {
   page: PageId;
@@ -23,24 +29,35 @@ export const pageHrefs = (ctx: Ctx, page: PageId, hash = ''): I18nText => ({
   en: href(ctx, 'en', page) + hash,
 });
 
+/** Листы главной по порядку: id секции (= drone.config.json) и ключ названия в ui.sheet. */
+export const SHEETS = [
+  { id: 'hero', key: 'about' },
+  { id: 'education', key: 'education' },
+  { id: 'experience', key: 'experience' },
+  { id: 'projects', key: 'projects' },
+  { id: 'contacts', key: 'contacts' },
+] as const;
+
 /**
- * Встроенный в <head> скрипт (до первой отрисовки — без вспышки скрытых
- * состояний): класс .js, пропуск прелоадера при повторном визите в сессии,
- * режим движения html[data-motion="full|soft"] и data-motion-source
- * (порядок: ?motion → выбор site.motion, старое 'paused' → soft → система →
- * full; повторяет src/motion/env.ts). Storage — только в try (песочница).
- * Открыто как файл (file://) — браузеры не запускают модули, поэтому .js не
- * ставим: страница остаётся статичной, движение решает CSS по системной настройке.
+ * Встроенный в <head> скрипт (до первой отрисовки — без мигания темы и состояний):
+ * - класс .js (кроме file:// — там модули не запускаются, страница статична);
+ * - тема html[data-theme] (spec §12): ?theme=light|dark → выбор кнопкой «Тема»
+ *   (localStorage site.theme) → часы устройства: светлая 07:00–18:59, тёмная иначе;
+ *   data-theme-source = url | user | clock; meta theme-color = --paper темы;
+ * - режим движения html[data-motion="full|soft"] и data-motion-source (порядок:
+ *   ?motion → выбор site.motion, старое 'paused' → soft → система → full;
+ *   повторяет src/motion/env.ts). Storage — только в try (песочница).
+ * Тема без JS (и для file://) — @media (prefers-color-scheme) в токенах.
  */
-const HEAD_SCRIPT = `(function(d){if(location.protocol==='file:')return;d.classList.add('js');var m=null,s='default',v;try{v=new URLSearchParams(location.search).get('motion');if(v==='full'||v==='soft'){m=v;s='url'}}catch(e){}if(!m)try{v=localStorage.getItem('site.motion');if(v==='paused')v='soft';if(v==='full'||v==='soft'){m=v;s='user'}}catch(e){}if(!m){m=matchMedia('(prefers-reduced-motion: reduce)').matches?'soft':'full';s=m==='soft'?'system':'default'}d.dataset.motion=m;d.dataset.motionSource=s;try{if(sessionStorage.getItem('site.seen'))d.classList.add('no-preloader')}catch(e){}})(document.documentElement);`;
+const HEAD_SCRIPT = `(function(d){if(location.protocol==='file:')return;d.classList.add('js');var q=null,v,t=null,ts='clock',m=null,s='default';try{q=new URLSearchParams(location.search)}catch(e){}if(q){v=q.get('theme');if(v==='light'||v==='dark'){t=v;ts='url'}}if(!t)try{v=localStorage.getItem('site.theme');if(v==='light'||v==='dark'){t=v;ts='user'}}catch(e){}if(!t){var h=new Date().getHours();t=h>=7&&h<19?'light':'dark'}d.dataset.theme=t;d.dataset.themeSource=ts;var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content',t==='dark'?'${themeDark}':'${themeLight}');if(q){v=q.get('motion');if(v==='full'||v==='soft'){m=v;s='url'}}if(!m)try{v=localStorage.getItem('site.motion');if(v==='paused')v='soft';if(v==='full'||v==='soft'){m=v;s='user'}}catch(e){}if(!m){m=matchMedia('(prefers-reduced-motion: reduce)').matches?'soft':'full';s=m==='soft'?'system':'default'}d.dataset.motion=m;d.dataset.motionSource=s})(document.documentElement);`;
 
 export function headCommon(ctx: Ctx): SafeHtml {
   const { site } = ctx.content;
   return html`
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0A1426" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="${themeLight}" />
     <script>
       ${raw(HEAD_SCRIPT)};
     </script>
@@ -65,265 +82,29 @@ export function headCommon(ctx: Ctx): SafeHtml {
 }
 
 /* ------------------------------------------------------------------ */
-/* Фото: слои неба и холма                                              */
+/* Слои: небо → сетка → сцена; рамка листа                              */
 /* ------------------------------------------------------------------ */
 
-type LayerName = keyof SiteData['background']['layers'];
-type Source = ReturnType<typeof layerSources>[number];
-
-/** <source> по форматам одного набора (media — только у портретного). */
-function sourcesHtml(ctx: Ctx, sources: Source[], sizes: string, mediaQuery?: string) {
-  const formats = [...new Set(sources.map((s) => s.format))];
-  return formats.map(
-    (f) =>
-      html`<source
-        ${mediaQuery ? html`media="${mediaQuery}"` : null}
-        type="image/${f === 'jpg' ? 'jpeg' : f}"
-        srcset="
-          ${sources
-            .filter((s) => s.format === f)
-            .map((s) => `${media(ctx, s.path)} ${s.width}w`)
-            .join(', ')}
-        "
-        sizes="${sizes}"
-      />`,
-  );
-}
-
-/** Запрос для основного (16:9) набора, когда есть портретный: «не портрет». */
-const notQuery = (q: string) => `not all and ${q}`;
-
 /**
- * Слой фото: портретный кадр 3:4 (если есть, media из site.json) раньше
- * основного 16:9 — браузер берёт первый подходящий <source>. sizes — ширина
- * картинки при object-fit: cover (кадр шире окна), см. design-tokens.json → photo.frames.
- */
-function picture(ctx: Ctx, name: LayerName, cls: string, fallback: string, priority: boolean) {
-  const site = ctx.content.site;
-  const bg = site.background;
-  const portrait = bg.portrait;
-  const { width, height } = bg.intrinsic;
-  return html`<picture class="${cls}">
-    ${
-      portrait
-        ? sourcesHtml(
-            ctx,
-            layerSources(site, portrait.layers[name], portrait),
-            portrait.sizes,
-            portrait.media,
-          )
-        : null
-    }
-    ${sourcesHtml(ctx, layerSources(site, bg.layers[name]), bg.sizes)}
-    <img
-      src="${media(ctx, fallback)}"
-      alt=""
-      width="${width}"
-      height="${height}"
-      decoding="async"
-      ${priority ? raw(' fetchpriority="high"') : raw(' loading="eager"')}
-    />
-  </picture>`;
-}
-
-/**
- * Сцена-фон: небо (z sky) → [имя в герое, z name] → холм (z hill) → холст
- * сцены (z scene). Фото — обычный DOM: без JS и при ошибке WebGL это и есть
- * статичный кадр.
+ * Небо (CSS-кадр пресета темы, WebGL-фон сцены рисует в нём же) → координатная
+ * сетка (между холстом фона и холстом дрона: дрон перекрывает сетку) → холст сцены.
  */
 export function stage(ctx: Ctx, withScene: boolean): SafeHtml {
-  // Фон-окружение активно: фото не нужно вовсе (ни <picture>, ни preload) — CSS-кадр
-  // пресета (--env-bg) на слое .stage__env, WebGL-фон сцены рисуется в нём же.
-  if (envFrame(ctx.content))
-    return html`<div class="stage" aria-hidden="true">
-      <div class="stage__env" data-scene-env-root></div>
-      ${withScene ? html`<div id="scene-root" class="scene-root"></div>` : null}
-    </div>`;
-  const bg = ctx.content.site.background;
-  // Запасной <img> (браузер без <picture>/форматов): версия не шире 1920 — не тянуть 3840 JPEG.
-  const fallbackOf = (list: Source[]) =>
-    (list.filter((s) => s.width <= 1920).at(-1) ?? list.at(-1))?.path ?? '';
-  const field = layerSources(ctx.content.site, bg.layers.field).filter(
-    (s) => s.format === bg.layers.field.formats.at(-1),
-  );
-  const hill = layerSources(ctx.content.site, bg.layers.hill).filter(
-    (s) => s.format === bg.layers.hill.formats[0],
-  );
+  const env = envFrame(ctx.content);
   return html`<div class="stage" aria-hidden="true">
-    ${picture(ctx, 'sky', 'stage__layer stage__layer--sky', fallbackOf(field), true)}
-    ${picture(ctx, 'hill', 'stage__layer stage__layer--hill', fallbackOf(hill), true)}
+    <div class="stage__env" ${env ? raw(' data-scene-env-root') : null}></div>
+    <div class="sheet-grid"></div>
     ${withScene ? html`<div id="scene-root" class="scene-root"></div>` : null}
   </div>`;
 }
 
+/** Рамка листа: линия s по внутренней границе, поля за рамкой — бумага (spec §3). */
+const frame = (): SafeHtml =>
+  html`<div class="sheet-frame" aria-hidden="true" data-draw="frame"></div>`;
+
 /* ------------------------------------------------------------------ */
-/* Шапка, прелоадер, подвал                                            */
+/* Резюме PDF                                                           */
 /* ------------------------------------------------------------------ */
-
-const NAV: { id: string; key: 'projects' | 'skills' | 'experience' | 'contacts' }[] = [
-  { id: 'projects', key: 'projects' },
-  { id: 'skills', key: 'skills' },
-  { id: 'experience', key: 'experience' },
-  { id: 'contacts', key: 'contacts' },
-];
-
-/** Пункт меню «Главы» (телефон): тот же список, что у рейки главной. */
-export interface MenuChapter {
-  href: string;
-  label: SafeHtml;
-}
-
-/**
- * Меню на узком экране (QA П2-4): кнопка в шапке открывает popover — работает
- * без JS (атрибут popovertarget); src/ui/menu.ts закрывает его после выбора
- * пункта и даёт запасной путь браузерам без Popover API.
- */
-function menu(ctx: Ctx, page: PageId, chapters: MenuChapter[]): SafeHtml {
-  const { ui } = ctx.content;
-  const onHome = page === 'home';
-  const sectionHref = (id: string): SafeHtml =>
-    onHome ? html` href="#${id}"` : ta(ctx, { href: pageHrefs(ctx, 'home', `#${id}`) });
-  return html`<div class="menu" id="site-menu" popover data-menu data-env-plate>
-    <div class="menu__head">
-      <p class="menu__title">${tx(ctx, ui.nav.menuOpen)}</p>
-      <button
-        class="menu__close"
-        type="button"
-        popovertarget="site-menu"
-        popovertargetaction="hide"
-        data-menu-close
-        ${ta(ctx, { 'aria-label': ui.nav.menuClose })}
-      >
-        <span aria-hidden="true">×</span>
-      </button>
-    </div>
-    <nav class="menu__nav" ${ta(ctx, { 'aria-label': ui.nav.label })}>
-      <ul class="menu__list" role="list">
-        ${NAV.map(
-          (n) =>
-            html`<li>
-              <a class="menu__link" ${sectionHref(n.id)}>${tx(ctx, ui.nav[n.key])}</a>
-            </li>`,
-        )}
-        ${
-          resumeHrefs(ctx)
-            ? html`<li>${resumeLink(ctx, 'menu__link menu__link--pdf', ui.buttons.resume)}</li>`
-            : null
-        }
-      </ul>
-    </nav>
-    ${
-      chapters.length
-        ? html`<nav class="menu__chapters" ${ta(ctx, { 'aria-label': ui.showcase.chapters })}>
-            <p class="menu__subtitle" aria-hidden="true">${tx(ctx, ui.showcase.chapters)}</p>
-            <ol class="menu__chapter-list" role="list">
-              ${chapters.map(
-                (c, i) =>
-                  html`<li>
-                    <a class="menu__chapter" href="${c.href}"
-                      ><span class="menu__num" aria-hidden="true"
-                        >${String(i + 1).padStart(2, '0')}</span
-                      >${c.label}</a
-                    >
-                  </li>`,
-              )}
-            </ol>
-          </nav>`
-        : null
-    }
-  </div>`;
-}
-
-function header(ctx: Ctx, page: PageId, chapters: MenuChapter[] = []): SafeHtml {
-  const { site, ui } = ctx.content;
-  const onHome = page === 'home';
-  const sectionHref = (id: string): SafeHtml =>
-    onHome ? html` href="#${id}"` : ta(ctx, { href: pageHrefs(ctx, 'home', `#${id}`) });
-  return html`<header class="site-header">
-    <div class="site-header__plate site-header__plate--brand" data-env-plate>
-      <a
-        class="site-header__brand"
-        ${onHome ? raw('href="#main"') : ta(ctx, { href: pageHrefs(ctx, 'home') })}
-        >${tx(ctx, site.name.short)}</a
-      >
-    </div>
-    <div class="site-header__plate site-header__plate--tools" data-env-plate>
-      <nav class="site-nav" ${ta(ctx, { 'aria-label': ui.nav.label })}>
-        <ul class="site-nav__list" role="list">
-          ${NAV.map(
-            (n) =>
-              html`<li>
-                <a class="site-nav__link" ${sectionHref(n.id)}>${tx(ctx, ui.nav[n.key])}</a>
-              </li>`,
-          )}
-        </ul>
-      </nav>
-      <div class="lang-switch" role="group" ${ta(ctx, { 'aria-label': ui.langSwitch.label })}>
-        ${LANGS.map((l) => {
-          const active = l === ctx.lang;
-          return html`<a
-            class="lang-switch__item${active ? ' is-active' : ''}"
-            data-lang-switch="${l}"
-            href="${href(ctx, l, page)}"
-            hreflang="${l}"
-            lang="${l}"
-            ${
-              active
-                ? raw(' aria-current="true"')
-                : html` aria-label="${t(ctx, ui.langSwitch.ariaToOther)}"`
-            }
-            >${l.toUpperCase()}</a
-          >`;
-        })}
-        <span class="lang-switch__bar" aria-hidden="true"></span>
-      </div>
-      ${resumeLink(
-        ctx,
-        'site-header__pdf',
-        html`<span class="site-header__pdf-long">${tx(ctx, ui.buttons.resume)}</span
-          ><span class="site-header__pdf-short" aria-hidden="true">PDF</span>`,
-      )}
-      <button class="motion-toggle" type="button" aria-pressed="true" data-motion-toggle>
-        <span class="motion-toggle__icon" aria-hidden="true"></span
-        ><span class="motion-toggle__label">${tx(ctx, ui.motion.label)}</span>
-      </button>
-      <button
-        class="menu-button"
-        type="button"
-        popovertarget="site-menu"
-        aria-controls="site-menu"
-        aria-expanded="false"
-        data-menu-open
-      >
-        <span class="menu-button__icon" aria-hidden="true"></span
-        ><span class="menu-button__label">${tx(ctx, ui.nav.menuOpen)}</span>
-      </button>
-    </div>
-    ${motionHint(ctx)} ${menu(ctx, page, chapters)}
-  </header>`;
-}
-
-/**
- * Разовая подсказка при системном reduce (system-v2.md §3 п. 6): стеклянная
- * плашка у переключателя, не модальная. Показывает src/ui/motion-toggle.ts.
- */
-function motionHint(ctx: Ctx): SafeHtml {
-  const { ui } = ctx.content;
-  return html`<div class="motion-hint plate" data-motion-hint data-env-plate hidden>
-    <p class="motion-hint__text" id="motion-hint-text">${tx(ctx, ui.motion.hint)}</p>
-    <button class="motion-hint__action btn" type="button" data-motion-hint-action>
-      ${tx(ctx, ui.motion.hintAction)}
-    </button>
-    <button
-      class="motion-hint__close"
-      type="button"
-      data-motion-hint-close
-      ${ta(ctx, { 'aria-label': ui.motion.hintClose })}
-    >
-      <span aria-hidden="true">×</span>
-    </button>
-  </div>`;
-}
 
 /** Адреса PDF-резюме по языкам (стабильные имена в dist/files/); нет файла — null. */
 export function resumeHrefs(ctx: Ctx): { ru: string; en: string } | null {
@@ -332,83 +113,389 @@ export function resumeHrefs(ctx: Ctx): { ru: string; en: string } | null {
   return { ru: media(ctx, site.resume.ru), en: media(ctx, site.resume.en) };
 }
 
-/**
- * Ссылка на PDF-резюме текущего языка (label — пара ru/en или готовая разметка);
- * нет файла — нет ссылки.
- */
-export function resumeLink(ctx: Ctx, cls: string, label?: I18nText | SafeHtml): SafeHtml | null {
+/** Ссылка на PDF одного языка (RU или EN) с пометкой для чтения с экрана. */
+function pdfLink(ctx: Ctx, l: 'ru' | 'en', cls: string, label?: SafeHtml): SafeHtml | null {
   const { ui } = ctx.content;
   const hrefs = resumeHrefs(ctx);
   if (!hrefs) return null;
-  const text = !label ? 'PDF' : 'ru' in label ? tx(ctx, label) : label;
-  return html`<a class="${cls}" target="_blank" rel="noopener" ${ta(ctx, { href: hrefs })}
-    >${text}<span class="visually-hidden">
-      (${tx(ctx, ui.buttons.downloadCv)}, ${tx(ctx, ui.buttons.opensInNewTab)})</span
+  const S = ui.sheet;
+  return html`<a class="${cls}" href="${hrefs[l]}" hreflang="${l}" target="_blank" rel="noopener"
+    >${label ?? l.toUpperCase()}<span class="visually-hidden">
+      (${tx(ctx, l === 'ru' ? S.resumeRu : S.resumeEn)}, ${tx(ctx, ui.buttons.opensInNewTab)})</span
     ></a
   >`;
 }
 
-/**
- * Прелоадер «Предполётная проверка» (motion system-v2.md S1, F3): стекло на весь
- * экран, чек-лист по реальным событиям загрузки, линейка из 96 штрихов и счётчик.
- * Виден только при html.js и первом визите в сессии; ведёт src/motion/preloader.ts.
- * Подписи строк чек-листа — на языке страницы (смена языка до конца загрузки не нужна).
- */
-function preloader(ctx: Ctx): SafeHtml {
+/** «PDF, RU / EN» — две ссылки в одной графе. */
+function pdfPair(ctx: Ctx, cls: string): SafeHtml | null {
+  if (!resumeHrefs(ctx)) return null;
+  return html`PDF, ${pdfLink(ctx, 'ru', cls)} / ${pdfLink(ctx, 'en', cls)}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Шапка-штамп                                                          */
+/* ------------------------------------------------------------------ */
+
+const contact = (ctx: Ctx, id: 'email' | 'telegram' | 'github' | 'gitflic') =>
+  ctx.content.site.sections.contacts.items.find((c) => c.id === id) ?? null;
+
+/** Ссылка на контакт; https — в новой вкладке с пометкой. */
+function contactLink(ctx: Ctx, id: 'email' | 'telegram' | 'github' | 'gitflic', cls: string) {
+  const c = contact(ctx, id);
+  if (!c?.url) return c ? html`<span class="${cls}">${c.value}</span>` : null;
+  const ext = c.url.startsWith('https:');
+  return html`<a
+    class="${cls}"
+    href="${c.url}"
+    ${ext ? raw(' target="_blank" rel="noopener"') : null}
+    >${c.value}${
+      ext
+        ? html`<span class="visually-hidden">
+            (${tx(ctx, ctx.content.ui.buttons.opensInNewTab)})</span
+          >`
+        : null
+    }</a
+  >`;
+}
+
+/** Переключатель RU / EN (подмена без перезагрузки — src/i18n/switch.ts). */
+function langLinks(ctx: Ctx, page: PageId, cls: string): SafeHtml {
   const { ui } = ctx.content;
-  const F = ui.preflight;
-  const row = (id: string, label: I18nText) =>
-    html`<li class="preflight__row" data-check="${id}">
-      <span class="preflight__key">${label[ctx.lang]}</span><span class="preflight__lead"></span
-      ><span class="preflight__val" data-check-val>···</span>
-    </li>`;
-  return html`<div class="preloader" id="preloader" role="status" aria-live="polite">
-    <span class="visually-hidden">${tx(ctx, ui.preloader.status)}</span>
-    <div class="preflight" aria-hidden="true">
-      <div class="preflight__glass"></div>
-      <p class="preflight__title">${F.title[ctx.lang]}</p>
-      <ul class="preflight__list" role="list">
-        ${row('fonts', F.fonts)} ${row('scene', F.scene)} ${row('model', F.model)}
-        ${row('background', F.background)}
-      </ul>
-      <div class="preflight__bottom">
-        <p class="preflight__counter"><span data-preflight-count>000</span></p>
-        <div class="preflight__ruler" data-preflight-ruler>
-          <span class="preflight__ticks"></span
-          ><span class="preflight__ticks preflight__ticks--lit"></span>
-        </div>
-        <span class="preflight__horizon" data-preflight-horizon></span>
-      </div>
-    </div>
+  return html`${LANGS.map((l, i) => {
+    const active = l === ctx.lang;
+    return html`${i ? raw('<span aria-hidden="true"> / </span>') : null}<a
+        class="${cls}${active ? ' is-active' : ''}"
+        data-lang-switch="${l}"
+        href="${href(ctx, l, page)}"
+        hreflang="${l}"
+        lang="${l}"
+        ${
+          active
+            ? raw(' aria-current="true"')
+            : html` aria-label="${ui.langSwitch.ariaToOther[ctx.lang]}"`
+        }
+        >${l.toUpperCase()}</a
+      >`;
+  })}`;
+}
+
+/** Кнопка темы: значение «День / Ночь» показывает CSS по html[data-theme] — без мигания. */
+function themeButton(ctx: Ctx, cls: string): SafeHtml {
+  const S = ctx.content.ui.sheet;
+  return html`<button class="${cls}" type="button" data-theme-toggle>
+    <span class="cell__label">${tx(ctx, S.theme)}</span
+    ><span class="cell__value"
+      ><span class="when-light">${tx(ctx, S.themeDay)}</span
+      ><span class="when-dark">${tx(ctx, S.themeNight)}</span></span
+    >
+  </button>`;
+}
+
+/** Кнопка «Движение: включено / выключено» (src/ui/motion-toggle.ts, aria-pressed). */
+function motionButton(ctx: Ctx, cls: string): SafeHtml {
+  const S = ctx.content.ui.sheet;
+  return html`<button class="${cls}" type="button" aria-pressed="true" data-motion-toggle>
+    <span class="cell__label">${tx(ctx, S.motion)}</span
+    ><span class="cell__value"
+      ><span class="when-full">${tx(ctx, S.motionOn)}</span
+      ><span class="when-soft">${tx(ctx, S.motionOff)}</span></span
+    >
+  </button>`;
+}
+
+/** Ссылка на лист главной: на главной — якорь, на внутренних — адрес главной с якорем. */
+function sheetHref(ctx: Ctx, page: PageId, id: string): SafeHtml {
+  return page === 'home'
+    ? html` href="#${id}"`
+    : ta(ctx, { href: pageHrefs(ctx, 'home', `#${id}`) });
+}
+
+/**
+ * Лист-меню «Ещё» (телефон и планшет до 1023 px, spec §4): строки по 48 px той же
+ * графикой. popover — открывается и закрывается без JS (Esc, повторное нажатие,
+ * клик мимо); src/ui/header.ts закрывает его после выбора пункта.
+ */
+function moreMenu(ctx: Ctx, page: PageId): SafeHtml {
+  const { ui } = ctx.content;
+  const S = ui.sheet;
+  const hrefs = resumeHrefs(ctx);
+  return html`<div class="more" id="more-menu" popover data-more>
+    <ul class="more__list" role="list">
+      ${
+        hrefs
+          ? html`<li>${pdfLink(ctx, 'ru', 'more__row', tx(ctx, S.resumeRu))}</li>
+              <li>${pdfLink(ctx, 'en', 'more__row', tx(ctx, S.resumeEn))}</li>`
+          : null
+      }
+      <li>${themeButton(ctx, 'more__row more__row--btn')}</li>
+      <li>${motionButton(ctx, 'more__row more__row--btn')}</li>
+      <li class="more__row more__row--lang">
+        <span class="cell__label">${tx(ctx, S.lang)}</span
+        ><span class="cell__value">${langLinks(ctx, page, 'more__lang')}</span>
+      </li>
+    </ul>
+    <nav class="more__sheets" ${ta(ctx, { 'aria-label': S.goto })}>
+      <ol class="more__list" role="list">
+        ${SHEETS.map(
+          (s, i) =>
+            html`<li>
+              <a class="more__row" ${sheetHref(ctx, page, s.id)}
+                ><span class="more__num" aria-hidden="true">${String(i + 1)}</span
+                >${tx(ctx, S[s.key])}</a
+              >
+            </li>`,
+        )}
+      </ol>
+    </nav>
   </div>`;
 }
 
 /**
- * Подвал — кратко (review-2 №7): имя, PDF-резюме, «Авторы и лицензии», подпись фона,
- * «Наверх». Контакты живут в секции «Контакты» (на внутренних страницах — по ссылке
- * «Контакты» в шапке), в подвале их больше нет — без дубля на одном экране.
+ * Шапка-штамп (spec §4): полоса бумаги у верхней линии рамки, графы разделены
+ * линиями s. Всегда на виду. 1440: имя · почта · Telegram · резюме · раздел · тема ·
+ * движение · язык · лист / листов. До 1023 px: фамилия · почта · Telegram · «Лист N
+ * из 5» · «Ещё». Раздел и номер листа ведёт src/ui/header.ts.
  */
-function footer(ctx: Ctx): SafeHtml {
-  const { ui } = ctx.content;
-  const year = new Date().getFullYear();
-  const pdf = resumeLink(ctx, 'site-footer__pdf', ui.buttons.resume);
-  return html`<footer class="site-footer">
-    <div class="site-footer__bar">
-      <p class="site-footer__name">${tx(ctx, fmt(ui.footer.copyright, { year }))}</p>
-      <ul class="site-footer__links" role="list">
-        ${pdf ? html`<li>${pdf}</li>` : null}
-        <li>
-          <a ${ta(ctx, { href: pageHrefs(ctx, 'credits') })}>${tx(ctx, ui.footer.credits)}</a>
-        </li>
-        <li>
-          <a class="site-footer__top" href="#main"
-            >${tx(ctx, ui.buttons.backToTop)} <span aria-hidden="true">↑</span></a
+function header(ctx: Ctx, page: PageId, section: I18nText): SafeHtml {
+  // Названия всех листов (на главной) — видно одно, текущее (src/ui/header.ts).
+  const names: I18nText[] =
+    page === 'home' ? SHEETS.map((s) => ctx.content.ui.sheet[s.key]) : [section];
+  const { site, ui } = ctx.content;
+  const S = ui.sheet;
+  const onHome = page === 'home';
+  const total = onHome ? SHEETS.length : 1;
+  const home = onHome ? raw(' href="#main"') : ta(ctx, { href: pageHrefs(ctx, 'home') });
+  const email = contact(ctx, 'email');
+  const tg = contact(ctx, 'telegram');
+  return html`<header class="head" data-draw="head">
+    <a class="cell cell--name" ${home}
+      ><span class="head__long">${tx(ctx, site.name.initials)}</span
+      ><span class="head__short" aria-hidden="true">${tx(ctx, site.name.surname)}</span></a
+    >
+    ${
+      email?.url
+        ? html`<a class="cell cell--link cell--mail" href="${email.url}"
+            ><span class="cell__label">${tx(ctx, S.mail)}</span
+            ><span class="cell__value cell__u">${email.value}</span></a
+          >`
+        : null
+    }
+    ${
+      tg?.url
+        ? html`<a class="cell cell--link cell--tg" href="${tg.url}" target="_blank" rel="noopener"
+            ><span class="cell__label">${tx(ctx, S.telegram)}</span
+            ><span class="cell__value cell__u">${tg.value}</span
+            ><span class="visually-hidden"> (${tx(ctx, ui.buttons.opensInNewTab)})</span></a
+          >`
+        : null
+    }
+    ${
+      resumeHrefs(ctx)
+        ? html`<div class="cell cell--wide cell--resume">
+            <span class="cell__label">${tx(ctx, S.resume)}</span
+            ><span class="cell__value">${pdfPair(ctx, 'cell__u cell__pdf')}</span>
+          </div>`
+        : null
+    }
+    <div class="cell cell--wide cell--section">
+      <span class="cell__label">${tx(ctx, S.section)}</span
+      ><span class="cell__value" data-head-section
+        >${names.map(
+          (nm, i) =>
+            html`<span data-head-name="${String(i)}" ${i ? raw(' hidden') : null}
+              >${tx(ctx, nm)}</span
+            >`,
+        )}</span
+      >
+    </div>
+    ${themeButton(ctx, 'cell cell--btn cell--wide cell--theme')}
+    ${motionButton(ctx, 'cell cell--btn cell--wide cell--motion')}
+    <div
+      class="cell cell--wide cell--lang"
+      role="group"
+      ${ta(ctx, { 'aria-label': ui.langSwitch.label })}
+    >
+      <span class="cell__label" aria-hidden="true">${tx(ctx, S.lang)}</span
+      ><span class="cell__value">${langLinks(ctx, page, 'cell__u cell__lang')}</span>
+    </div>
+    <div class="cell cell--sheet" aria-hidden="true">
+      <span class="cell__label">${tx(ctx, S.sheet)}</span
+      ><span class="cell__num" data-head-sheet>1</span>
+    </div>
+    <div class="cell cell--sheet cell--sheets cell--wide" aria-hidden="true">
+      <span class="cell__label">${tx(ctx, S.sheets)}</span
+      ><span class="cell__num">${String(total)}</span>
+    </div>
+    <div class="cell cell--sheet-of" aria-hidden="true">
+      <span class="cell__value"
+        >${tx(ctx, S.sheet)} <span data-head-sheet>1</span> ${tx(ctx, { ru: 'из', en: 'of' })}
+        ${String(total)}</span
+      >
+    </div>
+    <button
+      class="cell cell--btn cell--more"
+      type="button"
+      popovertarget="more-menu"
+      aria-controls="more-menu"
+      aria-expanded="false"
+      data-more-open
+      ${ta(ctx, { 'aria-label': S.moreLabel })}
+    >
+      ${tx(ctx, S.more)}
+    </button>
+    ${moreMenu(ctx, page)}
+  </header>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Высотомер (поле подшивки, ≥ 1024 px)                                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Высотомер (spec §5): засечки начала листов с высотой камеры фона (те же числа,
+ * что у сцены: presets.ts через envFrame().altitudes) и маркер текущей высоты.
+ * Положение засечек и маркера по прокрутке ставит src/ui/altimeter.ts; без JS
+ * засечки стоят равномерно. Засечки — ссылки на листы.
+ */
+function altimeter(ctx: Ctx): SafeHtml | null {
+  const env = envFrame(ctx.content);
+  if (!env) return null;
+  const S = ctx.content.ui.sheet;
+  const ids = SHEETS.map((s) => s.id);
+  const alt = env.altitudes(ids);
+  const km = (i: number): string => {
+    const a = alt[i] ?? 0;
+    // Пет-проекты — длинный лист: высота растёт от его середины к следующему листу.
+    if (ids[i] === 'projects' && alt[i + 1] !== undefined) {
+      const b = Math.round((a + (alt[i + 1] as number)) / 2);
+      return b > a ? `${a}–${b}` : String(a);
+    }
+    return String(a);
+  };
+  return html`<nav class="altimeter" data-altimeter ${ta(ctx, { 'aria-label': S.altimeter })}>
+    <span class="altimeter__line" aria-hidden="true"></span>
+    <ol class="altimeter__list" role="list">
+      ${SHEETS.map(
+        (s, i) =>
+          html`<li class="altimeter__tick" style="--at: ${(i / (SHEETS.length - 1)).toFixed(3)}">
+            <a
+              class="altimeter__link"
+              href="#${s.id}"
+              data-altimeter-target="${s.id}"
+              ${ta(ctx, {
+                'aria-label': {
+                  ru: `${S.sheet.ru} ${i + 1}: ${S[s.key].ru}, ${km(i)} ${S.km.ru}`,
+                  en: `${S.sheet.en} ${i + 1}: ${S[s.key].en}, ${km(i)} ${S.km.en}`,
+                },
+              })}
+              ><span class="altimeter__text" aria-hidden="true"
+                ><span class="altimeter__km">${km(i)} ${tx(ctx, S.km)}</span
+                ><span class="altimeter__name">${tx(ctx, S[s.key])}</span></span
+              ></a
+            >
+          </li>`,
+      )}
+    </ol>
+    <span class="altimeter__mark" aria-hidden="true" data-altimeter-mark></span>
+  </nav>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Подвал — лист 5 «Контакты», основная надпись                         */
+/* ------------------------------------------------------------------ */
+
+/** Строка штампа «подпись графы | значение». */
+const stampRow = (label: SafeHtml, value: SafeHtml | null, cls = ''): SafeHtml =>
+  html`<tr class="stamp__row${cls}">
+    <th class="stamp__label" scope="row">${label}</th>
+    <td class="stamp__value">${value}</td>
+  </tr>`;
+
+/**
+ * Подвал (spec §11): заголовок листа, слева текст «Пишите…», справа штамп по образу
+ * формы 1 (без граф «Пров.», «Т. контр.», «Н. контр.», «Утв.», децимального номера и
+ * организации). На главной — лист 5 (секция сцены contacts), на внутренних — тот же штамп.
+ */
+function footer(ctx: Ctx, onHome: boolean): SafeHtml {
+  const { site, ui } = ctx.content;
+  const S = ui.sheet;
+  const C = ui.contacts;
+  const sec = site.sections.contacts;
+  const now = new Date();
+  const date = `${String(now.getMonth() + 1).padStart(2, '0')}.${now.getFullYear()}`;
+  const total = onHome ? SHEETS.length : 1;
+  const n = onHome ? SHEETS.length : 1;
+  const attrs = onHome
+    ? raw(
+        ' id="contacts" data-section="contacts" data-text-side="left" data-sheet-n="5" aria-labelledby="contacts-title"',
+      )
+    : raw(' aria-labelledby="contacts-title"');
+  return html`<footer class="sheet sheet--contacts site-footer" ${attrs}>
+    <div class="sheet__head" data-draw="table">
+      <h2 class="sheet__title" id="contacts-title">${tx(ctx, sec.heading)}</h2>
+      <p class="sheet__note">${tx(ctx, sec.note)}</p>
+    </div>
+    <div class="contacts">
+      <div class="contacts__text" data-draw="table">
+        <p class="contacts__lead">${tx(ctx, sec.lead)}</p>
+        <p class="contacts__body">
+          <span class="when-wide">${tx(ctx, C.resumeNote)}</span
+          ><span class="when-narrow">${tx(ctx, C.resumeNotePhone)}</span>
+        </p>
+        <p class="contacts__note">${tx(ctx, C.phoneNote)}</p>
+        <p class="contacts__credits">
+          <a class="link" ${ta(ctx, { href: pageHrefs(ctx, 'credits') })}
+            >${tx(ctx, ui.footer.credits)}</a
           >
-        </li>
-      </ul>
-      <p class="site-footer__note">
-        ${tx(ctx, envFrame(ctx.content) ? ui.footer.envNote : ui.footer.photoNote)}
-      </p>
+        </p>
+      </div>
+      <div class="stamp" data-draw="table">
+        <table class="stamp__left">
+          <caption class="visually-hidden">
+            ${tx(ctx, C.stamp)}
+          </caption>
+          <tbody>
+            ${stampRow(tx(ctx, C.designation), html`kenopk`, ' stamp__row--narrow')}
+            ${stampRow(
+              tx(ctx, C.name),
+              html`${tx(ctx, site.name.full)}, ${tx(ctx, C.siteKind)}`,
+              ' stamp__row--narrow',
+            )}
+            ${stampRow(tx(ctx, C.drawn), tx(ctx, site.name.initials))}
+            ${stampRow(tx(ctx, S.mail), contactLink(ctx, 'email', 'link'))}
+            ${stampRow(tx(ctx, S.telegram), contactLink(ctx, 'telegram', 'link'))}
+            ${stampRow(html`GitHub`, contactLink(ctx, 'github', 'link'))}
+            ${stampRow(html`GitFlic`, contactLink(ctx, 'gitflic', 'link'))}
+            ${resumeHrefs(ctx) ? stampRow(tx(ctx, S.resume), pdfPair(ctx, 'link')) : null}
+            ${stampRow(tx(ctx, C.date), html`<span class="draft">${date}</span>`)}
+            ${stampRow(
+              tx(ctx, S.sheet),
+              html`<span class="draft"
+                >${String(n)} ${tx(ctx, { ru: 'из', en: 'of' })} ${String(total)}</span
+              >`,
+              ' stamp__row--narrow',
+            )}
+          </tbody>
+        </table>
+        <div class="stamp__right" aria-hidden="true">
+          <p class="stamp__code">kenopk</p>
+          <div class="stamp__mid">
+            <div class="stamp__title">
+              <p class="stamp__name">${tx(ctx, site.name.full)}</p>
+              <p class="stamp__kind">${tx(ctx, C.siteKind)}</p>
+            </div>
+            <div class="stamp__sheet">
+              <span class="stamp__glabel">${tx(ctx, S.sheet)}</span
+              ><span class="stamp__gnum">${String(n)}</span>
+            </div>
+            <div class="stamp__sheet">
+              <span class="stamp__glabel">${tx(ctx, S.sheets)}</span
+              ><span class="stamp__gnum">${String(total)}</span>
+            </div>
+          </div>
+          <p class="stamp__city">${tx(ctx, fmt(C.city, { year: now.getFullYear() }))}</p>
+        </div>
+      </div>
     </div>
   </footer>`;
 }
@@ -418,7 +505,6 @@ function footer(ctx: Ctx): SafeHtml {
 /* ------------------------------------------------------------------ */
 
 function pageData(ctx: Ctx, page: PageId, extra: Partial<PageData>): PageData {
-  const { ui } = ctx.content;
   return {
     lang: ctx.lang,
     page,
@@ -430,12 +516,6 @@ function pageData(ctx: Ctx, page: PageId, extra: Partial<PageData>): PageData {
     ) as PageData['alternates'],
     build: ctx.build,
     projects: ctx.content.projects.length,
-    preloader: Object.fromEntries(Object.entries(ui.preloader).map(([k, v]) => [k, v[ctx.lang]])),
-    preflight: Object.fromEntries(
-      Object.entries(ui.preflight)
-        .filter(([k]) => !k.startsWith('_'))
-        .map(([k, v]) => [k, v[ctx.lang]]),
-    ),
     ...extra,
   };
 }
@@ -459,12 +539,12 @@ function altLangData(ctx: Ctx, meta: PageMeta) {
 }
 
 export interface LayoutOptions {
-  /** Слои фото + холст сцены (только главная). */
+  /** Холст сцены и высотомер (только главная). */
   scene?: boolean;
   extraData?: Partial<PageData>;
   bodyClass?: string;
-  /** Пункты «Главы» в меню телефона (главная). */
-  menuChapters?: MenuChapter[];
+  /** Значение графы «Раздел» до первой прокрутки (на главной — «О себе»). */
+  section?: I18nText;
 }
 
 export function layout(
@@ -473,26 +553,18 @@ export function layout(
   body: () => SafeHtml,
   opts: LayoutOptions = {},
 ): string {
-  const { site } = ctx.content;
+  const { site, ui } = ctx.content;
   const other = otherLang(ctx.lang);
   const canonical = absolute(ctx, ctx.lang, meta.page);
   const og = site.meta.ogImage ? new URL(ctx.mediaUrl(site.meta.ogImage), ctx.siteUrl).href : null;
+  const onHome = meta.page === 'home';
 
   // Порядок регистрации переводимых строк одинаков для ru и en: шапка → тело → подвал.
-  const headerHtml = header(ctx, meta.page, opts.menuChapters ?? []);
-  const pre = opts.scene ? preloader(ctx) : null;
+  const headerHtml = header(ctx, meta.page, opts.section ?? ui.sheet.about);
+  const altHtml = opts.scene ? altimeter(ctx) : null;
   const bodyHtml = body();
-  const footerHtml = footer(ctx);
-  const bg = ctx.content.site.background;
-  const avifOnly = (list: Source[]) => list.filter((s) => s.format === 'avif');
-  const srcset = (list: Source[]) =>
-    list.map((s) => `${media(ctx, s.path)} ${s.width}w`).join(', ');
+  const footerHtml = footer(ctx, onHome);
   const env = envFrame(ctx.content);
-  // Окружение активно — фото не грузим (LCP, вес): preload неба не нужен.
-  const skyAvif = env ? [] : avifOnly(layerSources(site, bg.layers.sky));
-  const portrait = bg.portrait;
-  const skyAvifPortrait =
-    portrait && !env ? avifOnly(layerSources(site, portrait.layers.sky, portrait)) : [];
 
   const doc = html`<!doctype html>
     <html
@@ -508,32 +580,6 @@ export function layout(
         <link rel="canonical" href="${canonical}" />
         ${LANGS.map((l) => html`<link rel="alternate" hreflang="${l}" href="${absolute(ctx, l, meta.page)}" />`)}
         <link rel="alternate" hreflang="x-default" href="${ctx.siteUrl}" />
-        ${
-          skyAvif.length
-            ? html`<link
-                rel="preload"
-                as="image"
-                type="image/avif"
-                imagesrcset="${srcset(skyAvif)}"
-                imagesizes="${bg.sizes}"
-                ${portrait && skyAvifPortrait.length ? html`media="${notQuery(portrait.media)}"` : null}
-                fetchpriority="high"
-              />`
-            : null
-        }
-        ${
-          portrait && skyAvifPortrait.length
-            ? html`<link
-                rel="preload"
-                as="image"
-                type="image/avif"
-                imagesrcset="${srcset(skyAvifPortrait)}"
-                imagesizes="${portrait.sizes}"
-                media="${portrait.media}"
-                fetchpriority="high"
-              />`
-            : null
-        }
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="${site.name.short[ctx.lang]}" />
         <meta property="og:title" content="${meta.title[ctx.lang]}" />
@@ -547,8 +593,9 @@ export function layout(
         </script>
       </head>
       <body class="${opts.bodyClass ?? ''}">
-        <a class="skip-link" href="#main">${tx(ctx, ctx.content.ui.nav.skipToContent)}</a>
-        ${pre} ${headerHtml} ${stage(ctx, Boolean(opts.scene))} ${bodyHtml} ${footerHtml}
+        <a class="skip-link" href="#main">${tx(ctx, ui.nav.skipToContent)}</a>
+        ${headerHtml} ${stage(ctx, Boolean(opts.scene))} ${frame()} ${altHtml} ${bodyHtml}
+        ${footerHtml}
         <p class="visually-hidden" aria-live="polite" id="live-region"></p>
         <script type="application/json" id="i18n-alt">
           ${jsonScript(altLangData(ctx, meta))}
@@ -568,4 +615,4 @@ export function tidy(doc: SafeHtml): string {
   );
 }
 
-export { raw, route, same };
+export { raw, route };

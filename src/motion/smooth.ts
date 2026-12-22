@@ -1,14 +1,12 @@
 /**
- * Плавная прокрутка Lenis (storyboard §10): ведётся тикером GSAP, связана
- * с ScrollTrigger. Не создаётся при reduced-motion/паузе и на телефоне.
+ * Плавная прокрутка Lenis (storyboard §10): свой rAF (autoRaf). Не создаётся при
+ * мягком режиме («Движение: выключено», системное reduce) и на телефоне.
  */
 import Lenis from 'lenis';
-import { gsap, ScrollTrigger } from './gsap';
 import { motion, T } from './env';
 import { restOffset } from '../ui/chapter-rest';
 
 let lenis: Lenis | null = null;
-let tick: ((time: number) => void) | null = null;
 
 export function getLenis(): Lenis | null {
   return lenis;
@@ -23,22 +21,16 @@ export function startSmooth(): void {
     wheelMultiplier: o.wheelMultiplier,
     touchMultiplier: o.touchMultiplier,
     syncTouch: o.syncTouch,
-    autoRaf: false,
+    autoRaf: true,
     anchors: false, // якоря ведём сами: длительность по расстоянию (storyboard §6)
     stopInertiaOnNavigate: o.stopInertiaOnNavigate,
   });
-  lenis.on('scroll', ScrollTrigger.update);
-  tick = (time) => lenis?.raf(time * 1000);
-  gsap.ticker.add(tick);
-  gsap.ticker.lagSmoothing(o.gsapTickerLagSmoothing);
 }
 
 export function stopSmooth(): void {
   if (!lenis) return;
-  if (tick) gsap.ticker.remove(tick);
   lenis.destroy();
   lenis = null;
-  tick = null;
 }
 
 /**
@@ -107,10 +99,6 @@ export function initAnchors(): void {
     const target = id ? document.getElementById(id) : null;
     if (!target) return;
     ev.preventDefault();
-    // Глава в горизонтальной ленте (телефон): сначала сдвинуть ленту к ней.
-    const ribbon = target.closest<HTMLElement>('[data-chapters]');
-    if (ribbon && ribbon.scrollWidth > ribbon.clientWidth)
-      ribbon.scrollTo({ left: target.offsetLeft - ribbon.offsetLeft, behavior: 'auto' });
     scrollToTarget(target, () => {
       if (
         !target.hasAttribute('tabindex') &&

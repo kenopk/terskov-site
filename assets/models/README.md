@@ -9,7 +9,10 @@
 ```
 node assets/models/src/build-vtol.mjs                    # → assets/models/drone.glb, печатает треугольники и размер
 node --experimental-strip-types assets/models/src/check-glb.mjs [--render /tmp/vtol-preview]
+node assets/models/src/pack-glb.mjs [вход.glb] [выход.glb]  # упаковать готовый GLB (build-vtol делает это сам)
 ```
+
+Упаковка (2026-12-22, ТЗ v3 «лёгкое 3D»): `pack-glb.mjs` переводит `matrix` узлов в TRS и квантует меши `KHR_mesh_quantization` тем же `quantizeGLB`, что у моделей проектов (POSITION int16, NORMAL int8, деквантование в TRS листового узла). 1027 → 706 КиБ; отклонение вершин от float32 ≤ 3·10⁻⁵ ед. (модель ≈ 2 ед.), нормалей ≤ 0,4°. Остаток веса — индексы (≈ 320 КиБ): их сжал бы только `EXT_meshopt_compression`, а декодер meshopt из сцены убран — такой GLB сайт не прочтёт (`tests/static/check-dist.mjs` ловит). `--raw` у `build-vtol.mjs` — без упаковки.
 
 `check-glb.mjs`: заголовок GLB и чанки, JSON, узлы/меши/материалы, имена винтов и огней, ≤ `model.maxBytes`, загрузка через `GLTFLoader` и `rigModel` сцены (находит 4 подъёмных + 1 маршевый), нормализация, маркеры подписей. `--render` — грубые кадры программным растеризатором (Ламберт, без PBR) для проверки формы; копии — `preview/*.webp`. Это не вид сцены сайта.
 

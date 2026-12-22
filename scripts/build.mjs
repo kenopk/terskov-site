@@ -58,11 +58,14 @@ try {
   if (!entry) throw new Error('В манифесте Vite нет src/main.ts');
   // Пути от корня сайта; пререндер сам добавит base или «../».
   const fontFiles = [...(entry.assets ?? []), ...Object.values(manifest).map((m) => m.file)];
-  const preloadFont = fontFiles.find((f) => /Geologica-VF.*\.woff2$/.test(f));
+  // v3: прямой IBM Plex Sans Condensed (кириллица и латиница) — текст первого экрана.
+  const preloadFonts = [...new Set(fontFiles)].filter((f) =>
+    /ibm-plex-sans-(cyrillic|latin)-wdth-normal.*\.woff2$/.test(f),
+  );
   const assets = {
     js: [entry.file],
     css: entry.css ?? [],
-    preload: preloadFont ? [{ href: preloadFont, type: 'font/woff2' }] : [],
+    preload: preloadFonts.map((href) => ({ href, type: 'font/woff2' })),
   };
 
   const media = createMediaRegistry();

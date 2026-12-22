@@ -7,11 +7,26 @@
     "short": {
       "ru": "Александр Терсков",
       "en": "Aleksandr Terskov"
+    },
+    "initials": {
+      "ru": "Терсков А. И.",
+      "en": "A. Terskov"
+    },
+    "surname": {
+      "ru": "Терсков",
+      "en": "Terskov"
     }
   },
   "role": {
     "ru": "Embedded-разработчик и проектировщик печатных плат",
     "en": "Embedded developer and PCB designer"
+  },
+  "about": {
+    "birthDate": "2006-09-04",
+    "education": {
+      "ru": "среднее профессиональное",
+      "en": "secondary vocational"
+    }
   },
   "direction": {
     "ru": "Дроны и микроконтроллеры: от схемы и трассировки печатной платы до прошивки.",
@@ -103,13 +118,12 @@
     }
   },
   "layout": {
-    "order": ["hero", "ru70", "projects", "skills", "experience", "contacts"],
+    "order": ["hero", "education", "experience", "projects", "contacts"],
     "textSide": {
       "hero": "left",
-      "ru70": "left",
-      "projects": "left",
-      "skills": "left",
+      "education": "left",
       "experience": "left",
+      "projects": "left",
       "contacts": "left"
     },
     "featuredLimit": 7
@@ -188,6 +202,10 @@
         "ru": "Опыт",
         "en": "Experience"
       },
+      "note": {
+        "ru": "СПб ГБПОУ «Петровский колледж», Санкт-Петербург",
+        "en": "Petrovsky College, Saint Petersburg"
+      },
       "present": {
         "ru": "по настоящее время",
         "en": "present"
@@ -264,35 +282,43 @@
         "ru": "Образование",
         "en": "Education"
       },
+      "note": {
+        "ru": "12 документов, номера бланков на сканах закрыты",
+        "en": "12 documents; form numbers are covered on the scans"
+      },
       "items": [
+        {
+          "org": {
+            "ru": "Сосновский центр обучения",
+            "en": "Sosnovsky Training Center"
+          },
+          "what": {
+            "ru": "[УТОЧНИТЬ] документ и программа",
+            "en": "[УТОЧНИТЬ] document and programme"
+          },
+          "years": "[УТОЧНИТЬ]"
+        },
         {
           "org": {
             "ru": "СПб ГБПОУ «Петровский колледж»",
             "en": "Petrovsky College, Saint Petersburg"
           },
-          "specialty": {
-            "ru": "09.02.01 «Компьютерные системы и комплексы»",
-            "en": "09.02.01 Computer Systems and Complexes"
+          "what": {
+            "ru": "Диплом СПО с отличием: 09.02.01 «Компьютерные системы и комплексы», квалификация «техник по компьютерным системам» (как в дипломе)",
+            "en": "Secondary vocational diploma with honours: 09.02.01 Computer Systems and Complexes, qualification: computer systems technician (as stated in the diploma)"
           },
-          "qualification": {
-            "ru": "Квалификация: техник по компьютерным системам и комплексам",
-            "en": "Qualification: computer systems and complexes technician"
-          },
-          "period": {
-            "ru": "окончил летом 2026 года",
-            "en": "graduated in summer 2026"
-          },
-          "end": "2026"
+          "years": "2026"
         },
         {
           "org": {
-            "ru": "Дополнительное образование",
-            "en": "Further training"
+            "ru": "Повышение квалификации и профобучение",
+            "en": "Advanced training and vocational courses"
           },
-          "text": {
-            "ru": "Дополнительное профессиональное образование и повышение квалификации по программированию, 3D-моделированию и проектированию печатных плат.",
-            "en": "Continuing professional education and advanced training in programming, 3D modeling and PCB design."
-          }
+          "what": {
+            "ru": "4 удостоверения о ПК, 2 свидетельства о профессии рабочего, 2 программы, 3 сертификата эксперта и участника",
+            "en": "4 advanced training certificates, 2 certificates of a blue-collar trade, 2 programme certificates, 3 expert and participant certificates"
+          },
+          "years": "2023–2026"
         }
       ]
     },
@@ -301,9 +327,13 @@
         "ru": "Контакты",
         "en": "Contacts"
       },
+      "note": {
+        "ru": "Почта, Telegram, GitHub и GitFlic",
+        "en": "Mail, Telegram, GitHub and GitFlic"
+      },
       "lead": {
-        "ru": "Пишите на почту или в Telegram. Код лежит на GitHub и GitFlic.",
-        "en": "Write to me by email or on Telegram. My code is on GitHub and GitFlic."
+        "ru": "Пишите на почту или в Telegram.",
+        "en": "Write to me by email or on Telegram."
       },
       "items": [
         {

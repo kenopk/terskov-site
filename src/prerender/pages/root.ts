@@ -33,16 +33,18 @@ export function renderRoot(ctx: Ctx): string {
           </script>
         </head>
         <body class="page-plain">
-          <main id="main" class="page page--plain">
+          <main id="main" class="plain">
             <h1 class="visually-hidden">
               ${site.name.short.ru} · <span lang="en">${site.name.short.en}</span>
             </h1>
             ${LANGS.map(
               (l) =>
-                html`<section class="plain__block" lang="${l}">
-                  <h2 class="section-title">${ui.pages.root.title[l]}</h2>
-                  <p>
-                    <a class="btn" href="${targets[l]}" hreflang="${l}"
+                html`<section class="plain__block sheet" lang="${l}">
+                  <div class="sheet__head">
+                    <h2 class="sheet__title">${ui.pages.root.title[l]}</h2>
+                  </div>
+                  <p class="plain__body">
+                    <a class="link" href="${targets[l]}" hreflang="${l}"
                       >${ui.langSwitch.names[l]}</a
                     >
                   </p>

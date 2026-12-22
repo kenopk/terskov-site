@@ -161,7 +161,16 @@ export interface PresetDef {
   sections: Record<string, Partial<Atmosphere>>;
   /** Поправки секций для высоких окон (высота > ширины), поверх sections. */
   portrait?: Record<string, Partial<Atmosphere>>;
+  /**
+   * v13 (ТЗ v3, тема по местному времени): поля времени суток для светлой и тёмной
+   * темы страницы. При заданной теме ложатся поверх секций — время суток одно на всю
+   * страницу (html[data-theme]), а высота, горизонт и разворот остаются по секциям.
+   */
+  themes?: Partial<Record<SkyTheme, Partial<Atmosphere>>>;
 }
+
+/** Тема страницы (html[data-theme]): светлая 07:00–18:59, тёмная иначе. */
+export type SkyTheme = 'light' | 'dark';
 
 /* ---------- цвет ---------- */
 
@@ -301,18 +310,25 @@ const STRATOSPHERE: PresetDef = {
    * Гибрид (решение руководителя после живого разбора): «подъём в стратосферу»
    * — день в герое → закат на ru70 → ночь у витрин проектов и навыков →
    * предрассветные сумерки в опыте → рассвет у контактов. Чем выше по
-   * прокрутке, тем больше altitudeKm (темнее зенит). Значения — дизайнер Б,
+   * прокрутке, тем больше altitudeKm (темнее зенит). ТЗ v3 «взлёт» (2026-12-22):
+   * высота монотонно растёт по всей странице, без снижения к концу —
+   * 24 → 27 → 31 → 34 → 37 → 40 км (было 24 → 27 → 32 → 32 → 28 → 24; тест env.mjs).
+   * v13 (вёрстка v3, порядок листов «О себе → Образование → Опыт → Пет-проекты →
+   * Контакты»): education 27, experience 31, projects 34, contacts 40 (ru70 и skills
+   * оставлены для старого порядка и лаборатории). Время суток по секциям действует
+   * только без темы; с темой страницы (setTheme) его задаёт themes ниже. Значения — дизайнер Б,
    * design-tokens.json → scene.atmosphere (источник истины; тест сцены
    * сверяет и предупреждает о расхождении). Свет дрона ночью — луна (moon).
    */
   sections: {
     hero: { sunElevation: 16, sunAzimuth: 30, horizonY: 0.9 },
     ru70: { sunElevation: 11, sunAzimuth: 26, altitudeKm: 27, horizonY: 0.83, yaw: 6, gradientMix: 0.15 },
+    education: { sunElevation: 11, sunAzimuth: 26, altitudeKm: 27, horizonY: 0.83, yaw: 6, gradientMix: 0.15 },
     projects: {
       sunElevation: -45,
       sunAzimuth: 0,
       sunIntensity: 10,
-      altitudeKm: 32,
+      altitudeKm: 34,
       stars: 0.8,
       exposure: 1.5,
       limbGlow: 0.35,
@@ -327,7 +343,7 @@ const STRATOSPHERE: PresetDef = {
       sunElevation: -45,
       sunAzimuth: 0,
       sunIntensity: 10,
-      altitudeKm: 32,
+      altitudeKm: 34,
       stars: 0.9,
       exposure: 1.5,
       limbGlow: 0.35,
@@ -340,7 +356,7 @@ const STRATOSPHERE: PresetDef = {
     experience: {
       sunElevation: -30,
       sunAzimuth: 20,
-      altitudeKm: 28,
+      altitudeKm: 31,
       stars: 0.7,
       exposure: 1.5,
       horizonY: 0.84,
@@ -353,7 +369,7 @@ const STRATOSPHERE: PresetDef = {
     contacts: {
       sunElevation: -20.5,
       sunAzimuth: 54,
-      altitudeKm: 24,
+      altitudeKm: 40,
       stars: 0.4,
       exposure: 1.2,
       limbGlow: 0.8,
@@ -370,10 +386,40 @@ const STRATOSPHERE: PresetDef = {
   portrait: {
     hero: { horizonY: 0.94 },
     ru70: { horizonY: 0.9 },
+    education: { horizonY: 0.9 },
     projects: { horizonY: 0.95 },
     skills: { horizonY: 0.95 },
     experience: { horizonY: 0.92 },
     contacts: { horizonY: 0.84 },
+  },
+  /*
+   * v13: день — свет героя (солнце 16° над горизонтом), ночь — свет витрин
+   * (солнце −45°, луна, звёзды). Небо под именем днём не темнее theme.sky.light,
+   * ночью не светлее theme.sky.dark (design-tokens.json → theme.sky) — QA глазами.
+   */
+  themes: {
+    light: {
+      sunElevation: 16,
+      sunAzimuth: 30,
+      sunIntensity: 24,
+      stars: 0.35,
+      exposure: 1,
+      limbGlow: 0.45,
+      rays: 0.12,
+      gradientMix: 0.15,
+      moon: 0,
+    },
+    dark: {
+      sunElevation: -45,
+      sunAzimuth: 0,
+      sunIntensity: 10,
+      stars: 0.8,
+      exposure: 1.5,
+      limbGlow: 0.35,
+      rays: 0,
+      gradientMix: 0.75,
+      moon: 0.55,
+    },
   },
 };
 
@@ -762,11 +808,14 @@ export function sectionAtmospheres(
   def: PresetDef,
   ids: readonly string[],
   portrait = false,
+  theme: SkyTheme | null = null,
 ): Atmosphere[] {
+  const day = theme ? (def.themes?.[theme] ?? {}) : {};
   const list = ids.map((id) => ({
     ...def.base,
     ...(def.sections[id] ?? aliasOf(def, id)),
     ...(portrait ? (def.portrait?.[id] ?? {}) : {}),
+    ...day,
   }));
   const out = list.length ? list : [{ ...def.base }];
   // horizonY задан → наклон камеры из него (дальше все читают только pitch).
@@ -775,7 +824,12 @@ export function sectionAtmospheres(
     a.pitch = def.features.echelon ? 3.2 + (11 - 3.2) * a.alt : pitchForHorizon(def, a);
   return out;
 }
-const ALIASES: Record<string, string> = { about: 'ru70', work: 'experience', ru70: 'about' };
+const ALIASES: Record<string, string> = {
+  about: 'ru70',
+  work: 'experience',
+  ru70: 'about',
+  education: 'ru70',
+};
 function aliasOf(def: PresetDef, id: string): Partial<Atmosphere> {
   const a = ALIASES[id];
   return (a && def.sections[a]) || {};

@@ -7,17 +7,28 @@
  * заставляла при обратной/повторной прокрутке заново качать, разбирать и
  * компилировать по 1–1,6 с); остальные догреваются по одной в простое.
  * Рисуется вторым проходом поверх дрона (своя сцена-студия и свой свет).
+ * v11 (отзыв владельца на показ): при WebGL в главе ВСЕГДА 3D — пока модель
+ * не готова, в сцене облако точек её габарита со сканом (proxy.ts); готовая
+ * модель всегда появляется «проявлением» сканом снизу вверх; событие
+ * scene:chapter-visual {id, state} — страница не показывает постер вовсе.
  * Контракт: src/scene-api.ts v5; подробности — docs/scene/README.md.
  */
 import type { WebGLRenderer } from 'three';
-import { Vector3, type Raycaster } from 'three';
-import type { HotspotPoint, HotspotsFrame, ShowcaseProject } from '../scene-api';
+import { Vector3, type Object3D, type Raycaster } from 'three';
+import type {
+  ChapterVisualDetail as ApiChapterVisualDetail,
+  HotspotPoint,
+  HotspotsFrame,
+  SCENE_EVENTS,
+  ShowcaseProject,
+} from '../scene-api';
 import type { Lang } from '../content/schema';
 import type { Quality } from './perf.ts';
 import {
   Lru,
   SCAN,
   ScanTrigger,
+  chapterVisualState,
   clamp01,
   courierAway,
   defaultShowcaseZone,
@@ -25,6 +36,7 @@ import {
   neighbours,
   placeInZone,
   readProjectSpec,
+  scanLoop,
   scanSweep,
   showcasePhase,
   smooth,
@@ -43,6 +55,7 @@ import {
   type Studio,
 } from './studio.ts';
 import { WarmQueue, warmTargets } from './schedule.ts';
+import { buildProxy, createProxyMaterials, type ProxyMaterials } from './proxy.ts';
 
 type GLTFLoaderT = import('three/examples/jsm/loaders/GLTFLoader.js').GLTFLoader;
 
@@ -62,7 +75,10 @@ interface Entry {
   buffer: ArrayBuffer | null;
   /** Номер «поколения»: задачу сняли — результаты старых шагов не применяются. */
   gen: number;
-  readyAt: number;
+  /** Облако точек габарита (v11) — строится лениво при первом показе главы без модели. */
+  proxy: PreparedModel | null;
+  /** onReady (scene:project-ready) уже отправлен — один раз на загрузку, не на каждый заход. */
+  announced: boolean;
 }
 
 export interface ShowcaseOptions {
@@ -105,6 +121,16 @@ export interface ModelReadyDetail {
   inFrame: boolean;
 }
 
+/**
+ * v11: что видно в главе при WebGL (на #scene-root, при изменении). Постера
+ * нет: scan — облако точек модели или идёт проявление; ready — модель
+ * проявлена целиком; error — модель не загрузится (можно показать постер).
+ * id = null — вне глав (state 'ready').
+ */
+export const CHAPTER_VISUAL_EVENT: (typeof SCENE_EVENTS)['chapterVisual'] = 'scene:chapter-visual';
+/** Тип — в контракте (scene-api.ts v7). */
+export type ChapterVisualDetail = ApiChapterVisualDetail;
+
 export interface ShowcaseState {
   /** Модель в кадре и рисуется. */
   visible: boolean;
@@ -129,7 +155,6 @@ export class Showcase {
   private lru: Lru;
   /** Сколько раз качался файл модели (тест и HUD: повторная прокрутка не должна качать). */
   fetches = 0;
-  private idleTimer: ReturnType<typeof setTimeout> | 0 = 0;
   /** Тяжёлые шаги загрузки — по одному, в простое (текущая глава — сразу). */
   private warm: WarmQueue;
   private prevProgress = 0;
@@ -169,6 +194,16 @@ export class Showcase {
   private destroyed = false;
   private readonly tmp = new Vector3();
   private readonly tmp2 = new Vector3();
+  /* v11: проявление в этом заходе в главу */
+  private readonly proxyMats: ProxyMaterials;
+  private proxyWarmed = false;
+  /** Время проявления, с (< 0 — модель в этом заходе ещё не появлялась). */
+  private revealT = -1;
+  /** Время кругового скана облака, с. */
+  private loopT = 0;
+  /** Прозрачность облака 0…1 (появляется за 0,3 с, без скачка). */
+  private proxyAlpha = 0;
+  private visualOut: ChapterVisualDetail = { id: null, state: 'ready' };
 
   constructor(o: ShowcaseOptions) {
     this.o = o;
@@ -183,7 +218,8 @@ export class Showcase {
         pending: null,
         buffer: null,
         gen: 0,
-        readyAt: 0,
+        proxy: null,
+        announced: false,
       });
     this.studio = createStudio(30);
     this.warm = new WarmQueue({
@@ -192,7 +228,9 @@ export class Showcase {
       urgent: (id) => id === this.id,
       wanted: (id) => this.wanted(id),
       strictQuiet: true,
+      rank: (id) => this.rank(id),
     });
+    this.proxyMats = createProxyMaterials(this.studio.scan);
   }
 
   get current(): string | null {
@@ -232,6 +270,11 @@ export class Showcase {
     this.prevProgress = next === this.id ? this.progress : next !== null ? clamp01(progress) : 0;
     if (next !== this.id) {
       this.id = next;
+      // Новый заход в главу — модель снова появится проявлением (единый язык).
+      this.revealT = -1;
+      this.loopT = 0;
+      this.proxyAlpha = 0;
+      this.scanT = -1;
       this.manualTarget = next !== null && this.manual.has(next) ? (this.manual.get(next) ? 1 : 0) : null;
       this.manualE = this.manualTarget ?? 0;
       // Защита сменилась (новая глава и её соседи) — лишние модели выгрузить сразу.
@@ -239,15 +282,18 @@ export class Showcase {
     }
     this.progress = clamp01(Number.isFinite(progress) ? progress : 0);
     const fire = this.reduced ? null : this.scanTrigger.update(next, this.progress);
-    if (fire) {
+    // Проход «входа» (0,15) заменило проявление; проход взрыва — только у проявленной модели.
+    if (fire === 'explode' && this.revealT >= SCAN.reveal) {
       this.scanT = 0;
-      this.scanDur = fire === 'enter' ? SCAN.enter : SCAN.explode;
+      this.scanDur = SCAN.explode;
+      this.revealT = Math.max(this.revealT, SCAN.reveal + SCAN.life); // хвост проявления уступает
     }
     if (next === null) return;
     // Текущая — сразу; следующая — после прилёта текущей (0,15), предыдущая — при
     // прокрутке вверх: файл качается заранее, разбор и шейдеры — в простое.
     for (const id of warmTargets(this.order, next, this.progress, this.prevProgress)) this.load(id);
     this.warm.kick();
+    this.fetchNext();
   }
 
   /** Ручной взрыв: true — раскрыть, false — собрать, null — по прокрутке. */
@@ -264,6 +310,32 @@ export class Showcase {
   /** Загрузить модель заранее (первая глава — после старта сцены). */
   prefetch(id: string): void {
     if (this.entries.has(id)) this.load(id);
+    this.warmProxy();
+  }
+
+  /**
+   * Программы облака точек — заранее, в простое (два крошечных шейдера; иначе
+   * синхронная компиляция в первом кадре главы без модели).
+   */
+  private warmProxy(): void {
+    if (this.proxyWarmed || !this.renderer) return;
+    const first = [...this.entries.values()].find((e) => e.spec);
+    if (!first?.spec) return;
+    this.proxyWarmed = true;
+    const spec = first.spec;
+    scheduleSlot(() => {
+      const r = this.renderer;
+      if (this.destroyed || !r) return;
+      const probe = buildProxy(spec, this.proxyMats);
+      this.studio.scene.add(probe.root);
+      let job: Promise<unknown> = Promise.resolve();
+      try {
+        job = r.compileAsync(probe.root, this.studio.camera, this.studio.scene);
+      } catch {
+        /* компиляция при первом показе */
+      }
+      void job.catch(() => undefined).then(() => probe.dispose());
+    }, false);
   }
 
   private getLoader(): Promise<GLTFLoaderT> {
@@ -279,34 +351,30 @@ export class Showcase {
   }
 
   /**
-   * Догрев в простое (v10): когда ничего не грузится и прокрутка затихла —
-   * следующая неготовая модель (от текущей главы вперёд, по кругу). По одной:
-   * следующую запускает готовность предыдущей.
+   * Догрев (v11): файлы — по одному подряд, сразу (сеть, главный поток
+   * свободен; ~0,2–0,5 МБ каждый), от текущей главы вперёд, по кругу; разбор и
+   * шейдеры — очередь прогрева в простое, ближняя глава первой (rank).
    */
-  private warmIdle(): void {
-    if (this.destroyed || this.idleTimer) return;
-    for (const e of this.entries.values())
-      if (e.state === 'fetching' || e.state === 'queued' || e.state === 'parsing' || e.state === 'compiling')
-        return;
+  private fetchNext(): void {
+    if (this.destroyed) return;
+    for (const e of this.entries.values()) if (e.state === 'fetching') return;
     const start = this.id ? Math.max(0, this.order.indexOf(this.id)) : 0;
-    let next: string | null = null;
     for (let k = 0; k < this.order.length; k++) {
       const id = this.order[(start + k) % this.order.length] as string;
       const e = this.entries.get(id);
       if (e && e.spec && e.state === 'idle') {
-        next = id;
-        break;
+        this.load(id);
+        return;
       }
     }
-    if (!next) return;
-    if (this.o.quiet && !this.o.quiet()) {
-      this.idleTimer = globalThis.setTimeout(() => {
-        this.idleTimer = 0;
-        this.warmIdle();
-      }, 400);
-      return;
-    }
-    this.load(next);
+  }
+
+  /** Порядок прогрева: расстояние главы от текущей вперёд (в герое — от первой). */
+  private rank(id: string): number {
+    const n = this.order.length;
+    const i = this.order.indexOf(id);
+    const start = this.id ? Math.max(0, this.order.indexOf(this.id)) : 0;
+    return i < 0 ? n : (i - start + n) % n;
   }
 
   /**
@@ -315,7 +383,7 @@ export class Showcase {
    * 1) файл — сразу (сеть, главный поток свободен);
    * 2) разбор GLB + prepareModel — в слоте простоя, не во время прокрутки;
    * 3) compileAsync против света и окружения студии — в следующем слоте;
-   * модель показывается только после 3 (до этого страница держит постер).
+   * модель показывается только после 3 (до этого в сцене облако точек, v11).
    * Текущая глава — без ожидания простоя.
    */
   private load(id: string): void {
@@ -335,6 +403,7 @@ export class Showcase {
         if (this.destroyed || e.gen !== gen) return;
         e.buffer = buf;
         e.state = 'queued';
+        this.fetchNext();
         this.warm.push({
           id,
           stage: 'parse',
@@ -360,8 +429,9 @@ export class Showcase {
     e.buffer = null;
     e.pending?.dispose();
     e.pending = null;
-    console.warn(`[scene] модель проекта «${e.project.id}» не загрузилась — остаётся постер`, err);
-    this.warmIdle();
+    console.warn(`[scene] модель проекта «${e.project.id}» не загрузилась — глава сообщит state: error`, err);
+    this.o.requestFrame();
+    this.fetchNext();
   }
 
   private async parse(e: Entry, gen: number): Promise<void> {
@@ -411,10 +481,9 @@ export class Showcase {
     e.model = e.pending;
     e.pending = null;
     e.state = 'ready';
-    e.readyAt = -1; // отметится в первом кадре показа
     this.touch(e.project.id);
     this.o.requestFrame();
-    this.warmIdle();
+    this.fetchNext();
   }
 
   /**
@@ -448,6 +517,7 @@ export class Showcase {
       v.model.dispose();
       v.model = null;
       v.state = 'idle';
+      v.announced = false;
     }
   }
 
@@ -462,10 +532,7 @@ export class Showcase {
   update(dt: number): ShowcaseState {
     const e = this.id ? this.entries.get(this.id) : undefined;
     const model = e?.model ?? null;
-    if (model !== this.studioModel) {
-      this.studio.setModel(model);
-      this.studioModel = model;
-    }
+    this.time += dt;
     let animating = false;
     // Ручной взрыв — плавно (τ 0,18 с).
     if (this.manualTarget !== null) {
@@ -480,51 +547,133 @@ export class Showcase {
       this.manualTarget === null ? null : this.manualE,
     );
     this.phase = phase;
-    const visible = !!(model && this.id && phase.visible);
-    if (!visible || !model || !e) {
+    const failed = !!e && (!e.spec || e.state === 'error');
+    if (!e || !this.id || !phase.visible || failed) {
+      this.setStudio(model, null);
       this.emit(e ?? null, false);
+      this.updateVisual(e ?? null);
       return { visible: false, animating: false, covers: false };
     }
     if (this.renderer) this.studio.ensureEnv(this.renderer);
-    // Поздняя модель: «проявление» масштабом 0,85 → 1 за 0,3 с.
-    if (e.readyAt < 0) {
-      e.readyAt = this.time;
-      this.o.onReady(e.project.id);
-    }
-    this.time += dt;
-    const pop = this.reduced ? 1 : smooth(0, 0.3, this.time - e.readyAt);
-    if (pop < 1) animating = true;
-    const p: Phase = { ...phase, scale: phase.scale * (0.85 + 0.15 * pop) };
-    // Покачивание в покое (не на слабых машинах и не в мягком режиме).
-    let extraYaw = 0;
-    if (this.o.quality.showcaseIdle && !this.reduced && phase.settled) {
-      extraYaw = Math.sin(this.time * 0.45) * 5;
-      animating = true;
-    }
-    applyExplode(model, p.explode, !this.reduced);
-    // Лидар-скан по времени (1,4 с при входе, 0,9 с при взрыве); в мягком режиме — нет.
+    const u = this.proxyMats.uniforms;
+    u.uPointSize.value = 2.2 * (this.renderer ? this.renderer.getPixelRatio() : 1);
     let scan = { pos: 0, amount: 0 };
-    if (this.scanT >= 0 && !this.reduced) {
+    let reveal = false;
+
+    if (!model) {
+      // v11: модели ещё нет — облако точек габарита, лидар по кругу (вместо постера).
+      const proxy = this.proxyFor(e);
+      this.setStudio(proxy, null);
+      proxy.root.scale.setScalar(1);
+      this.proxyAlpha = this.reduced ? 1 : Math.min(1, this.proxyAlpha + Math.max(0, dt) / 0.3);
+      if (!this.reduced) {
+        this.loopT += dt;
+        scan = { pos: scanLoop(this.loopT), amount: 1 };
+        animating = true;
+      }
+      u.uOpacity.value = this.proxyAlpha;
+      u.uReveal.value = 0;
+      this.placeAndPose(proxy, phase, 0, scan);
+      this.emit(e, false);
+      this.updateVisual(e);
+      return { visible: true, animating, covers: phase.settled };
+    }
+
+    // Модель готова: в каждом заходе — проявление сканом снизу вверх (и если готова заранее).
+    if (this.revealT < 0) {
+      this.revealT = 0;
+      this.scanT = -1;
+      if (!e.announced) {
+        e.announced = true;
+        this.o.onReady(e.project.id);
+      }
+    } else if (this.revealT < SCAN.reveal + SCAN.life) {
+      this.revealT += dt;
+    }
+    if (this.reduced) this.revealT = Math.max(this.revealT, SCAN.reveal + SCAN.life);
+    let overlay: Object3D | null = null;
+    if (this.revealT < SCAN.reveal + SCAN.life) {
+      const sw = scanSweep(this.revealT, SCAN.reveal);
+      scan = { pos: sw.pos, amount: sw.amount };
+      animating = true;
+      if (this.revealT < SCAN.reveal) {
+        // Над плоскостью — облако (в масштабе собранной модели), под ней — материалы.
+        reveal = true;
+        const proxy = this.proxyFor(e);
+        proxy.root.scale.setScalar(model.radiusAssembled);
+        overlay = proxy.root;
+        this.proxyAlpha = Math.min(1, this.proxyAlpha + Math.max(0, dt) / 0.25);
+        u.uOpacity.value = this.proxyAlpha;
+      }
+    } else if (this.scanT >= 0 && !this.reduced) {
+      // Лидар-скан взрыва (0,9 с) — у проявленной модели.
       this.scanT += dt;
       const sw = scanSweep(this.scanT, this.scanDur);
       scan = { pos: sw.pos, amount: sw.amount };
       if (sw.done) this.scanT = -1;
       else animating = true;
     }
+    if (!reveal) this.proxyAlpha = 0;
+    u.uReveal.value = reveal ? 1 : 0;
+    this.setStudio(model, overlay);
+    // Покачивание в покое (не на слабых машинах и не в мягком режиме).
+    let extraYaw = 0;
+    if (this.o.quality.showcaseIdle && !this.reduced && phase.settled) {
+      extraYaw = Math.sin(this.time * 0.45) * 5;
+      animating = true;
+    }
+    applyExplode(model, phase.explode, !this.reduced);
+    this.placeAndPose(model, phase, extraYaw, scan);
+    if (this.updateVisibility(model, dt, animating)) animating = true;
+    this.emit(e, true);
+    this.updateVisual(e);
+    return { visible: true, animating, covers: phase.settled };
+  }
+
+  /** Модель (или облако) и второй объект на вертушке студии. */
+  private setStudio(model: PreparedModel | null, overlay: Object3D | null): void {
+    if (model !== this.studioModel) {
+      this.studio.setModel(model);
+      this.studioModel = model;
+    }
+    this.studio.setOverlay(overlay);
+  }
+
+  private placeAndPose(m: PreparedModel, phase: Phase, extraYaw: number, scan: { pos: number; amount: number }): void {
     const zone = this.zone ?? defaultShowcaseZone(this.width, this.height);
     const cam = this.studio.camera;
     const place = placeInZone(zone, { width: this.width, height: this.height }, cam.fov, 1, 1.0);
     this.studio.pose(
-      model,
-      p,
+      m,
+      phase,
       place,
       { width: zone.x1 - zone.x0, height: zone.y1 - zone.y0, viewHeight: this.height },
       extraYaw,
       scan,
     );
-    if (this.updateVisibility(model, dt, animating)) animating = true;
-    this.emit(e, true);
-    return { visible: true, animating, covers: phase.settled };
+  }
+
+  /** Облако точек главы (лениво; геометрия — десятки КБ, без компиляции новых программ). */
+  private proxyFor(e: Entry): PreparedModel {
+    if (!e.proxy) e.proxy = buildProxy(e.spec as ProjectSpec, this.proxyMats);
+    return e.proxy;
+  }
+
+  /** Состояние главы для страницы (v11): scan / ready / error. */
+  visual(): ChapterVisualDetail {
+    return this.visualOut;
+  }
+
+  private updateVisual(e: Entry | null): void {
+    const state = chapterVisualState({
+      id: this.id,
+      failed: !!e && (!e.spec || e.state === 'error'),
+      ready: !!e?.model,
+      revealT: this.revealT,
+      reduced: this.reduced,
+    });
+    if (this.visualOut.id !== this.id || this.visualOut.state !== state)
+      this.visualOut = { id: this.id, state };
   }
 
   /**
@@ -599,7 +748,10 @@ export class Showcase {
     const center = this.tmp2.setFromMatrixPosition(this.studio.turntable.matrixWorld);
     const n = m.hotspots.length;
     const points: HotspotPointV6[] = [];
-    const settle = smooth(0.9, 1, this.phase.arrive) * (1 - smooth(0, 0.3, this.phase.leave));
+    // Подписи — после проявления (над плоскостью скана модели ещё нет).
+    const revealed = this.reduced ? 1 : smooth(SCAN.reveal * 0.85, SCAN.reveal, this.revealT);
+    const settle =
+      smooth(0.9, 1, this.phase.arrive) * (1 - smooth(0, 0.3, this.phase.leave)) * revealed;
     m.hotspots.forEach((h, i) => {
       const w = this.tmp.setFromMatrixPosition(h.object.matrixWorld);
       w.project(cam);
@@ -655,6 +807,7 @@ export class Showcase {
       моделей: `${this.loadedCount}/${this.order.length} · файлов ${this.fetches}`,
       'дрон ушёл': this.courier.toFixed(2),
       прогрев: this.warmInfo(),
+      вид: this.visualOut.state,
     };
   }
 
@@ -667,14 +820,15 @@ export class Showcase {
 
   dispose(): void {
     this.destroyed = true;
-    globalThis.clearTimeout(this.idleTimer);
     this.studio.setModel(null);
     for (const e of this.entries.values()) {
       e.gen++;
       e.model?.dispose();
       e.pending?.dispose();
+      e.proxy?.dispose();
     }
     this.entries.clear();
+    this.proxyMats.dispose();
     this.studio.dispose();
   }
 }

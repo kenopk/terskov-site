@@ -31,10 +31,29 @@
  * долетела и не улетает); событие scene:model-ready { id, ready, inFrame } при
  * изменении — по нему страница гасит постер. Все поля необязательны: каркас
  * работает и со сценой v5 (тогда постер гаснет по центру rect).
+ *
+ * v7 (ТЗ v3, docs/architecture/v3-plan.md): событие scene:chapter-visual
+ * { id, state } (сцена v11) принято в контракт — SCENE_EVENTS.chapterVisual,
+ * ChapterVisualDetail. При работающем WebGL глава постер не показывает вообще:
+ * постер — только при state 'error' этой главы, без WebGL и после scene:lost.
+ * Кнопки «Собрать/разобрать» больше нет (setExploded страница не зовёт; разбор
+ * по прокрутке — в сцене). В кадре выносок — introDone: чипы характеристик
+ * показываются только после прилёта дрона (introDone и hover ≥ 0,95).
+ *
+ * v8 (вёрстка v3, тема по местному времени): необязательный setTheme('light' |
+ * 'dark'). Тему выбирает страница (скрипт в <head> ставит html[data-theme] до
+ * первой отрисовки, кнопка «Тема» в шапке, проверка раз в минуту); сцена при
+ * старте читает html[data-theme] сама, дальше каркас зовёт setTheme при смене.
+ * Небо: время суток одно на всю страницу (день / ночь), высота камеры по прокрутке
+ * растёт в обеих темах. Секции главной v3: hero → education → experience →
+ * projects → contacts.
  */
 import type { Lang, SectionId } from './content/schema';
 
 export type TextSide = 'left' | 'right' | 'center';
+
+/** v8: тема страницы, html[data-theme]: светлая 07:00–18:59 по часам устройства, тёмная иначе. */
+export type PageTheme = 'light' | 'dark';
 
 export interface SceneSection {
   /** id секции (= атрибут id и data-section в HTML). */
@@ -165,6 +184,22 @@ export interface CalloutsFrame {
   rect?: DroneRect | null;
   /** v3: 1 — висит, 0 — маршевый полёт. */
   hover?: number;
+  /** v7: влёт закончен или пропущен (как scene:intro-done). Нет поля — считать true. */
+  introDone?: boolean;
+}
+
+/**
+ * v7: что видно в главе при WebGL (сцена v11): 'scan' — облако точек габарита или
+ * идёт проявление, 'ready' — модель целиком, 'error' — GLB не загрузится (только
+ * тогда страница показывает постер главы как запасной вариант).
+ */
+export type ChapterVisualState = 'scan' | 'ready' | 'error';
+
+/** v7: detail события scene:chapter-visual (шлётся при изменении). */
+export interface ChapterVisualDetail {
+  /** Глава на экране; null — вне глав (state тогда 'ready'). */
+  id: string | null;
+  state: ChapterVisualState;
 }
 
 /** События на container (bubbles). */
@@ -185,6 +220,8 @@ export const SCENE_EVENTS = {
   projectReady: 'scene:project-ready',
   /** v6: модель главы в кадре или нет; detail: ModelReadyDetail. */
   modelReady: 'scene:model-ready',
+  /** v7: что видно в главе (облако/проявление, модель, ошибка); detail: ChapterVisualDetail. */
+  chapterVisual: 'scene:chapter-visual',
 } as const;
 
 export interface SceneHandle {
@@ -194,6 +231,8 @@ export interface SceneHandle {
   setProgress(progress: number): void;
   /** Язык сменился без перезагрузки страницы. */
   setLanguage(lang: Lang): void;
+  /** v8: тема страницы сменилась (кнопка «Тема», граница часа) — дневное или ночное небо. */
+  setTheme?(theme: PageTheme): void;
   /** Вкладка скрыта/показана — сцена должна остановить/возобновить рендер. Необязательно. */
   setVisible?(visible: boolean): void;
   /**
@@ -233,8 +272,9 @@ export interface SceneHandle {
    */
   showProject?(id: string | null, progress: number): void;
   /**
-   * v5: ручной взрыв (кнопка «Разобрать» на телефоне и в мягком режиме):
-   * true — раскрыть, false — собрать, null — снова по прокрутке.
+   * v5: ручной взрыв: true — раскрыть, false — собрать, null — снова по прокрутке.
+   * v7: кнопки «Разобрать/Собрать» на странице нет — каркас не зовёт (метод оставлен
+   * для лаборатории и совместимости).
    */
   setExploded?(id: string, exploded: boolean | null): void;
   /** v5: подписка на якоря; сразу вызывается с текущим кадром. Возвращает отписку. */

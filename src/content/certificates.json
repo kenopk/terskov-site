@@ -1,0 +1,348 @@
+[
+  {
+    "slug": "diplom-spo-2026",
+    "kind": "diploma",
+    "short": {
+      "ru": "Диплом СПО с отличием",
+      "en": "Vocational diploma with honours"
+    },
+    "title": "Диплом о среднем профессиональном образовании с отличием: специальность 09.02.01 «Компьютерные системы и комплексы», квалификация «техник по компьютерным системам»",
+    "org": "СПб ГБПОУ «Петровский колледж»",
+    "date": {
+      "issued": "2026-07-03"
+    },
+    "hours": "[УТОЧНИТЬ]",
+    "pages": [
+      {
+        "src": "assets/certs/diplom-spo-2026/page-1.webp",
+        "w": 1600,
+        "h": 1132
+      }
+    ],
+    "thumb": {
+      "src": "assets/certs/diplom-spo-2026/thumb.webp",
+      "w": 480,
+      "h": 340
+    },
+    "note": "Решение ГЭК от 19.06.2026. Объём в часах в дипломе (на отсканированном развороте) не указан; приложения к диплому в присланных файлах нет."
+  },
+  {
+    "slug": "tehnika-prezentacii-2026",
+    "kind": "sertifikat",
+    "short": {
+      "ru": "Техника презентации",
+      "en": "Presentation techniques"
+    },
+    "title": "Дополнительная общеобразовательная программа «Техника презентации с использованием информационных технологий»",
+    "org": "СПб ГБПОУ «Петровский колледж»",
+    "date": {
+      "issued": "2026-06-30",
+      "from": "2026-01-12",
+      "to": "2026-06-30"
+    },
+    "hours": 110,
+    "pages": [
+      {
+        "src": "assets/certs/tehnika-prezentacii-2026/page-1.webp",
+        "w": 1600,
+        "h": 1164
+      }
+    ],
+    "thumb": {
+      "src": "assets/certs/tehnika-prezentacii-2026/thumb.webp",
+      "w": 480,
+      "h": 349
+    }
+  },
+  {
+    "slug": "ekspert-professionaly-2026",
+    "kind": "sertifikat",
+    "short": {
+      "ru": "Эксперт «Профессионалы»",
+      "en": "Expert, “Professionals”"
+    },
+    "title": "Сертификат эксперта: региональный этап Чемпионата по профессиональному мастерству «Профессионалы» в Санкт-Петербурге, компетенция «Инженерия космических систем»",
+    "org": "Комитет по образованию, Санкт-Петербург (подпись председателя комитета Н. Г. Путиловской)",
+    "date": {
+      "issued": "2026"
+    },
+    "hours": "[УТОЧНИТЬ]",
+    "pages": [
+      {
+        "src": "assets/certs/ekspert-professionaly-2026/page-1.webp",
+        "w": 1132,
+        "h": 1600
+      }
+    ],
+    "thumb": {
+      "src": "assets/certs/ekspert-professionaly-2026/thumb.webp",
+      "w": 340,
+      "h": 480
+    },
+    "note": "В документе только год (2026). Скан с полосами и смазанным текстом — лучше пересканировать."
+  },
+  {
+    "slug": "karernaya-traektoriya-2025",
+    "kind": "sertifikat",
+    "short": {
+      "ru": "Карьерная траектория",
+      "en": "Career path planning"
+    },
+    "title": "Дополнительная общеобразовательная программа «Технология построения индивидуальной траектории профессиональной карьеры»",
+    "org": "СПб ГБПОУ «Петровский колледж»",
+    "date": {
+      "issued": "2025-12-26",
+      "from": "2025-09-01",
+      "to": "2025-12-26"
+    },
+    "hours": 110,
+    "pages": [
+      {
+        "src": "assets/certs/karernaya-traektoriya-2025/page-1.webp",
+        "w": 1600,
+        "h": 1132
+      }
+    ],
+    "thumb": {
+      "src": "assets/certs/karernaya-traektoriya-2025/thumb.webp",
+      "w": 480,
+      "h": 340
+    }
+  },
+  {
+    "slug": "svidetelstvo-naladchik-2025",
+    "kind": "svidetelstvo",
+    "short": {
+      "ru": "Наладчик технологического оборудования",
+      "en": "Process equipment setter"
+    },
+    "title": "Свидетельство о профессии рабочего, должности служащего: программа профессионального обучения «14995 Наладчик технологического оборудования», присвоена квалификация «Наладчик технологического оборудования 2-го квалификационного разряда»",
+    "org": "СПб ГБПОУ «Петровский колледж»",
+    "date": {
+      "issued": "2025-12-26"
+    },
+    "hours": "[УТОЧНИТЬ]",
+    "pages": [
+      {
+        "src": "assets/certs/svidetelstvo-naladchik-2025/page-1.webp",
+        "w": 1600,
+        "h": 1185
+      },
+      {
+        "src": "assets/certs/svidetelstvo-naladchik-2025/page-2.webp",
+        "w": 1132,
+        "h": 1600
+      }
+    ],
+    "thumb": {
+      "src": "assets/certs/svidetelstvo-naladchik-2025/thumb.webp",
+      "w": 480,
+      "h": 355
+    },
+    "note": "Решение аттестационной комиссии от 16.12.2025. В приложении: всего часов теоретического обучения 427 (в т. ч. аудиторных 282) и практика 7 недель; общего объёма одной цифрой нет. На странице 2 — дата рождения (не закрашена, владелец публикует её в блоке 1)."
+  },
+  {
+    "slug": "svidetelstvo-montazhnik-rea-2025",
+    "kind": "svidetelstvo",
+    "short": {
+      "ru": "Монтажник РЭА, 3 разряд",
+      "en": "Electronic equipment assembler, grade 3"
+    },
+    "title": "Свидетельство о профессии рабочего, должности служащего: программа профессионального обучения «Монтажник радиоэлектронной аппаратуры и приборов», присвоена квалификация «Монтажник радиоэлектронной аппаратуры и приборов 3 разряда»",
+    "org": "ГБУ ДПО «Центр опережающей профессиональной подготовки Санкт-Петербурга»",
+    "date": {
+      "issued": "2025-11-13",
+      "from": "2025-09-23",
+      "to": "2025-11-11"
+    },
+    "hours": 144,
+    "pages": [
+      {
+        "src": "assets/certs/svidetelstvo-montazhnik-rea-2025/page-1.webp",
+        "w": 1600,
+        "h": 1165
+      },
+      {
+        "src": "assets/certs/svidetelstvo-montazhnik-rea-2025/page-2.webp",
+        "w": 1132,
+        "h": 1600
+      }
+    ],
+    "thumb": {
+      "src": "assets/certs/svidetelstvo-montazhnik-rea-2025/thumb.webp",
+      "w": 480,
+      "h": 349
+    },
+    "note": "Решение аттестационной комиссии от 11.11.2025. На странице 2 — дата рождения (не закрашена, владелец публикует её в блоке 1)."
+  },
+  {
+    "slug": "pk-fusion-360-2025",
+    "kind": "udostoverenie",
+    "short": {
+      "ru": "Autodesk Fusion 360",
+      "en": "Autodesk Fusion 360"
+    },
+    "title": "Удостоверение о повышении квалификации: «Моделирование цифровых устройств в среде разработки Autodesk Fusion 360»",
+    "org": "СПб ГБПОУ «Петровский колледж»",
+    "date": {
+      "issued": "2026-07-03",
+      "from": "2025-01-13",
+      "to": "2025-06-30"
+    },
+    "hours": 110,
+    "pages": [
+      {
+        "src": "assets/certs/pk-fusion-360-2025/page-1.webp",
+        "w": 1600,
+        "h": 1132
+      }
+    ],
+    "thumb": {
+      "src": "assets/certs/pk-fusion-360-2025/thumb.webp",
+      "w": 480,
+      "h": 340
+    },
+    "note": "Итоговая аттестация 30.06.2025, удостоверение выдано 03.07.2026."
+  },
+  {
+    "slug": "pk-roboplatformy-2024",
+    "kind": "udostoverenie",
+    "short": {
+      "ru": "Программирование робоплатформ",
+      "en": "Robot platform programming"
+    },
+    "title": "Удостоверение о повышении квалификации: «Программирование робоплатформ»",
+    "org": "СПб ГБПОУ «Петровский колледж»",
+    "date": {
+      "issued": "2026-07-03",
+      "from": "2024-09-02",
+      "to": "2024-12-28"
+    },
+    "hours": 110,
+    "pages": [
+      {
+        "src": "assets/certs/pk-roboplatformy-2024/page-1.webp",
+        "w": 1600,
+        "h": 1132
+      }
+    ],
+    "thumb": {
+      "src": "assets/certs/pk-roboplatformy-2024/thumb.webp",
+      "w": 480,
+      "h": 340
+    },
+    "note": "Итоговая аттестация 28.12.2024, удостоверение выдано 03.07.2026."
+  },
+  {
+    "slug": "pk-arduino-2024",
+    "kind": "udostoverenie",
+    "short": {
+      "ru": "Микроконтроллеры Arduino",
+      "en": "Arduino microcontrollers"
+    },
+    "title": "Удостоверение о повышении квалификации: «Программирование микроконтроллеров Arduino»",
+    "org": "СПб ГБПОУ «Петровский колледж»",
+    "date": {
+      "issued": "2026-07-03",
+      "from": "2024-01-15",
+      "to": "2024-06-28"
+    },
+    "hours": 110,
+    "pages": [
+      {
+        "src": "assets/certs/pk-arduino-2024/page-1.webp",
+        "w": 1600,
+        "h": 1132
+      }
+    ],
+    "thumb": {
+      "src": "assets/certs/pk-arduino-2024/thumb.webp",
+      "w": 480,
+      "h": 340
+    },
+    "note": "Итоговая аттестация 28.06.2024, удостоверение выдано 03.07.2026."
+  },
+  {
+    "slug": "pk-javascript-2023",
+    "kind": "udostoverenie",
+    "short": {
+      "ru": "Основы JavaScript",
+      "en": "JavaScript basics"
+    },
+    "title": "Удостоверение о повышении квалификации: «Основы программирования JavaScript»",
+    "org": "СПб ГБПОУ «Петровский колледж»",
+    "date": {
+      "issued": "2026-07-03",
+      "from": "2023-09-01",
+      "to": "2023-12-29"
+    },
+    "hours": 110,
+    "pages": [
+      {
+        "src": "assets/certs/pk-javascript-2023/page-1.webp",
+        "w": 1600,
+        "h": 1132
+      }
+    ],
+    "thumb": {
+      "src": "assets/certs/pk-javascript-2023/thumb.webp",
+      "w": 480,
+      "h": 340
+    },
+    "note": "Итоговая аттестация 29.12.2023, удостоверение выдано 03.07.2026."
+  },
+  {
+    "slug": "ekspert-chvt-bortovoy-rek",
+    "kind": "sertifikat",
+    "short": {
+      "ru": "Эксперт ЧВТ, бортовой РЭК",
+      "en": "Expert, High-Tech Championship, onboard electronics"
+    },
+    "title": "Сертификат эксперта регионального этапа Чемпионата высоких технологий, компетенция «Производство и обслуживание бортового технического радиоэлектронного комплекса летательного аппарата», зачёт: основной",
+    "org": "Комитет по образованию (подпись председателя комитета Н. Г. Путиловской)",
+    "date": {
+      "issued": "[УТОЧНИТЬ]"
+    },
+    "hours": "[УТОЧНИТЬ]",
+    "pages": [
+      {
+        "src": "assets/certs/ekspert-chvt-bortovoy-rek/page-1.webp",
+        "w": 1132,
+        "h": 1600
+      }
+    ],
+    "thumb": {
+      "src": "assets/certs/ekspert-chvt-bortovoy-rek/thumb.webp",
+      "w": 340,
+      "h": 480
+    },
+    "note": "Дата и город в документе не указаны."
+  },
+  {
+    "slug": "etudrive-leti",
+    "kind": "sertifikat",
+    "short": {
+      "ru": "Фестиваль ETUDRIVE, ЛЭТИ",
+      "en": "ETUDRIVE festival, LETI"
+    },
+    "title": "Сертификат участника робототехнического фестиваля «ETUDRIVE»",
+    "org": "СПбГЭТУ «ЛЭТИ»",
+    "date": {
+      "issued": "[УТОЧНИТЬ]"
+    },
+    "hours": "[УТОЧНИТЬ]",
+    "pages": [
+      {
+        "src": "assets/certs/etudrive-leti/page-1.webp",
+        "w": 1132,
+        "h": 1600
+      }
+    ],
+    "thumb": {
+      "src": "assets/certs/etudrive-leti/thumb.webp",
+      "w": 340,
+      "h": 480
+    },
+    "note": "Дата в документе не указана. На бланке логотип «Росмолодёжь. Гранты» («создано с»)."
+  }
+]

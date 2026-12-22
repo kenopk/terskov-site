@@ -26,30 +26,53 @@ const motionTokens = JSON.parse(readFileSync(new URL('motion-tokens.json', root)
 
 let passed = 0;
 const failed = [];
-function test(name, fn) {
-  try {
-    fn();
+/**
+ * Тест: синхронный — сразу; асинхронный (async) — по очереди (await перед итогом), чтобы
+ * провал не ронял процесс без строки «✗» и тесты с подменой fetch не пересекались.
+ */
+let chain = Promise.resolve();
+function report(name, err) {
+  if (!err) {
     passed++;
     console.log(`  ✓ ${name}`);
-  } catch (err) {
-    failed.push(name);
-    console.log(
-      `  ✗ ${name}\n    ${String(err && err.message)
-        .split('\n')
-        .join('\n    ')}`,
-    );
+    return;
   }
+  failed.push(name);
+  console.log(
+    `  ✗ ${name}\n    ${String(err && err.message)
+      .split('\n')
+      .join('\n    ')}`,
+  );
+}
+function test(name, fn) {
+  if (fn.constructor.name !== 'AsyncFunction') {
+    try {
+      fn();
+      report(name, null);
+    } catch (err) {
+      report(name, err);
+    }
+    return;
+  }
+  chain = chain.then(async () => {
+    try {
+      await fn();
+      report(name, null);
+    } catch (err) {
+      report(name, err);
+    }
+  });
 }
 const near = (a, b, eps, msg) =>
   assert.ok(Math.abs(a - b) <= eps, `${msg ?? ''} ожидалось ${b} ± ${eps}, получено ${a}`);
 
 /* Страница по docs/ux/structure.md §3 и решению руководителя. */
+// Главная v3 (вёрстка 2026-12-22): О себе → Образование → Опыт → Пет-проекты → Контакты.
 const PAGE = [
   { id: 'hero', textSide: 'center' },
-  { id: 'ru70', textSide: 'left' },
-  { id: 'projects', textSide: 'right' },
-  { id: 'skills', textSide: 'left' },
+  { id: 'education', textSide: 'left' },
   { id: 'experience', textSide: 'right' },
+  { id: 'projects', textSide: 'right' },
   { id: 'contacts', textSide: 'left' },
 ];
 
@@ -270,13 +293,16 @@ const cfg = readSceneConfig(droneConfig, motionTokens);
 test('секции в порядке конфига, позы и свет прочитаны', () => {
   assert.deepEqual(
     cfg.sections.map((s) => s.id),
-    ['hero', 'ru70', 'projects', 'skills', 'experience', 'contacts'],
+    ['hero', 'education', 'experience', 'projects', 'contacts'],
   );
   const hero = cfg.sections[0];
   assert.equal(hero.pose.depth, droneConfig.sections.items.hero.depth);
   assert.equal(hero.pose.yaw, droneConfig.sections.items.hero.rotationDeg.yaw);
   assert.equal(hero.showCallouts, true);
-  assert.equal(cfg.sections[5].light.sun, droneConfig.lighting.perSection.contacts.sunIntensityMul);
+  assert.equal(
+    cfg.sections.find((x) => x.id === 'contacts').light.sun,
+    droneConfig.lighting.perSection.contacts.sunIntensityMul,
+  );
   assert.equal(cfg.intro.x, droneConfig.sections.intro.from.x);
   assert.equal(cfg.callouts.length, droneConfig.callouts.items.length);
   assert.equal(cfg.propellers.axis, 'y');
@@ -301,7 +327,7 @@ test('сторона дрона — напротив текста страниц
   }
   const by = Object.fromEntries(resolved.map((r) => [r.id, r]));
   assert.ok(by.projects.pose.x < 0, 'проекты: дрон слева');
-  assert.ok(by.skills.pose.x > 0, 'навыки: дрон справа');
+  assert.ok(by.education.pose.x > 0, 'образование: дрон справа');
   assert.ok(by.experience.pose.x < 0, 'опыт: дрон слева');
 });
 test('устаревшие стороны конфига отзеркалены и помечены', () => {
@@ -342,13 +368,13 @@ test('псевдонимы и секции без позы', () => {
   const r = resolveSections(
     [
       { id: 'hero', textSide: 'center' },
-      { id: 'about', textSide: 'left' },
+      { id: 'work', textSide: 'right' },
       { id: 'teaching', textSide: 'right' },
     ],
     cfg.sections,
   );
   assert.equal(r[1].origin, 'alias');
-  assert.equal(r[1].pose.depth, cfg.sections[1].pose.depth);
+  assert.equal(r[1].pose.depth, cfg.sections.find((x) => x.id === 'experience').pose.depth);
   assert.equal(r[2].origin, 'side');
   assert.ok(r[2].pose.x < 0);
 });
@@ -976,6 +1002,7 @@ test('герой обходит имя: зона задевает data-scene-avo
 
 runEnvTests(test, near, droneConfig);
 await runShowcaseTests(test, near);
+await chain;
 
 console.log(`\nИтого: ${passed} пройдено, ${failed.length} не пройдено`);
 if (failed.length) {

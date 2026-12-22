@@ -6,9 +6,9 @@
  * - «браузер довёл до якоря #project-…» с учётом scroll-padding/scroll-margin (QA-4 П2-2);
  * - якорь прокрутки при изменении размера окна: что было на экране — то и остаётся
  *   (QA-4 П2-3);
- * - фактическое состояние «Разобрать/Собрать» (QA-4 П3);
- * - фазы неба: цель рейки → day/night/dawn и секция-образец каждой фазы для
- *   CSS-фолбэка неба без WebGL (QA-4 П3).
+ * - витрина при WebGL (ТЗ v3): когда показывать метки узлов и постер-фолбэк главы.
+ * v3: фазы неба по прокрутке и прячущаяся шапка убраны (тема — по времени, шапка
+ * всегда на виду).
  */
 
 /**
@@ -20,12 +20,6 @@ export const REST = 0.55;
 /** Фаза поворота (= PHASES.turn): полный оборот модели — подписи узлов не показываются. */
 export const TURN: readonly [number, number] = [0.15, 0.4];
 export const inTurn = (p: number): boolean => p >= TURN[0] && p < TURN[1];
-
-/**
- * Окно «раскрыта прокруткой» (= showcasePhase сцены: smooth(0,40…0,55) − smooth(0,70…0,85)
- * ≥ 0,5; у постеров без сцены — keyframes poster-explode ≥ 0,5 на диапазоне contain 30–85 %).
- */
-export const EXPLODED: readonly [number, number] = [0.475, 0.775];
 
 /** Глава длиннее окна в 1,2 раза — липкий кадр с прокруткой внутри (десктоп). */
 export const isSticky = (height: number, vh: number): boolean => height > vh * 1.2;
@@ -128,95 +122,33 @@ export function restoreY(
   return Math.round(Math.min(Math.max(0, y), Math.max(0, maxY)));
 }
 
+/* ---------- витрина при WebGL (ТЗ v3, scene-api v7) ---------- */
+
+/** Состояние главы по scene:chapter-visual (тип — scene-api.ts; здесь без импортов). */
+export type VisualState = 'scan' | 'ready' | 'error';
+
 /**
- * Фактическое состояние модели главы для кнопки «Разобрать/Собрать»: ручной выбор,
- * иначе раскрытие из кадра сцены, иначе (постеры по прокрутке) окно EXPLODED.
+ * Метки узлов модели главы: модель этой главы загружена и в кадре (inFrame сцены v6)
+ * и проявлена целиком — scene:chapter-visual 'ready' для этой главы (облако точек и
+ * проявление идут без меток). visual = null — сцена без события v11: по готовности.
  */
-export function isExplodedNow(opts: {
-  manual?: boolean;
-  /** f.explode из scene:hotspots для этой главы; null — кадра сцены нет. */
-  sceneExplode: number | null;
-  p: number;
-  /** Постеры раскрываются прокруткой (полный режим без сцены). */
-  scrollDriven: boolean;
+export function chapterLabelsOn(o: {
+  id: string;
+  frameProject: string | null;
+  ready: boolean;
+  inFrame?: boolean;
+  visual: { id: string | null; state: VisualState } | null;
 }): boolean {
-  if (opts.manual !== undefined) return opts.manual;
-  if (opts.sceneExplode !== null) return opts.sceneExplode >= 0.5;
-  return opts.scrollDriven && opts.p >= EXPLODED[0] && opts.p < EXPLODED[1];
-}
-
-/* ---------- фазы неба ---------- */
-
-export type SkyPhase = 'day' | 'night' | 'dawn';
-export const SKY_PHASES: readonly SkyPhase[] = ['day', 'night', 'dawn'];
-
-/** Фаза по цели рейки (токены scene.skyPhase); главы project-… — как «projects». */
-export function phaseOf(target: string, map: Readonly<Record<string, string>>): SkyPhase {
-  const raw = map[target] ?? (target.startsWith('project') ? (map.projects ?? 'night') : 'day');
-  return (SKY_PHASES as readonly string[]).includes(raw) ? (raw as SkyPhase) : 'day';
+  if (o.frameProject !== o.id || !o.ready || o.inFrame === false) return false;
+  if (!o.visual) return true;
+  return o.visual.id === o.id && o.visual.state === 'ready';
 }
 
 /**
- * Секция-образец каждой фазы (первая по порядку токенов): из неё считается CSS-кадр
- * неба этой фазы — тот же, что у сцены в этих секциях (day → hero, night → projects,
- * dawn → contacts). Фаза без секции — hero.
+ * Постер главы — только запасной вариант: без WebGL (html[data-scene='static'],
+ * в т. ч. после scene:lost) или когда сцена сообщила 'error' для этой главы (GLB не
+ * загрузится). При работающей сцене — никогда, ни до загрузки модели, ни в мягком режиме.
  */
-export function phaseSections(map: Readonly<Record<string, string>>): Record<SkyPhase, string> {
-  const out: Record<SkyPhase, string> = { day: 'hero', night: 'hero', dawn: 'hero' };
-  const seen = new Set<SkyPhase>();
-  for (const [section, phase] of Object.entries(map)) {
-    const ph = phaseOf(section, { [section]: phase });
-    if (seen.has(ph) || ph !== phase) continue;
-    seen.add(ph);
-    out[ph] = section;
-  }
-  return out;
-}
-
-/* ---------- шапка над крупными заголовками (review-2 №3) ---------- */
-
-export interface Span {
-  top: number;
-  bottom: number;
-}
-
-/**
- * Крупный заголовок под шапкой в покое → на сколько сдвинуть прокрутку (px; «+» —
- * вниз по странице, заголовок уходит вверх за край окна; «−» — вверх, заголовок
- * опускается под шапку с зазором `gap`). Выбирается меньший сдвиг не длиннее `max`.
- * 0 — ни один заголовок не пересекает полосу шапки; null — пересекает, но сдвиг
- * длиннее `max` (тогда шапка прячется, а прокрутка не трогается).
- */
-export function headingNudge(
-  headings: readonly Span[],
-  band: Span,
-  max: number,
-  gap = 16,
-): number | null {
-  for (const h of headings) {
-    if (h.bottom - h.top <= 0) continue;
-    if (!(h.top < band.bottom + gap && h.bottom > band.top)) continue;
-    const down = h.top - (band.bottom + gap); // ≤ 0: заголовок вниз, под шапку
-    const up = h.bottom; // > 0: заголовок целиком выше окна
-    const best = Math.abs(down) <= up ? down : up;
-    return Math.abs(best) <= max ? Math.round(best) : null;
-  }
-  return 0;
-}
-
-/**
- * Шапка прячется при прокрутке вниз и возвращается при прокрутке вверх. `from` —
- * где сменилось направление, `y` — сейчас. Порог `step` гасит дрожь колеса и
- * тачпада; выше `top` шапка видна всегда.
- */
-export function headerHidden(
-  was: boolean,
-  from: number,
-  y: number,
-  opts: { top: number; step: number },
-): boolean {
-  if (y <= opts.top) return false;
-  if (y - from >= opts.step) return true;
-  if (from - y >= opts.step) return false;
-  return was;
+export function chapterPosterShown(o: { scene: 'webgl' | 'static'; failed: boolean }): boolean {
+  return o.scene !== 'webgl' || o.failed;
 }

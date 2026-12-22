@@ -128,9 +128,7 @@ export const modelsManifestSchema = z.object({
       bytes: z.number().optional(),
       temporary: z.boolean().optional(),
       alt: i18nText.optional(),
-      hotspots: z
-        .array(z.object({ node: z.string(), label: i18nText.optional() }))
-        .optional(),
+      hotspots: z.array(z.object({ node: z.string(), label: i18nText.optional() })).optional(),
       previews: z.array(z.string()).optional(),
     }),
   ),
@@ -161,15 +159,12 @@ export type TagsData = z.infer<typeof tagsSchema>;
 /* site.json                                                           */
 /* ------------------------------------------------------------------ */
 
-/** Секции главной (порядок — site.json → layout.order; id совпадают с drone.config.json). */
-export const SECTION_IDS = [
-  'hero',
-  'ru70',
-  'projects',
-  'skills',
-  'experience',
-  'contacts',
-] as const;
+/**
+ * Листы главной v3 «Чертёж» (порядок — site.json → layout.order; id совпадают с
+ * drone.config.json → sections): 1 О себе (hero), 2 Образование, 3 Опыт, 4 Пет-проекты,
+ * 5 Контакты (подвал-основная надпись).
+ */
+export const SECTION_IDS = ['hero', 'education', 'experience', 'projects', 'contacts'] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
 const sectionId = z.enum(SECTION_IDS, { error: `одно из: ${SECTION_IDS.join(', ')}` });
@@ -219,8 +214,14 @@ const photoSet = z.strictObject({
 });
 
 export const siteSchema = strictWithNotes({
-  name: z.strictObject({ full: i18nText, short: i18nText }),
+  /** full — ФИО (в листе 1 по строкам), initials — шапка и штамп, surname — шапка телефона. */
+  name: z.strictObject({ full: i18nText, short: i18nText, initials: i18nText, surname: i18nText }),
   role: i18nText,
+  /** Лист 1 «О себе»: дата рождения (ISO) и уровень образования. */
+  about: z.strictObject({
+    birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'ГГГГ-ММ-ДД'),
+    education: i18nText,
+  }),
   direction: i18nText,
   zeroToHundred: i18nText,
   zeroToHundredShort: i18nText,
@@ -280,6 +281,8 @@ export const siteSchema = strictWithNotes({
     }),
     experience: z.strictObject({
       heading: i18nText,
+      /** Пояснение курсивом в строке заголовка листа. */
+      note: i18nText,
       present: i18nText,
       items: z.array(
         z.strictObject({
@@ -295,21 +298,24 @@ export const siteSchema = strictWithNotes({
         }),
       ),
     }),
+    /** Лист 2: таблица пути (позиции по порядку); документы — src/content/certificates.json. */
     education: z.strictObject({
       heading: i18nText,
-      items: z.array(
-        z.strictObject({
-          org: i18nText,
-          specialty: i18nText.optional(),
-          qualification: i18nText.optional(),
-          period: i18nText.optional(),
-          end: z.string().optional(),
-          text: i18nText.optional(),
-        }),
-      ),
+      note: i18nText,
+      items: z
+        .array(
+          z.strictObject({
+            org: i18nText,
+            what: i18nText,
+            /** Годы: «2026», «2023–2026» или [УТОЧНИТЬ] — одинаково в обоих языках. */
+            years: text,
+          }),
+        )
+        .min(1),
     }),
     contacts: z.strictObject({
       heading: i18nText,
+      note: i18nText,
       lead: i18nText,
       items: z.array(
         z.strictObject({
@@ -378,46 +384,125 @@ export const uiSchema = strictWithNotes({
   }),
   status: pairs(PROJECT_STATUSES),
   scene: pairs(['modelTemporary', 'modelTemporaryLong', 'calloutsHeading', 'fallbackNote']),
-  preloader: pairs([
-    'status',
-    'boot1',
-    'boot2',
-    'boot',
-    'fonts',
-    'content',
-    'bg',
-    'bgEnv',
-    'gl',
-    'glNo',
-    'model',
-    'modelLate',
-    'motion',
-    'motionSystem',
-    'motionUser',
-    'ready',
-  ]),
-  motion: pairs(['label', 'hint', 'hintAction', 'hintClose']),
+  motion: pairs(['label']),
   showcase: pairs([
-    'skip',
     'view',
-    'explode',
-    'assemble',
-    'explodeAria',
-    'assembleAria',
     'temporaryModel',
     'repo',
     'repos',
     'repoSoon',
     'chapterCount',
     'hotspots',
-    'posterAssembled',
-    'posterExploded',
-    'indexHeading',
-    'chapters',
   ]),
-  rail: pairs(['label', 'hero', 'ru70', 'index', 'skills', 'experience', 'contacts']),
-  preflight: pairs(['title', 'fonts', 'scene', 'model', 'background', 'ok', 'static', 'late']),
   footer: pairs(['copyright', 'credits', 'photoNote', 'envNote']),
+  /** v3 «Чертёж»: графы шапки и штампа, листы, высотомер. */
+  sheet: pairs([
+    'about',
+    'education',
+    'experience',
+    'projects',
+    'contacts',
+    'sheet',
+    'sheets',
+    'sheetOf',
+    'section',
+    'mail',
+    'telegram',
+    'resume',
+    'resumeRu',
+    'resumeEn',
+    'theme',
+    'themeDay',
+    'themeNight',
+    'motion',
+    'motionOn',
+    'motionOff',
+    'lang',
+    'more',
+    'moreLabel',
+    'goto',
+    'altimeter',
+    'km',
+    'pos',
+    'status',
+  ]),
+  about: pairs([
+    'birth',
+    'education',
+    'scrollHint',
+    'specs',
+    'item',
+    'value',
+    'seeDimension',
+    'still',
+  ]),
+  education: pairs(['org', 'what', 'orgWhat', 'years', 'album', 'open', 'hours']),
+  viewer: pairs([
+    'label',
+    'pos',
+    'of',
+    'doc',
+    'org',
+    'period',
+    'hours',
+    'close',
+    'prev',
+    'next',
+    'page',
+    'pageOf',
+    'zoomFit',
+    'zoomFull',
+    'hint',
+    'hintTouch',
+    'loading',
+    'error',
+    'originalLang',
+  ]),
+  experience: pairs([
+    'position',
+    'period',
+    'chain',
+    'now',
+    'years1',
+    'years2',
+    'years5',
+    'months',
+    'monthNames',
+    'skill',
+    'skillText',
+  ]),
+  projects: pairs([
+    'note',
+    'noteMixed',
+    'cells',
+    'cellsLabel',
+    'view',
+    'letters',
+    'designation',
+    'name',
+    'node',
+    'page',
+    'pageLink',
+    'caption',
+    'fallback',
+    'spec',
+    'model3d',
+    'model3dShort',
+    'description',
+    'links',
+  ]),
+  contacts: pairs([
+    'resumeNote',
+    'resumeNotePhone',
+    'phoneNote',
+    'drawn',
+    'date',
+    'designation',
+    'name',
+    'siteKind',
+    'city',
+    'stamp',
+  ]),
   pages: strictWithNotes({
     notFound: pairs(['metaTitle', 'code', 'title', 'text']),
     credits: pairs([
@@ -515,3 +600,61 @@ export const droneForPageSchema = z.object({
     .optional(),
 });
 export type DroneForPage = z.infer<typeof droneForPageSchema>;
+
+/* ------------------------------------------------------------------ */
+/* src/content/certificates.json — диплом и сертификаты (ТЗ v3, п. 8)   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Вид документа, как он назван на бланке: диплом, удостоверение о повышении
+ * квалификации, свидетельство о профессии рабочего, сертификат.
+ */
+export const CERTIFICATE_KINDS = [
+  'diploma',
+  'udostoverenie',
+  'svidetelstvo',
+  'sertifikat',
+] as const;
+
+/** Дата ISO «2025-06-30», только год «2026» или [УТОЧНИТЬ] (в документе даты нет). */
+const ISO_DAY_RE = /^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const certDay = z.string().regex(ISO_DAY_RE, 'дата вида 2025-06-30');
+const certIssued = z.union([certDay, z.string().regex(/^20\d{2}$/), z.literal(TODO_MARK)], {
+  error: `дата "2025-06-30", год "2026" или "${TODO_MARK}"`,
+});
+
+/** Картинка страницы: закрашенный WebP в assets/certs/<slug>/ и её размеры (против сдвига вёрстки). */
+const certImage = z.strictObject({
+  src: repoPath.refine((p) => p.startsWith('assets/certs/') && p.endsWith('.webp'), {
+    error: 'картинка из assets/certs/…/*.webp',
+  }),
+  w: z.number().int().positive(),
+  h: z.number().int().positive(),
+});
+
+export const certificateSchema = strictWithNotes({
+  slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'латиница, цифры, дефис'),
+  kind: z.enum(CERTIFICATE_KINDS),
+  /** Короткое название для подписи в альбоме (v3, доска boards.py → CERT_SHORT); полное — title. */
+  short: i18nText,
+  /** Название программы / специальности — как в документе (только русский). */
+  title: text,
+  org: text,
+  /** issued — дата выдачи; from/to — период обучения, если указан. */
+  date: z.strictObject({ issued: certIssued, from: certDay.optional(), to: certDay.optional() }),
+  /** Объём в часах, если он написан в документе одной цифрой; иначе [УТОЧНИТЬ]. */
+  hours: z.union([z.number().int().positive(), z.literal(TODO_MARK)]),
+  pages: z.array(certImage).min(1),
+  thumb: certImage,
+  /** Служебное пояснение (что ещё написано в документе, почему [УТОЧНИТЬ]). */
+  note: text.optional(),
+});
+export type Certificate = z.infer<typeof certificateSchema>;
+
+/** Порядок в файле = порядок на сайте: диплом первым, дальше от новых к старым. */
+export const certificatesSchema = z
+  .array(certificateSchema)
+  .min(1)
+  .refine((list) => new Set(list.map((c) => c.slug)).size === list.length, {
+    error: 'slug повторяется',
+  });

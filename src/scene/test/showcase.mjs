@@ -732,4 +732,143 @@ export async function runShowcaseTests(test, near) {
       globalThis.fetch = realFetch;
     }
   });
+
+  /* ---------- v11: только 3D в главах (облако точек → проявление сканом) ---------- */
+  test('v11: облако точек габарита — нормировано как сфера модели, ≤ предела точек, уголки рамки', async () => {
+    const { proxyGeometry, PROXY_MAX_POINTS } = await import('../proxy.ts');
+    for (const k of keys) {
+      const spec = S.readProjectSpec(manifest, k);
+      assert.ok(spec.size && spec.size.every((x) => x > 0), `${k}: size из manifest`);
+      const g = proxyGeometry(spec.size);
+      const n = g.points.length / 3;
+      assert.ok(n > 100 && n <= PROXY_MAX_POINTS, `${k}: точек ${n}`);
+      assert.equal(g.lines.length / 3, 48, 'уголки: 8 вершин × 3 отрезка');
+      near(Math.hypot(...g.half), 1, 1e-9, 'полудиагональ = 1');
+      for (let i = 0; i < g.points.length; i += 3)
+        for (let a = 0; a < 3; a++) assert.ok(Math.abs(g.points[i + a]) <= g.half[a] + 1e-6, 'точки на габарите (float32)');
+    }
+    assert.ok(proxyGeometry(null).points.length > 0, 'без size — габарит по умолчанию');
+  });
+
+  test('v11: состояние главы и круговой скан — scan до готовности и во время проявления, ready после', () => {
+    const st = (o) => S.chapterVisualState({ id: 'a', failed: false, ready: true, revealT: -1, reduced: false, ...o });
+    assert.equal(st({ id: null }), 'ready');
+    assert.equal(st({ ready: false }), 'scan', 'модель не готова — облако, не постер');
+    assert.equal(st({ failed: true }), 'error');
+    assert.equal(st({ revealT: -1 }), 'scan', 'готова заранее — всё равно через проявление');
+    assert.equal(st({ revealT: S.SCAN.reveal * 0.5 }), 'scan');
+    assert.equal(st({ revealT: S.SCAN.reveal }), 'ready');
+    assert.equal(st({ reduced: true }), 'ready', 'мягкий режим — без анимации');
+    assert.equal(S.scanLoop(0), 0);
+    assert.ok(S.scanLoop(S.SCAN.loopSweep * 0.5) > 0.3 && S.scanLoop(S.SCAN.loopSweep * 0.5) < 1);
+    near(S.scanLoop(S.SCAN.loopSweep + 0.1), 1, 1e-9, 'пауза наверху');
+    near(S.scanLoop(S.SCAN.loop + 1e-6), 0, 1e-3, 'новый проход снизу');
+  });
+
+  test('v11: очередь прогрева — несрочные шаги по rank (ближняя глава первой)', async () => {
+    const slots = [];
+    const log = [];
+    const q = new W.WarmQueue({
+      schedule: (pump) => slots.push(pump),
+      quiet: () => true,
+      urgent: () => false,
+      wanted: () => true,
+      rank: (id) => ({ c: 0, a: 2, b: 1 })[id],
+    });
+    for (const id of ['a', 'b', 'c']) q.push({ id, stage: 'parse', run: () => void log.push(id) });
+    while (slots.length) slots.shift()();
+    assert.deepEqual(log, ['c', 'b', 'a']);
+  });
+
+  test('v11: глава без готовой модели — в сцене облако точек (state scan, без постера); готовая — проявление сканом снизу вверх', async () => {
+    const { Showcase } = await import('../showcase.ts');
+    const ks = ['flight-controller-pixhawk', 'fingerprint-login'];
+    const projects = ks.map((k) => ({
+      id: k,
+      model: `assets/models/projects/${k}.glb`,
+      manifestKey: k,
+      hotspots: [],
+      poster: { assembled: '', exploded: null },
+      temporary: true,
+    }));
+    const realFetch = globalThis.fetch;
+    let release = null;
+    const gate = new Promise((r) => (release = r));
+    globalThis.fetch = async (url) => {
+      await gate; // сеть «медленная»: пока не отпустим — модели нет
+      const buf = readFileSync(new URL(String(url), root));
+      return { ok: true, status: 200, arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
+    };
+    let quiet = false;
+    const readyIds = [];
+    const sc = new Showcase({
+      projects,
+      manifest,
+      quality: QUALITY.low,
+      requestFrame: () => {},
+      onReady: (id) => readyIds.push(id),
+      quiet: () => quiet,
+    });
+    const tick = () => new Promise((r) => setTimeout(r, 2));
+    const studioRoots = () => sc.studio.turntable.children.map((o) => o.name);
+    try {
+      // Пролистали быстрее загрузки: глава в кадре, модели нет.
+      sc.show(ks[0], 0.3);
+      let st = sc.update(1 / 60);
+      assert.equal(st.visible, true, 'кадр главы не пустой');
+      assert.deepEqual(sc.visual(), { id: ks[0], state: 'scan' });
+      assert.deepEqual(studioRoots(), [`proxy:${ks[0]}`], 'в студии облако точек, а не модель');
+      assert.equal(sc.hotspots().ready, false);
+      assert.equal(sc.hotspots().points.length, 0, 'подписей у облака нет');
+      const pos = [];
+      for (let i = 0; i < 40; i++) {
+        st = sc.update(1 / 30);
+        pos.push(sc.studio.scan.uScanPos.value);
+      }
+      assert.ok(st.animating, 'лидар по облаку идёт — кадры нужны');
+      assert.ok(new Set(pos.map((x) => x.toFixed(4))).size > 10, 'плоскость скана движется');
+      assert.equal(sc.studio.scan.uReveal.value, 0);
+      // Сеть отпустили, прокрутка затихла — разбор и шейдеры в простое.
+      release();
+      quiet = true;
+      for (let i = 0; i < 2000 && sc.loadedCount < 1; i++) await tick();
+      assert.ok(sc.loadedCount >= 1, 'модель первой главы готова');
+      // Первый кадр с готовой моделью: проявление, облако над плоскостью, модель под ней.
+      sc.update(1 / 60);
+      assert.equal(sc.studio.scan.uReveal.value, 1, 'материалы проявляются сканом');
+      assert.deepEqual(sc.visual(), { id: ks[0], state: 'scan' }, 'пока идёт проявление — scan');
+      assert.ok(studioRoots().includes(`showcase:${ks[0]}`) && studioRoots().includes(`proxy:${ks[0]}`));
+      assert.deepEqual(readyIds, [ks[0]]);
+      // Скан идёт снизу вверх, без скачков.
+      let prev = -Infinity;
+      let maxStep = 0;
+      for (let t = 0; t < S.SCAN.reveal; t += 1 / 60) {
+        sc.update(1 / 60);
+        const p = sc.studio.scan.uScanPos.value;
+        if (sc.studio.scan.uReveal.value > 0.5) {
+          assert.ok(p >= prev - 1e-9, 'плоскость только вверх');
+          if (prev > -Infinity) maxStep = Math.max(maxStep, p - prev);
+          prev = p;
+        }
+      }
+      sc.update(1 / 60);
+      assert.equal(sc.studio.scan.uReveal.value, 0, 'проявление закончено — модель целиком');
+      assert.deepEqual(sc.visual(), { id: ks[0], state: 'ready' });
+      assert.deepEqual(studioRoots(), [`showcase:${ks[0]}`], 'облако ушло');
+      console.log(`    проявление: шаг плоскости ≤ ${maxStep.toFixed(4)} за кадр 60 Гц`);
+      // Повторный заход в главу — модель уже в памяти, но снова через проявление (единый язык).
+      for (let i = 0; i < 2000 && sc.loadedCount < 2; i++) await tick();
+      sc.show(ks[1], 0.55);
+      sc.update(1 / 60);
+      sc.show(ks[0], 0.55);
+      sc.update(1 / 60);
+      assert.equal(sc.studio.scan.uReveal.value, 1, 'готовая заранее — тоже проявление');
+      assert.deepEqual(sc.visual(), { id: ks[0], state: 'scan' });
+      const hidden = sc.hotspots().points.every((p) => p.hidden);
+      assert.ok(hidden, 'подписи ждут конца проявления');
+    } finally {
+      sc.dispose();
+      globalThis.fetch = realFetch;
+    }
+  });
 }

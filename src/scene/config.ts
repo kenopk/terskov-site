@@ -646,6 +646,7 @@ export const SECTION_ALIASES: Record<string, string[]> = {
   components: ['ru70', 'about'],
   work: ['experience'],
   experience: ['work'],
+  education: ['ru70'],
 };
 
 export interface PageSection {

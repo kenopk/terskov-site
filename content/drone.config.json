@@ -185,6 +185,11 @@
         "hemisphereIntensityMul": 1.0,
         "keyKelvin": 5600
       },
+      "education": {
+        "sunIntensityMul": 1.0,
+        "hemisphereIntensityMul": 1.0,
+        "keyKelvin": 5600
+      },
       "projects": {
         "sunIntensityMul": 1.0,
         "hemisphereIntensityMul": 1.0,
@@ -277,10 +282,9 @@
     "$comment": "Позиция screen — NDC экрана: x = 2·(доля ширины) − 1, y = 1 − 2·(доля высоты от верха); +x вправо, +y вверх. depth — расстояние от камеры в радиусах модели; видимый размер секции относительно героя = scaleMul · (depth героя / depth). rotationDeg — в пространстве камеры: yaw 0 — нос к зрителю, + — нос вправо по экрану, ±180 — нос от зрителя (вдаль); pitch + — нос вниз (вид сверху); roll + — правый для зрителя борт ниже. В three.js: order 'ZXY', rotation.y = yaw, rotation.x = pitch, rotation.z = −roll. flightMode: hover — висение (только hero), cruise — маршевый полёт. Дрон всегда на стороне, противоположной тексту; в cruise нос смотрит вдаль и в сторону от текста (дрон «уходит» по фото). Значения — черновик КТ2, проверить на кадре.",
     "order": [
       "hero",
-      "ru70",
-      "projects",
-      "skills",
+      "education",
       "experience",
+      "projects",
       "contacts"
     ],
     "items": {
@@ -341,6 +345,40 @@
         },
         "showCallouts": false,
         "view": "уже в марше: справа над холмом, нос вдаль-вправо, видна верхняя поверхность крыла",
+        "mobile": {
+          "screen": {
+            "x": 0.25,
+            "y": 0.6
+          },
+          "scaleMul": 0.6,
+          "rotationDeg": {
+            "yaw": 140,
+            "pitch": 6,
+            "roll": 0
+          }
+        }
+      },
+      "education": {
+        "textSide": "left",
+        "textSurface": "panel",
+        "flightMode": "cruise",
+        "screen": {
+          "x": 0.5,
+          "y": 0.22
+        },
+        "depth": 9.0,
+        "rotationDeg": {
+          "yaw": 140,
+          "pitch": 6,
+          "roll": 0
+        },
+        "scaleMul": 0.62,
+        "holdDrift": {
+          "x": 0.04,
+          "y": 0.02
+        },
+        "showCallouts": false,
+        "view": "v3 (вёрстка Романа, 2026-12-22): лист 2 «Образование» — поза ru70 (тот же маршевый полёт, дрон в стороне от таблиц); ru70 и skills на главной v3 не используются",
         "mobile": {
           "screen": {
             "x": 0.25,

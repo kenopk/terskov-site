@@ -1,12 +1,11 @@
 /**
- * Раскладка подписей поверх сцены без пересечений (чистые функции, без DOM —
- * проверяются тестом tests/unit/place.test.ts).
+ * Геометрия подписей поверх сцены (чистые функции, без DOM — проверяются тестом
+ * tests/unit/place.test.ts).
  *
- * - placeChips: чипы характеристик дрона в герое (QA-3 П1-2). Чипы никогда не
- *   заходят в «запретные» прямоугольники (строки имени, плашка героя) и за край
- *   окна; если всем не хватает места — лишние чипы снимаются с конца списка,
- *   пометка «модель временная» остаётся до последнего; не помещается и она —
- *   скрывается всё.
+ * - arrived: характеристики дрона показываются только после прилёта (ТЗ v3).
+ * - leaderGeometry / dimensionGeometry: выноски к деталям дрона (точка → наклонная
+ *   линия 30–60° → полка с номером) и размерная линия размаха (spec §6, ГОСТ 2.307
+ *   по духу). Сторона выноски выбирается один раз на раскладку и не меняется.
  * - layoutLabels: подписи узлов модели в главе-витрине (QA-3 П2-3). Кольцо стоит
  *   на якоре, подпись — справа или слева от него, при тесноте — на строку выше
  *   или ниже (без линий-выносок). Подписи отталкиваются друг от друга, от
@@ -50,141 +49,104 @@ function overlapArea(a: Rect, b: Rect): number {
   return w > 0 && h > 0 ? w * h : 0;
 }
 
-/* ---------------- чипы дрона ---------------- */
+/* ---------------- лист 1: прилёт, выноски, размер ---------------- */
 
-export interface ChipInput {
-  /** Экранный прямоугольник дрона. */
-  drone: Rect;
-  /** Размеры по порядку важности; если hasNote — последний элемент = пометка. */
-  sizes: Size[];
-  hasNote: boolean;
-  /** Куда нельзя: строки имени, плашка героя и т. п. */
-  obstacles: Rect[];
-  /** Допустимая область (окно без шапки и полей). */
-  bounds: Rect;
-  /** column — столбик сбоку от дрона (десктоп, планшет); row — ряд под/над дроном (телефон). */
-  mode: 'column' | 'row';
-  gap?: number;
-  gapToDrone?: number;
-  /** Зазор до препятствий. */
-  clear?: number;
+/** Порог «дрон долетел и висит» и порог снятия (гистерезис, без мигания на границе). */
+export const ARRIVE_HOVER = 0.95;
+export const LEAVE_HOVER = 0.85;
+
+/**
+ * Показывать ли характеристики дрона (таблица, выноски, размер). Только после конца
+ * влёта (introDone) и когда дрон висит (hover ≥ 0,95); снимаются, когда hover
+ * падает ниже 0,85 (дрон уходит в маршевый полёт) — между порогами прежнее решение.
+ */
+export function arrived(prev: boolean, introDone: boolean, hover: number): boolean {
+  if (!introDone) return false;
+  if (hover >= ARRIVE_HOVER) return true;
+  if (hover < LEAVE_HOVER) return false;
+  return prev;
 }
 
-/** Позиции левых верхних углов по индексам sizes; null — элемент скрыт. */
-export type ChipLayout = (Pt | null)[];
+/** Направление выноски от детали: вверх-влево или вверх-вправо. */
+export type LeaderDir = 'left' | 'right';
 
-export function placeChips(input: ChipInput): ChipLayout {
-  const { sizes, hasNote } = input;
-  const n = sizes.length;
-  const chipCount = hasNote ? n - 1 : n;
-  // Сначала все чипы, затем по одному снимаем с конца; пометка — до последнего.
-  for (let k = chipCount; k >= 0; k--) {
-    const idx = [...Array(k).keys()];
-    if (hasNote) idx.push(n - 1);
-    if (!idx.length) break;
-    const found = tryPlace(input, idx);
-    if (found) {
-      const out: ChipLayout = Array.from({ length: n }, () => null);
-      idx.forEach((i, j) => (out[i] = found[j]!));
-      return out;
-    }
-  }
-  return Array.from({ length: n }, () => null);
+export interface Leader {
+  dot: Pt;
+  /** Конец наклонной линии = начало полки. */
+  knee: Pt;
+  /** Конец полки. */
+  end: Pt;
+  /** Точка подписи номера (над серединой полки). */
+  text: Pt;
+  /** Прямоугольник полки с номером — для проверки пересечений. */
+  box: Rect;
 }
 
-function valid(rects: Rect[], input: ChipInput): boolean {
-  const clear = input.clear ?? 16;
-  return rects.every(
-    (r) => inside(r, input.bounds) && input.obstacles.every((o) => !overlaps(r, o, clear)),
-  );
-}
-
-/** Кандидаты по Y: у центра дрона, а также сразу под/над каждым препятствием. */
-function yCandidates(center: number, size: number, input: ChipInput): number[] {
-  const clear = (input.clear ?? 16) + 1;
-  const ys = [center - size / 2];
-  for (const o of input.obstacles) ys.push(o.y + o.h + clear, o.y - clear - size);
-  ys.push(input.bounds.y, input.bounds.y + input.bounds.h - size);
-  return ys.sort((a, b) => Math.abs(a + size / 2 - center) - Math.abs(b + size / 2 - center));
-}
-
-function tryPlace(input: ChipInput, idx: number[]): Pt[] | null {
-  const { drone, bounds } = input;
-  const gap = input.gap ?? 8;
-  const toDrone = input.gapToDrone ?? 24;
-  const items = idx.map((i) => input.sizes[i]!);
-  const cy = drone.y + drone.h / 2;
-  const cx = drone.x + drone.w / 2;
-
-  // Столбик: элементы друг под другом; align — край, к которому прижаты.
-  const column = (edgeX: number, align: 'right' | 'left' | 'center', top: number): Rect[] => {
-    let y = top;
-    return items.map((s) => {
-      const x = align === 'right' ? edgeX - s.w : align === 'left' ? edgeX : edgeX - s.w / 2;
-      const r = { x, y, w: s.w, h: s.h };
-      y += s.h + gap;
-      return r;
-    });
+/**
+ * Выноска: точка на детали → линия под углом `angle`° к горизонту (30–60) длиной
+ * `len` → горизонтальная полка `shelf` px; номер над полкой. Направление — в сторону
+ * от центра дрона (выбирается один раз: leaderDir).
+ */
+export function leaderGeometry(
+  pt: Pt,
+  dir: LeaderDir,
+  o: { len?: number; angle?: number; shelf?: number; textH?: number } = {},
+): Leader {
+  const len = o.len ?? 56;
+  const a = (Math.min(60, Math.max(30, o.angle ?? 50)) * Math.PI) / 180;
+  const shelf = o.shelf ?? 28;
+  const th = o.textH ?? 22;
+  const sx = dir === 'right' ? 1 : -1;
+  const knee = { x: pt.x + sx * len * Math.cos(a), y: pt.y - len * Math.sin(a) };
+  const end = { x: knee.x + sx * shelf, y: knee.y };
+  const x0 = Math.min(knee.x, end.x);
+  return {
+    dot: pt,
+    knee,
+    end,
+    text: { x: (knee.x + end.x) / 2, y: knee.y - 5 },
+    box: { x: x0, y: knee.y - th, w: shelf, h: th + 2 },
   };
-  // Ряд (телефон): чипы в строку, пометка — строкой ниже по центру.
-  const row = (top: number): Rect[] => {
-    const chips = input.hasNote ? items.slice(0, -1) : items;
-    const note = input.hasNote ? items[items.length - 1] : undefined;
-    const rowW = chips.reduce((a, s) => a + s.w, 0) + gap * Math.max(0, chips.length - 1);
-    const rowH = Math.max(0, ...chips.map((s) => s.h));
-    let x = clampX(cx - rowW / 2, rowW, bounds);
-    const out = chips.map((s) => {
-      const r = { x, y: top, w: s.w, h: s.h };
-      x += s.w + gap;
-      return r;
-    });
-    if (note)
-      out.push({
-        x: clampX(cx - note.w / 2, note.w, bounds),
-        y: top + (chips.length ? rowH + gap : 0),
-        w: note.w,
-        h: note.h,
-      });
-    return out;
-  };
-
-  const colW = Math.max(0, ...items.map((s) => s.w));
-  const colH = items.reduce((a, s) => a + s.h, 0) + gap * Math.max(0, items.length - 1);
-  const near = (top: number, h: number) => Math.abs(top + h / 2 - cy) <= drone.h / 2 + h / 2 + gap; // столбик рядом с дроном по высоте
-
-  const tries: (() => Rect[] | null)[] = [];
-  if (input.mode === 'column') {
-    for (const side of ['left', 'right'] as const) {
-      tries.push(() => {
-        const edge = side === 'left' ? drone.x - toDrone : drone.x + drone.w + toDrone;
-        for (const y of yCandidates(cy, colH, input)) {
-          if (!near(y, colH)) continue;
-          const rects = column(edge, side === 'left' ? 'right' : 'left', y);
-          if (valid(rects, input)) return rects;
-        }
-        return null;
-      });
-    }
-  }
-  const rowH = input.mode === 'row' ? row(0).reduce((a, r) => Math.max(a, r.y + r.h), 0) : colH;
-  const under = drone.y + drone.h + gap;
-  const over = drone.y - gap - rowH;
-  for (const top of [under, over]) {
-    tries.push(() => {
-      const rects =
-        input.mode === 'row' ? row(top) : column(clampX(cx - colW / 2, colW, bounds), 'left', top);
-      return valid(rects, input) ? rects : null;
-    });
-  }
-  for (const t of tries) {
-    const rects = t();
-    if (rects) return rects.map((r) => ({ x: r.x, y: r.y }));
-  }
-  return null;
 }
 
-function clampX(x: number, w: number, b: Rect): number {
-  return Math.max(b.x, Math.min(x, b.x + b.w - w));
+/** Сторона выноски: деталь левее центра дрона — выноска влево, иначе вправо. */
+export function leaderDir(pt: Pt, drone: Rect): LeaderDir {
+  return pt.x < drone.x + drone.w / 2 ? 'left' : 'right';
+}
+
+export interface Dimension {
+  /** Размерная линия. */
+  a: Pt;
+  b: Pt;
+  /** Выносные линии: от детали до точки на 6 px за размерной. */
+  extA: [Pt, Pt];
+  extB: [Pt, Pt];
+  /** Подпись над серединой линии. */
+  text: Pt;
+}
+
+/**
+ * Размерная линия размаха: по краям силуэта дрона, ниже него на `gap` px; выносные
+ * линии от уровня крыла `wingY` (точка законцовки) до 6 px за размерной линией.
+ */
+export function dimensionGeometry(drone: Rect, wingY: number, gap = 28): Dimension {
+  const y = drone.y + drone.h + gap;
+  const x0 = drone.x;
+  const x1 = drone.x + drone.w;
+  const top = Math.min(wingY, y - 8);
+  return {
+    a: { x: x0, y },
+    b: { x: x1, y },
+    extA: [
+      { x: x0, y: top },
+      { x: x0, y: y + 6 },
+    ],
+    extB: [
+      { x: x1, y: top },
+      { x: x1, y: y + 6 },
+    ],
+    text: { x: (x0 + x1) / 2, y: y - 6 },
+  };
 }
 
 /* ---------------- подписи узлов ---------------- */

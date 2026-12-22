@@ -71,9 +71,11 @@ const DRONE_CRUISE_FPS = 30;
 /** Отражения неба (PMREM) пересобираются не раньше, чем через столько мс после прокрутки. */
 const PMREM_QUIET_MS = 600;
 import {
+  CHAPTER_VISUAL_EVENT,
   MODEL_READY_EVENT,
   Showcase,
   measureShowcaseZone,
+  type ChapterVisualDetail,
   type HotspotsFrameV6,
   type ModelReadyDetail,
 } from './showcase.ts';
@@ -102,8 +104,8 @@ export {
   PROJECT_READY_EVENT,
 } from './types.ts';
 export { ENV_LOST_EVENT, ENV_READY_EVENT } from './environment/index.ts';
-export { MODEL_READY_EVENT } from './showcase.ts';
-export type { HotspotsFrameV6, HotspotPointV6, ModelReadyDetail } from './showcase.ts';
+export { CHAPTER_VISUAL_EVENT, MODEL_READY_EVENT } from './showcase.ts';
+export type { ChapterVisualDetail, HotspotsFrameV6, HotspotPointV6, ModelReadyDetail } from './showcase.ts';
 
 const DEG = Math.PI / 180;
 
@@ -302,6 +304,7 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
       signal,
       ease: motion.transfer.ease,
       quality: Q,
+      theme: pageTheme(),
     });
   } catch (err) {
     console.warn('[scene] фон WebGL не запущен — остаётся фото / CSS-градиент', err);
@@ -418,6 +421,11 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   /** Дрон в главах-витринах: 0 — на позе секции, 1 — ушёл из кадра модели (сглажено). */
   let courier = 0;
   let lastModelReady: ModelReadyDetail | null = null;
+  let lastVisual: ChapterVisualDetail | null = null;
+  /** Влёт героя идёт (прогрев моделей в герое ждёт его конца — к/с героя). */
+  let introBusy = (): boolean => false;
+  /** v11: первая глава греется сразу после первого кадра героя. */
+  let prefetchArmed = true;
   const hotspotListeners = new Set<(f: HotspotsFrame) => void>();
   let apiAvoid: AvoidRect[] = [];
   let apiZone: AvoidRect | null = null;
@@ -613,8 +621,10 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
           },
           onReady: (id) =>
             container.dispatchEvent(new CustomEvent(PROJECT_READY_EVENT, { detail: { id }, bubbles: true })),
-          // Прогрев следующей модели (разбор GLB, шейдеры) — только когда прокрутка затихла.
-          quiet: () => isQuiet(performance.now(), lastScrollAt),
+          // Прогрев следующей модели (разбор GLB, шейдеры) — только когда прокрутка затихла
+          // и (в герое) влёт закончился: тяжёлые шаги не попадают в кадры влёта.
+          quiet: () =>
+            isQuiet(performance.now(), lastScrollAt) && !(introBusy() && showcase?.current == null),
         })
       : null;
   showcase?.attach(renderer);
@@ -625,6 +635,7 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
 
   const flight = new Flight(currentKeys(), motion, cfg.intro, targetV(), flightOptions(hoverW, F));
   flight.reduced = isReduced();
+  introBusy = () => flight.introActive;
   let mobileMode = isMobile();
 
   /* ---------- выноски / подписи по близости ---------- */
@@ -692,6 +703,7 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
       threshold: CM.threshold,
       rect,
       hover: lastHover,
+      introDone: ready,
     };
   }
 
@@ -701,6 +713,8 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
       !prev ||
       prev.active !== frame.active ||
       prev.lang !== frame.lang ||
+      prev.introDone !== frame.introDone ||
+      Math.abs(prev.hover - frame.hover) > 0.01 ||
       Math.abs(prev.opacity - frame.opacity) > 0.01 ||
       prev.points.length !== frame.points.length;
     if (!changed && prev && frame.active && frame.rect) {
@@ -1001,11 +1015,21 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
       needsRender = false;
       showcaseDirty = false;
       adaptResolution(dt, transient || continuous || scVisible);
+      // v11: первая глава — сразу после первого кадра (файл по сети; разбор и шейдеры —
+      // очередь в простое после влёта), дальше по одной все остальные.
+      if (prefetchArmed && showcase) {
+        prefetchArmed = false;
+        const first = context.showcase?.[0]?.id;
+        if (first) window.setTimeout(() => !destroyed && showcase.prefetch(first), 0);
+      }
     }
     showcaseWasVisible = scVisible;
     lastOnScreen = onScreen;
     emitCallouts(computeCallouts(onScreen));
-    if (showcase) emitHotspots(showcase.hotspots());
+    if (showcase) {
+      emitHotspots(showcase.hotspots());
+      emitVisual(showcase.visual());
+    }
 
     if (transient || continuous || !!sc?.animating) requestFrame();
     else last = 0; // покой: следующий кадр запросят прокрутка, указатель, resize
@@ -1044,6 +1068,13 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
     lastHotspots = f;
     container.dispatchEvent(new CustomEvent(HOTSPOTS_EVENT, { detail: f, bubbles: true }));
     for (const cb of hotspotListeners) cb(f);
+  }
+
+  /** v11: scene:chapter-visual {id, state} — при WebGL в главе всегда 3D (облако → проявление → модель). */
+  function emitVisual(d: ChapterVisualDetail): void {
+    if (lastVisual && lastVisual.id === d.id && lastVisual.state === d.state) return;
+    lastVisual = d;
+    container.dispatchEvent(new CustomEvent(CHAPTER_VISUAL_EVENT, { detail: d, bubbles: true }));
   }
 
   /**
@@ -1227,6 +1258,12 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
         requestFrame();
       }, 320);
     },
+    setTheme(theme) {
+      env?.setTheme(theme);
+      // Свет дрона и отражения догоняют новую атмосферу (onChange фона) — кадр сразу.
+      needsRender = true;
+      requestFrame();
+    },
     setSection(id) {
       activeId = id;
       requestFrame();
@@ -1390,12 +1427,7 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   const offAlt = env?.onChange(emitAltitude);
   emitAltitude();
 
-  // Первая глава витрины — заранее, когда сцена уже стоит (не мешает влёту).
-  const firstProject = context.showcase?.[0]?.id;
-  if (showcase && firstProject) {
-    const t = window.setTimeout(() => showcase.prefetch(firstProject), Q.tier === 'low' ? 2500 : 1200);
-    signal.addEventListener('abort', () => window.clearTimeout(t), { once: true });
-  }
+  // Первая глава витрины — после первого кадра героя (frame → prefetchArmed), v11.
 
   // Отладка: ?debug=fps — HUD частоты и ручек качества (в продакшен-интерфейс не входит).
   if (hud) {
@@ -1418,3 +1450,9 @@ export const initScene: InitScene = async (container, rawConfig, sections, conte
   requestFrame();
   return handle;
 };
+
+/** v13: тема страницы из html[data-theme] (ставит скрипт в <head>); нет — по секциям. */
+function pageTheme(): 'light' | 'dark' | null {
+  const t = typeof document === 'undefined' ? null : document.documentElement.dataset.theme;
+  return t === 'light' || t === 'dark' ? t : null;
+}

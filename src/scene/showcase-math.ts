@@ -29,6 +29,8 @@ export interface ProjectSpec {
   hotspots: HotspotSpec[];
   temporary: boolean;
   signatureClip: string | null;
+  /** Габарит собранной модели [x, y, z] (manifest → size), для «проявления» до загрузки; null — нет. */
+  size: Vec3 | null;
 }
 
 type Obj = Record<string, unknown>;
@@ -91,6 +93,10 @@ export function readProjectSpec(manifest: unknown, key: string): ProjectSpec | n
     hotspots,
     temporary: e.temporary !== false,
     signatureClip: str(e.signatureClip),
+    size: (() => {
+      const v = vec3(e.size);
+      return v && v.every((x) => x > 0) ? v : null;
+    })(),
   };
 }
 
@@ -257,7 +263,46 @@ export const SCAN = {
   explode: 0.9,
   /** Точки сетки живут после прохода плоскости, с. */
   life: 0.9,
+  /**
+   * v11: «проявление» модели главы — плоскость скана снизу вверх, под ней
+   * полные материалы, над ней — облако точек габарита. Всегда при появлении
+   * модели в главе (и если она готова заранее), с.
+   */
+  reveal: 1.2,
+  /** v11: модель ещё не готова — облако точек сканируется по кругу: проход и пауза, с. */
+  loop: 1.8,
+  loopSweep: 1.3,
 } as const;
+
+/** Положение плоскости скана 0…1 в круговом проходе «облака точек» (модель не готова). */
+export function scanLoop(t: number): number {
+  if (!(t > 0)) return 0;
+  const k = t % SCAN.loop;
+  return k >= SCAN.loopSweep ? 1 : cubicBezier(0.3, 0, 0.1, 1, k / SCAN.loopSweep);
+}
+
+/**
+ * v11 (отзыв владельца: «сначала картинка, потом резко 3D»): что показывает
+ * глава при WebGL. Постера нет никогда: scan — облако точек / идёт проявление,
+ * ready — модель проявлена целиком, error — модели не будет (страница может
+ * показать постер как фолбэк).
+ */
+export type ChapterVisualState = import('../scene-api').ChapterVisualState;
+
+export function chapterVisualState(o: {
+  id: string | null;
+  failed: boolean;
+  ready: boolean;
+  /** Время проявления в этом заходе в главу, с (< 0 — не начиналось). */
+  revealT: number;
+  reduced: boolean;
+}): ChapterVisualState {
+  if (o.id === null) return 'ready';
+  if (o.failed) return 'error';
+  if (!o.ready) return 'scan';
+  if (o.reduced) return 'ready';
+  return o.revealT >= SCAN.reveal ? 'ready' : 'scan';
+}
 
 /**
  * Состояние прохода за время t (с) длительностью dur: положение плоскости

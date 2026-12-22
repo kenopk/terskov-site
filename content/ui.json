@@ -195,88 +195,10 @@
       "en": "Background: the site's own WebGL graphics, no third-party images."
     }
   },
-  "preloader": {
-    "status": {
-      "ru": "Загрузка сайта",
-      "en": "Loading site"
-    },
-    "boot1": {
-      "ru": "rst:0x1 (POWERON), boot: browser",
-      "en": "rst:0x1 (POWERON), boot: browser"
-    },
-    "boot2": {
-      "ru": "uart0: 115200 8N1",
-      "en": "uart0: 115200 8N1"
-    },
-    "boot": {
-      "ru": "boot: сайт, сборка {build}, язык {lang}",
-      "en": "boot: site build {build}, lang {lang}"
-    },
-    "fonts": {
-      "ru": "fonts: начертаний {faces} … ok",
-      "en": "fonts: {faces} faces … ok"
-    },
-    "content": {
-      "ru": "content: проектов {projects}, ru/en … ok",
-      "en": "content: {projects} projects, ru/en … ok"
-    },
-    "bg": {
-      "ru": "bg: {w}×{h} {fmt} … ok",
-      "en": "bg: {w}×{h} {fmt} … ok"
-    },
-    "bgEnv": {
-      "ru": "bg: окружение {preset} … ok",
-      "en": "bg: environment {preset} … ok"
-    },
-    "gl": {
-      "ru": "gl: WebGL2 … ok",
-      "en": "gl: WebGL2 … ok"
-    },
-    "glNo": {
-      "ru": "gl: нет WebGL2, статичный кадр",
-      "en": "gl: no WebGL2, static frame"
-    },
-    "model": {
-      "ru": "model: {kb} КБ … ok",
-      "en": "model: {kb} KB … ok"
-    },
-    "modelLate": {
-      "ru": "model: догружается в фоне",
-      "en": "model: loading in background"
-    },
-    "motion": {
-      "ru": "motion: режим {mode}",
-      "en": "motion: mode {mode}"
-    },
-    "motionSystem": {
-      "ru": "motion: режим soft (системная настройка)",
-      "en": "motion: mode soft (system setting)"
-    },
-    "motionUser": {
-      "ru": "motion: режим {mode} (выбор посетителя)",
-      "en": "motion: mode {mode} (visitor's choice)"
-    },
-    "ready": {
-      "ru": "app_main: запуск сцены",
-      "en": "app_main: starting scene"
-    }
-  },
   "motion": {
     "label": {
       "ru": "Анимации",
       "en": "Motion"
-    },
-    "hint": {
-      "ru": "Анимации уменьшены по настройке системы.",
-      "en": "Motion is reduced by your system setting."
-    },
-    "hintAction": {
-      "ru": "Включить полные",
-      "en": "Turn on full motion"
-    },
-    "hintClose": {
-      "ru": "Закрыть подсказку",
-      "en": "Close the hint"
     }
   },
   "pages": {
@@ -367,21 +289,9 @@
   },
   "showcase": {
     "_note": "Главы-витрины проектов на главной (docs/ux/showcase.md). Метки — моно-капс через CSS.",
-    "skip": {
-      "ru": "Пропустить проекты",
-      "en": "Skip projects"
-    },
     "view": {
       "ru": "Смотреть",
       "en": "View"
-    },
-    "explode": {
-      "ru": "Разобрать",
-      "en": "Take apart"
-    },
-    "assemble": {
-      "ru": "Собрать",
-      "en": "Reassemble"
     },
     "temporaryModel": {
       "ru": "условная модель",
@@ -403,99 +313,428 @@
       "ru": "Детали на модели",
       "en": "Parts on the model"
     },
-    "posterAssembled": {
-      "ru": "собрано",
-      "en": "assembled"
-    },
-    "posterExploded": {
-      "ru": "в разборе",
-      "en": "exploded view"
-    },
-    "indexHeading": {
-      "ru": "Все проекты коротко",
-      "en": "All projects at a glance"
-    },
-    "chapters": {
-      "ru": "Главы",
-      "en": "Chapters"
-    },
-    "explodeAria": {
-      "ru": "Разобрать модель на детали",
-      "en": "Take the model apart"
-    },
-    "assembleAria": {
-      "ru": "Собрать модель обратно",
-      "en": "Put the model back together"
-    },
     "repos": {
       "ru": "Репозитории: {n}",
       "en": "Repositories: {n}"
     }
   },
-  "preflight": {
-    "_note": "Прелоадер «Предполётная проверка» (motion system-v2.md S1): строки — реальные события загрузки.",
-    "title": {
-      "ru": "Предполётная проверка",
-      "en": "Pre-flight check"
+  "sheet": {
+    "_comment": "v3 «Чертёж» (docs/design/v3/spec.md): подписи граф, листов и таблиц",
+    "about": {
+      "ru": "О себе",
+      "en": "About"
     },
-    "fonts": {
-      "ru": "Шрифты",
-      "en": "Fonts"
-    },
-    "scene": {
-      "ru": "Сцена",
-      "en": "Scene"
-    },
-    "model": {
-      "ru": "Модель",
-      "en": "Model"
-    },
-    "background": {
-      "ru": "Фон",
-      "en": "Background"
-    },
-    "ok": {
-      "ru": "ОК",
-      "en": "OK"
-    },
-    "static": {
-      "ru": "кадр",
-      "en": "still"
-    },
-    "late": {
-      "ru": "в фоне",
-      "en": "later"
-    }
-  },
-  "rail": {
-    "_note": "Подписи рейки глав (копирайтер, docs/copy/showcase.json → ui.rail).",
-    "label": {
-      "ru": "Главы страницы",
-      "en": "Page chapters"
-    },
-    "hero": {
-      "ru": "Начало",
-      "en": "Start"
-    },
-    "ru70": {
-      "ru": "70 %",
-      "en": "70%"
-    },
-    "index": {
-      "ru": "Все 11 проектов",
-      "en": "All 11 projects"
-    },
-    "skills": {
-      "ru": "От 0 до 100",
-      "en": "0 to 100"
+    "education": {
+      "ru": "Образование",
+      "en": "Education"
     },
     "experience": {
       "ru": "Опыт",
       "en": "Experience"
     },
+    "projects": {
+      "ru": "Пет-проекты",
+      "en": "Pet projects"
+    },
     "contacts": {
       "ru": "Контакты",
       "en": "Contacts"
+    },
+    "sheet": {
+      "ru": "Лист",
+      "en": "Sheet"
+    },
+    "sheets": {
+      "ru": "Листов",
+      "en": "Sheets"
+    },
+    "sheetOf": {
+      "ru": "Лист {n} из {total}",
+      "en": "Sheet {n} of {total}"
+    },
+    "section": {
+      "ru": "Раздел",
+      "en": "Section"
+    },
+    "mail": {
+      "ru": "Почта",
+      "en": "Mail"
+    },
+    "telegram": {
+      "ru": "Telegram",
+      "en": "Telegram"
+    },
+    "resume": {
+      "ru": "Резюме",
+      "en": "Résumé"
+    },
+    "resumeRu": {
+      "ru": "Резюме PDF, RU",
+      "en": "Résumé PDF, RU"
+    },
+    "resumeEn": {
+      "ru": "Резюме PDF, EN",
+      "en": "Résumé PDF, EN"
+    },
+    "theme": {
+      "ru": "Тема",
+      "en": "Theme"
+    },
+    "themeDay": {
+      "ru": "День",
+      "en": "Day"
+    },
+    "themeNight": {
+      "ru": "Ночь",
+      "en": "Night"
+    },
+    "motion": {
+      "ru": "Движение",
+      "en": "Motion"
+    },
+    "motionOn": {
+      "ru": "включено",
+      "en": "on"
+    },
+    "motionOff": {
+      "ru": "выключено",
+      "en": "off"
+    },
+    "lang": {
+      "ru": "Язык",
+      "en": "Language"
+    },
+    "more": {
+      "ru": "Ещё",
+      "en": "More"
+    },
+    "moreLabel": {
+      "ru": "Ещё: резюме, тема, движение, язык, листы",
+      "en": "More: résumé, theme, motion, language, sheets"
+    },
+    "goto": {
+      "ru": "Перейти к листу",
+      "en": "Go to sheet"
+    },
+    "altimeter": {
+      "ru": "Высота камеры по листам",
+      "en": "Camera altitude by sheet"
+    },
+    "km": {
+      "ru": "км",
+      "en": "km"
+    },
+    "pos": {
+      "ru": "Поз.",
+      "en": "Pos."
+    },
+    "status": {
+      "ru": "Статус",
+      "en": "Status"
+    }
+  },
+  "about": {
+    "birth": {
+      "ru": "Дата рождения",
+      "en": "Date of birth"
+    },
+    "education": {
+      "ru": "Образование",
+      "en": "Education"
+    },
+    "scrollHint": {
+      "ru": "Прокрутите вниз: камера с дроном набирает высоту",
+      "en": "Scroll down: the camera climbs with the drone"
+    },
+    "specs": {
+      "ru": "Технические характеристики",
+      "en": "Specifications"
+    },
+    "item": {
+      "ru": "Характеристика",
+      "en": "Item"
+    },
+    "value": {
+      "ru": "Значение",
+      "en": "Value"
+    },
+    "seeDimension": {
+      "ru": "см. размер",
+      "en": "see dimension"
+    },
+    "still": {
+      "ru": "Статичный рендер модели дрона",
+      "en": "Static render of the drone model"
+    }
+  },
+  "education": {
+    "org": {
+      "ru": "Учреждение",
+      "en": "Institution"
+    },
+    "what": {
+      "ru": "Что получено",
+      "en": "Awarded"
+    },
+    "orgWhat": {
+      "ru": "Учреждение, что получено",
+      "en": "Institution, awarded"
+    },
+    "years": {
+      "ru": "Годы",
+      "en": "Years"
+    },
+    "album": {
+      "ru": "Документы",
+      "en": "Documents"
+    },
+    "open": {
+      "ru": "Открыть",
+      "en": "Open"
+    },
+    "hours": {
+      "ru": "{n} ч",
+      "en": "{n} h"
+    }
+  },
+  "viewer": {
+    "label": {
+      "ru": "Просмотр документа",
+      "en": "Document viewer"
+    },
+    "pos": {
+      "ru": "Поз.",
+      "en": "Pos."
+    },
+    "of": {
+      "ru": "{n} из {total}",
+      "en": "{n} of {total}"
+    },
+    "doc": {
+      "ru": "Документ",
+      "en": "Document"
+    },
+    "org": {
+      "ru": "Организация",
+      "en": "Organisation"
+    },
+    "period": {
+      "ru": "Период",
+      "en": "Period"
+    },
+    "hours": {
+      "ru": "Часов",
+      "en": "Hours"
+    },
+    "close": {
+      "ru": "Закрыть",
+      "en": "Close"
+    },
+    "prev": {
+      "ru": "Предыдущий документ",
+      "en": "Previous document"
+    },
+    "next": {
+      "ru": "Следующий документ",
+      "en": "Next document"
+    },
+    "page": {
+      "ru": "Стр. {n}",
+      "en": "Page {n}"
+    },
+    "pageOf": {
+      "ru": "Стр. {n} из {total}",
+      "en": "Page {n} of {total}"
+    },
+    "zoomFit": {
+      "ru": "Масштаб: по окну",
+      "en": "Scale: fit to window"
+    },
+    "zoomFull": {
+      "ru": "Масштаб: 1:1",
+      "en": "Scale: 1:1"
+    },
+    "hint": {
+      "ru": "Нажмите на скан для масштаба 1:1. Esc закрывает окно, стрелки листают документы",
+      "en": "Click the scan for 1:1 scale. Esc closes the window, the arrow keys switch documents"
+    },
+    "hintTouch": {
+      "ru": "Увеличение жестом",
+      "en": "Pinch to zoom"
+    },
+    "loading": {
+      "ru": "Загружается скан…",
+      "en": "Loading the scan…"
+    },
+    "error": {
+      "ru": "Скан не загрузился. Закройте окно и откройте документ ещё раз",
+      "en": "The scan did not load. Close the window and open the document again"
+    },
+    "originalLang": {
+      "ru": "название как в документе",
+      "en": "title as in the document"
+    }
+  },
+  "experience": {
+    "position": {
+      "ru": "Должность",
+      "en": "Position"
+    },
+    "period": {
+      "ru": "Период",
+      "en": "Period"
+    },
+    "chain": {
+      "ru": "Размерная цепь: длительность работы на каждой должности",
+      "en": "Dimension chain: time in each position"
+    },
+    "now": {
+      "ru": "сейчас",
+      "en": "now"
+    },
+    "years1": {
+      "ru": "год",
+      "en": "yr"
+    },
+    "years2": {
+      "ru": "года",
+      "en": "yr"
+    },
+    "years5": {
+      "ru": "лет",
+      "en": "yr"
+    },
+    "months": {
+      "ru": "мес.",
+      "en": "mo"
+    },
+    "monthNames": {
+      "ru": "январь,февраль,март,апрель,май,июнь,июль,август,сентябрь,октябрь,ноябрь,декабрь",
+      "en": "January,February,March,April,May,June,July,August,September,October,November,December"
+    },
+    "skill": {
+      "ru": "Навык",
+      "en": "Skill"
+    },
+    "skillText": {
+      "ru": "Чем владею",
+      "en": "What I know"
+    }
+  },
+  "projects": {
+    "note": {
+      "ru": "{n} моделей в 3D, все в разработке",
+      "en": "{n} models in 3D, all in progress"
+    },
+    "noteMixed": {
+      "ru": "{n} моделей в 3D",
+      "en": "{n} models in 3D"
+    },
+    "cells": {
+      "ru": "{n} из 10",
+      "en": "{n} of 10"
+    },
+    "cellsLabel": {
+      "ru": "Около {n} % компонентов на моих платах российские: {n} клеток из 10",
+      "en": "About {n}% of the components on my boards are made in Russia: {n} cells of 10"
+    },
+    "view": {
+      "ru": "Вид {letter}",
+      "en": "View {letter}"
+    },
+    "letters": {
+      "ru": "А,Б,В,Г,Д,Е,Ж,И,К,Л,М",
+      "en": "A,B,C,D,E,F,G,H,I,J,K"
+    },
+    "designation": {
+      "ru": "Обозначение",
+      "en": "Designation"
+    },
+    "name": {
+      "ru": "Наименование",
+      "en": "Name"
+    },
+    "node": {
+      "ru": "Узел {n}",
+      "en": "Node {n}"
+    },
+    "page": {
+      "ru": "Страница",
+      "en": "Page"
+    },
+    "pageLink": {
+      "ru": "Описание проекта",
+      "en": "Project description"
+    },
+    "caption": {
+      "ru": "Проект {n} из {total}. Модель поворачивается при прокрутке",
+      "en": "Project {n} of {total}. The model turns as you scroll"
+    },
+    "fallback": {
+      "ru": "Статичный рендер: 3D не запустилось на этом устройстве",
+      "en": "Static render: 3D did not start on this device"
+    },
+    "spec": {
+      "ru": "Спецификация всех проектов",
+      "en": "All projects"
+    },
+    "model3d": {
+      "ru": "Модель 3D",
+      "en": "3D model"
+    },
+    "model3dShort": {
+      "ru": "3D",
+      "en": "3D"
+    },
+    "description": {
+      "ru": "Описание",
+      "en": "Description"
+    },
+    "links": {
+      "ru": "Ссылки",
+      "en": "Links"
+    }
+  },
+  "contacts": {
+    "resumeNote": {
+      "ru": "Резюме в PDF на русском и английском есть в шапке и в штампе справа.",
+      "en": "My résumé in PDF, in Russian and English, is in the header and in the title block on the right."
+    },
+    "resumeNotePhone": {
+      "ru": "Резюме в PDF на русском и английском есть в шапке и в штампе ниже.",
+      "en": "My résumé in PDF, in Russian and English, is in the header and in the title block below."
+    },
+    "phoneNote": {
+      "ru": "Телефон на сайте не публикуется.",
+      "en": "The phone number is not published on this site."
+    },
+    "drawn": {
+      "ru": "Разраб.",
+      "en": "Drawn"
+    },
+    "date": {
+      "ru": "Дата",
+      "en": "Date"
+    },
+    "designation": {
+      "ru": "Обозначение",
+      "en": "Designation"
+    },
+    "name": {
+      "ru": "Наименование",
+      "en": "Name"
+    },
+    "siteKind": {
+      "ru": "Сайт-резюме",
+      "en": "Résumé website"
+    },
+    "city": {
+      "ru": "Санкт-Петербург, {year}",
+      "en": "Saint Petersburg, {year}"
+    },
+    "stamp": {
+      "ru": "Основная надпись: контакты",
+      "en": "Title block: contacts"
     }
   }
 }

@@ -1,83 +1,20 @@
 /**
- * Раскладка чипов дрона и подписей узлов (src/ui/place.ts): QA-3 П1-2, П2-3.
+ * Геометрия подписей поверх сцены (src/ui/place.ts): прилёт дрона, выноски и
+ * размерная линия листа 1 (spec v3 §6), подписи узлов в главах (QA-3 П2-3).
  * Запуск: npm run test:ui (node --experimental-strip-types).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inside, labelRect, layoutLabels, overlaps, placeChips, type Rect } from '../../src/ui/place.ts';
-
-const CHIPS = [
-  { w: 230, h: 30 },
-  { w: 210, h: 30 },
-  { w: 250, h: 30 },
-  { w: 150, h: 26 }, // «Модель временная»
-];
-
-function check(layout: ReturnType<typeof placeChips>, obstacles: Rect[], bounds: Rect, clear = 16) {
-  layout.forEach((p, i) => {
-    if (!p) return;
-    const r = { x: p.x, y: p.y, ...CHIPS[i]! };
-    assert.ok(inside(r, bounds), `чип ${i} за краем: ${JSON.stringify(r)}`);
-    for (const o of obstacles) assert.ok(!overlaps(r, o, clear), `чип ${i} на препятствии ${JSON.stringify(o)}`);
-  });
-  // Чипы не налезают друг на друга.
-  const rs = layout.flatMap((p, i) => (p ? [{ x: p.x, y: p.y, ...CHIPS[i]! }] : []));
-  for (let a = 0; a < rs.length; a++)
-    for (let b = a + 1; b < rs.length; b++) assert.ok(!overlaps(rs[a]!, rs[b]!), 'чипы налезают');
-}
-
-test('1920: случай из QA-3 (чипы стояли на «Александр»)', () => {
-  const name = { x: 90, y: 115, w: 781, h: 292 }; // h1 по getBoundingClientRect из отчёта
-  const plate = { x: 90, y: 430, w: 560, h: 300 };
-  const bounds = { x: 24, y: 105, w: 1872, h: 824 };
-  const layout = placeChips({
-    drone: { x: 793, y: 100, w: 980, h: 260 },
-    sizes: CHIPS,
-    hasNote: true,
-    obstacles: [name, plate],
-    bounds,
-    mode: 'column',
-  });
-  check(layout, [name, plate], bounds);
-  assert.ok(layout[3], 'пометка «модель временная» видна');
-  assert.ok(layout.filter(Boolean).length >= 2, 'хотя бы один чип и пометка');
-});
-
-test('нет места нигде — всё скрыто, а не поверх имени', () => {
-  const bounds = { x: 0, y: 0, w: 400, h: 300 };
-  const wall = { x: 0, y: 0, w: 400, h: 300 };
-  const layout = placeChips({
-    drone: { x: 100, y: 100, w: 100, h: 100 },
-    sizes: CHIPS,
-    hasNote: true,
-    obstacles: [wall],
-    bounds,
-    mode: 'column',
-  });
-  assert.deepEqual(layout, [null, null, null, null]);
-});
-
-test('все ширины 360…2560: чипы никогда не пересекают имя и плашку', () => {
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
-  let shownTotal = 0;
-  for (let k = 0; k < 3000; k++) {
-    const vw = 360 + Math.round(rnd() * 2200);
-    const vh = 560 + Math.round(rnd() * 900);
-    const top = 64 + rnd() * 40;
-    const bounds = { x: 16, y: top, w: vw - 32, h: vh - top - 16 };
-    const nameH = vh * (0.15 + rnd() * 0.25);
-    const name = { x: 16 + rnd() * 80, y: top + rnd() * 40, w: vw * (0.3 + rnd() * 0.5), h: nameH };
-    const plate = { x: name.x, y: name.y + nameH + 20, w: vw * 0.35, h: vh * 0.3 };
-    const dw = vw * (0.3 + rnd() * 0.5);
-    const drone = { x: vw * rnd() * 0.6, y: top + rnd() * vh * 0.6, w: dw, h: dw * 0.4 };
-    const mode = vw < 768 ? 'row' : 'column';
-    const layout = placeChips({ drone, sizes: CHIPS, hasNote: true, obstacles: [name, plate], bounds, mode });
-    check(layout, [name, plate], bounds);
-    shownTotal += layout.filter(Boolean).length;
-  }
-  assert.ok(shownTotal > 3000, `в большинстве случаев что-то показано (${shownTotal})`);
-});
+import {
+  arrived,
+  dimensionGeometry,
+  inside,
+  labelRect,
+  leaderDir,
+  leaderGeometry,
+  layoutLabels,
+  overlaps,
+} from '../../src/ui/place.ts';
 
 test('подписи узлов: тесная группа раздвигается, минимум 2 видимых, лишние — в список', () => {
   const bounds = { x: 0, y: 80, w: 1920, h: 873 };
@@ -109,4 +46,74 @@ test('подписи узлов: прошлое решение сохраняе�
   const prev = new Map([['a', { right: false, dy: 0 }]]);
   const { placed } = layoutLabels(labels, { obstacles: [], bounds, prev });
   assert.deepEqual(placed.get('a'), { right: false, dy: 0 });
+});
+
+test('лист 1: характеристики не показываются, пока влёт не закончен; гистерезис по hover', () => {
+  assert.equal(arrived(false, false, 1), false, 'влёт идёт — нет');
+  assert.equal(arrived(true, false, 1), false, 'влёт идёт — нет, даже если были');
+  assert.equal(arrived(false, true, 0.9), false, 'ещё не завис');
+  assert.equal(arrived(false, true, 0.95), true, 'завис — да');
+  assert.equal(arrived(true, true, 0.9), true, 'между порогами — прежнее решение');
+  assert.equal(arrived(true, true, 0.84), false, 'ушёл в маршевый полёт — нет');
+  // Последовательность влёта: hover растёт, introDone приходит в конце — показ один раз, без мигания.
+  let on = false;
+  let flips = 0;
+  const seq: [boolean, number][] = [
+    [false, 0.2],
+    [false, 0.7],
+    [false, 0.97],
+    [true, 0.96],
+    [true, 0.94],
+    [true, 0.96],
+    [true, 0.93],
+  ];
+  for (const [done, h] of seq) {
+    const next = arrived(on, done, h);
+    if (next !== on) flips++;
+    on = next;
+  }
+  assert.equal(on, true);
+  assert.equal(flips, 1, 'одно появление, без мигания на пороге');
+});
+
+test('выноска: точка → наклон 30–60° → полка; номер над полкой', () => {
+  const pt = { x: 600, y: 300 };
+  for (const dir of ['left', 'right'] as const) {
+    const g = leaderGeometry(pt, dir, { len: 56, angle: 50, shelf: 28 });
+    const dx = g.knee.x - pt.x;
+    const dy = pt.y - g.knee.y;
+    const angle = (Math.atan2(dy, Math.abs(dx)) * 180) / Math.PI;
+    assert.ok(angle >= 30 && angle <= 60, `угол ${angle}`);
+    assert.equal(g.knee.y, g.end.y, 'полка горизонтальна');
+    assert.equal(Math.abs(g.end.x - g.knee.x), 28);
+    assert.ok(dir === 'right' ? g.end.x > g.knee.x : g.end.x < g.knee.x, 'полка в сторону выноски');
+    assert.ok(g.text.y < g.knee.y, 'номер над полкой');
+  }
+  // Угол вне 30–60 приводится к границе (выноска не горизонтальна и не вертикальна).
+  const flat = leaderGeometry(pt, 'right', { angle: 5 });
+  assert.ok(pt.y - flat.knee.y > 0);
+});
+
+test('выноска: сторона — от центра дрона, одна на раскладку (не прыгает при покачивании)', () => {
+  const drone = { x: 500, y: 200, w: 600, h: 200 };
+  assert.equal(leaderDir({ x: 560, y: 260 }, drone), 'left');
+  assert.equal(leaderDir({ x: 1000, y: 260 }, drone), 'right');
+  // callouts.ts закрепляет сторону: точка у центра при сдвиге дрона ±40 px дала бы
+  // разные стороны — поэтому сторона выбирается один раз.
+  const near = { x: 801, y: 260 };
+  const sides = [-40, 0, 40].map((d) => leaderDir(near, { ...drone, x: drone.x + d }));
+  assert.ok(new Set(sides).size > 1, 'без закрепления сторона менялась бы');
+});
+
+test('размер размаха: по краям силуэта, ниже дрона, выносные за линию на 6 px', () => {
+  const drone = { x: 500, y: 200, w: 600, h: 200 };
+  const d = dimensionGeometry(drone, 260, 28);
+  assert.equal(d.a.x, 500);
+  assert.equal(d.b.x, 1100);
+  assert.equal(d.a.y, 428);
+  assert.equal(d.a.y, d.b.y, 'линия горизонтальна');
+  assert.equal(d.extA[0].y, 260, 'выносная от уровня крыла');
+  assert.equal(d.extA[1].y, d.a.y + 6);
+  assert.equal(d.text.x, 800);
+  assert.ok(d.text.y < d.a.y, 'подпись над линией');
 });

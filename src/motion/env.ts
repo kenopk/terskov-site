@@ -7,50 +7,16 @@
  * html[data-motion] и html[data-motion-source] до первой отрисовки.
  * Таблица движения — motion-tokens.json (импорт по ключам).
  */
-import {
-  easing,
-  duration,
-  delay,
-  stagger,
-  distance,
-  opacity,
-  text,
-  preloader,
-  hover,
-  blocks,
-  langSwitch,
-  scroll,
-  section,
-  mobile,
-  callouts,
-} from '../../motion-tokens.json';
+import { easing, langSwitch, scroll, mobile } from '../../motion-tokens.json';
 
-export const T = {
-  easing,
-  duration,
-  delay,
-  stagger,
-  distance,
-  opacity,
-  text,
-  preloader,
-  hover,
-  blocks,
-  langSwitch,
-  scroll,
-  section,
-  mobile,
-  callouts,
-};
-
-export type EaseName = keyof typeof easing;
+/** Таблица движения страницы (v3: только прокрутка, смена языка, кривые). */
+export const T = { easing, langSwitch, scroll, mobile };
 
 export type MotionMode = 'full' | 'soft';
 /** Откуда взят режим: параметр адреса, выбор пользователя, система, по умолчанию. */
 export type MotionSource = 'url' | 'user' | 'system' | 'default';
 
 export const MOTION_KEY = 'site.motion';
-export const MOTION_HINT_KEY = 'site.motionHint';
 const reducedMq = matchMedia('(prefers-reduced-motion: reduce)');
 const mobileMq = matchMedia(mobile.breakpoint);
 
@@ -101,7 +67,7 @@ export const motion = {
   get mode(): MotionMode {
     return state.mode;
   },
-  /** Откуда взят режим (для подсказки и строки прелоадера). */
+  /** Откуда взят режим (url, user, system, default). */
   get source(): MotionSource {
     return state.source;
   },
@@ -116,11 +82,7 @@ export const motion = {
   get mobile(): boolean {
     return mobileMq.matches;
   },
-  /** Множитель длительностей (телефон ×0,8). */
-  get k(): number {
-    return mobileMq.matches ? mobile.durationFactor : 1;
-  },
-  /** Выбор пользователя (кнопка «Анимации»): запоминается и главнее системы и ?motion. */
+  /** Выбор пользователя (кнопка «Движение»): запоминается и главнее системы и ?motion. */
   setMode(mode: MotionMode): void {
     userMode = mode;
     urlMode = null;

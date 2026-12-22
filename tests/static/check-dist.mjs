@@ -25,7 +25,7 @@
  *  weight     — страница до модели ≤ 1,5 МБ (сырые байты; gzip — для справки),
  *               модель (.glb/.gltf) ≤ 3 МБ
  */
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize, posix } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import {
@@ -334,6 +334,20 @@ for (const m of models) {
   const s = sz(m);
   if (s > 3 * MB) R.error('weight', `модель ${m}: ${fmtKB(s)} — больше 3 МБ`);
   else R.ok('weight', `модель ${m}: ${fmtKB(s)} ≤ 3 МБ`);
+  // Сцена грузит GLB без MeshoptDecoder (ТЗ v3, облегчение): такое сжатие не прочтётся.
+  if (/\.glb$/i.test(m) && glbExtensions(join(DIST, m)).includes('EXT_meshopt_compression'))
+    R.error('weight', `модель ${m}: EXT_meshopt_compression — в сцене нет декодера (src/scene/model.ts)`);
+}
+
+/** extensionsUsed из JSON-чанка GLB (заголовок 12 байт, длина чанка — байты 12…15). */
+function glbExtensions(/** @type {string} */ path) {
+  try {
+    const b = readFileSync(path);
+    const json = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8'));
+    return Array.isArray(json.extensionsUsed) ? json.extensionsUsed : [];
+  } catch {
+    return [];
+  }
 }
 const bigJs = js.filter((x) => sz(x) > 300 * 1024);
 for (const b of bigJs) R.warn('weight', `крупный чанк ${b}: ${fmtKB(sz(b))} (gzip ${fmtKB(gz(b))})`);

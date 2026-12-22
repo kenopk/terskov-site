@@ -1,22 +1,18 @@
-import { html, type SafeHtml } from '../html';
+import { html, raw, type SafeHtml } from '../html';
 import { fmt, ta, tx, type Ctx } from '../context';
-import { media } from '../layout';
+import { media, pageHrefs } from '../layout';
 import type { Project } from '../../content/load';
 import type { ShowcaseProject } from '../../scene-api';
 
 /**
- * Главы-витрины проектов (docs/ux/showcase.md §1.2, §1.6, §2, §3).
+ * Лист 4 «Пет-проекты» (spec §10): главы-виды и спецификация всех проектов.
  *
- * Каждая глава — <article> длиной 130vh с закреплённым кадром (sticky 100svh):
- * в центре — 3D-модель сцены (scene-api v5: showProject / scene:hotspots), до её
- * загрузки, без WebGL и в мягком режиме — постеры «собрано / в разборе»
- * (assets/models/projects/preview/*.webp, собственные рендеры команды). Текст
- * главы — внизу слева: метка [ 02 / 07 ], название (h3), одна строка, статус,
- * кнопка репозитория. Подписи узлов — DOM-список: со сценой стоят у якорей
- * модели, без неё — по углам кадра («зрение дрона»).
+ * Глава — <article> 170svh с закреплённым кадром (sticky на весь экран, отступ под
+ * шапку внутри): слева рамка вида (окно в сцену: модель только 3D, scene-api v5/v7),
+ * в углу графа «Вид Г», через центр — штрихпунктирная ось; справа таблица проекта.
+ * Выноски к узлам — после scene:chapter-visual { state: 'ready' } (src/ui/showcase.ts).
+ * Постер — только запасной вариант: без WebGL, без JS, при 'error' и scene:lost.
  */
-
-const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Только главы с моделью (featured + showcase + запись в manifest). */
 export const chapterProjects = (projects: Project[]) =>
@@ -39,49 +35,24 @@ export function showcaseData(ctx: Ctx, projects: Project[]): ShowcaseProject[] {
   }));
 }
 
-/** Стрелка «↗» — только CSS (::after), вне доступного имени ссылки (QA П3-3 → П3-2). */
-function repoActions(ctx: Ctx, p: Project): SafeHtml {
-  const { ui } = ctx.content;
-  const S = ui.showcase;
-  const newTab = tx(ctx, ui.buttons.opensInNewTab);
-  const repos = p.links.filter((l) => l.kind === 'repo');
-  if (!repos.length) return html`<span class="chapter__soon">${tx(ctx, S.repoSoon)}</span>`;
-  if (repos.length === 1) {
-    const r = repos[0]!;
-    return html`<a
-      class="btn btn--glass chapter__repo"
-      href="${r.url}"
-      target="_blank"
-      rel="noopener noreferrer"
-      data-magnetic
-      data-arrow
-      >${tx(ctx, S.repo)}<span class="visually-hidden"> ${r.label} (${newTab})</span></a
-    >`;
-  }
-  return html`<details class="chapter__repos">
-    <summary class="btn btn--glass">${tx(ctx, fmt(S.repos, { n: repos.length }))}</summary>
-    <ul class="chapter__repos-list" role="list">
-      ${repos.map(
-        (r) =>
-          html`<li>
-            <a href="${r.url}" target="_blank" rel="noopener noreferrer" data-arrow
-              >${r.label}<span class="visually-hidden"> (${newTab})</span></a
-            >
-          </li>`,
-      )}
-    </ul>
-  </details>`;
+/** Буква вида по номеру главы: А, Б, В… (EN — A, B, C…). */
+export function viewLetter(ctx: Ctx, i: number) {
+  const L = ctx.content.ui.projects.letters;
+  return { ru: L.ru.split(',')[i] ?? String(i + 1), en: L.en.split(',')[i] ?? String(i + 1) };
 }
+
+/** Ссылка на описание проекта на странице «Все проекты». */
+const projectHref = (ctx: Ctx, p: Project) =>
+  ta(ctx, { href: pageHrefs(ctx, 'projects', `#pc-${p.slug}`) });
 
 function chapter(ctx: Ctx, p: Project, i: number, total: number): SafeHtml {
   const { ui } = ctx.content;
-  const S = ui.showcase;
+  const P = ui.projects;
   const ch = p.chapter!;
   const id = `project-${p.slug}`;
   const titleId = `${id}-title`;
   const alt = ch.alt ?? p.title;
-  // Постеры 3:2 (1200×800 или 900×600): атрибуты задают пропорцию против сдвига вёрстки.
-  const [w, h] = [1200, 800];
+  const letter = viewLetter(ctx, i);
   return html`<article
     class="chapter"
     id="${id}"
@@ -90,109 +61,83 @@ function chapter(ctx: Ctx, p: Project, i: number, total: number): SafeHtml {
     style="--chapter-i: ${String(i)}"
   >
     <div class="chapter__frame" data-chapter-frame>
-      <figure
-        class="chapter__visual"
-        data-chapter-visual
-        data-scene-showcase
-        data-state="assembled"
-      >
+      <figure class="view" data-chapter-visual data-draw="table">
+        <div class="view__zone" data-scene-showcase></div>
+        <p class="view__label" aria-hidden="true">
+          ${tx(ctx, fmt(P.view, { letter: '' }))}${tx(ctx, letter)}
+        </p>
+        <span class="view__axis" aria-hidden="true"></span>
         <div class="chapter__posters" data-chapter-posters>
           <img
-            class="chapter__poster chapter__poster--assembled"
+            class="chapter__poster"
             src="${media(ctx, ch.poster.assembled)}"
             ${ta(ctx, { alt })}
-            width="${String(w)}"
-            height="${String(h)}"
+            width="1200"
+            height="800"
             loading="lazy"
             decoding="async"
           />
-          ${
-            ch.poster.exploded
-              ? html`<img
-                  class="chapter__poster chapter__poster--exploded"
-                  src="${media(ctx, ch.poster.exploded)}"
-                  alt=""
-                  width="${String(w)}"
-                  height="${String(h)}"
-                  loading="lazy"
-                  decoding="async"
-                />`
-              : null
-          }
         </div>
-        <span class="chapter__corners" aria-hidden="true"></span>
-        ${
-          ch.temporary
-            ? html`<figcaption class="chapter__badge">
-                <span aria-hidden="true">[ </span>${tx(ctx, S.temporaryModel)}<span
-                  aria-hidden="true"
-                >
-                  ]</span
-                >
-              </figcaption>`
-            : null
-        }
-      </figure>
-      ${
-        ch.hotspots.length
-          ? html`<ul class="chapter__hotspots" data-hotspots aria-hidden="true">
-              ${ch.hotspots.map(
-                (hs, k) =>
-                  html`<li class="hotspot" data-hotspot="${hs.id}" style="--k: ${String(k)}">
-                    <span class="hotspot__ring" aria-hidden="true"></span
-                    ><span class="hotspot__label">${tx(ctx, hs.label)}</span>
-                  </li>`,
-              )}
-            </ul>`
-          : null
-      }
-      <div class="chapter__text plate" data-env-plate>
-        <p class="chapter__index">
-          <span aria-hidden="true">[ ${pad(i + 1)} / ${pad(total)} ]</span
-          ><span class="visually-hidden">${tx(ctx, fmt(S.chapterCount, { n: i + 1, total }))}</span>
-        </p>
-        <h3 class="chapter__title" id="${titleId}">${tx(ctx, p.title)}</h3>
-        <p class="chapter__tagline">${tx(ctx, ch.tagline)}</p>
+        <figcaption class="view__fallback note">${tx(ctx, P.fallback)}</figcaption>
         ${
           ch.hotspots.length
-            ? html`<ul
-                class="chapter__parts"
-                data-parts
-                role="list"
-                ${ta(ctx, { 'aria-label': S.hotspots })}
-              >
+            ? html`<ul class="chapter__hotspots" data-hotspots aria-hidden="true">
                 ${ch.hotspots.map(
-                  (hs) =>
-                    html`<li class="chapter__part" data-part="${hs.id}">${tx(ctx, hs.label)}</li>`,
+                  (hs, k) =>
+                    html`<li class="hotspot" data-hotspot="${hs.id}" style="--k: ${String(k)}">
+                      <span class="hotspot__dot"></span><span class="hotspot__line"></span
+                      ><span class="hotspot__label">${String(k + 1)}</span>
+                    </li>`,
                 )}
               </ul>`
             : null
         }
-        <div class="chapter__meta">
-          <p class="chapter__status" data-status="${p.status}">
-            <i class="chapter__mark" aria-hidden="true"></i>${tx(ctx, ui.status[p.status])}
-          </p>
-          ${repoActions(ctx, p)}
-          ${
-            ch.poster.exploded
-              ? html`<button
-                  class="btn btn--ghost chapter__explode"
-                  type="button"
-                  aria-pressed="false"
-                  data-explode
+      </figure>
+      <div class="view-table chapter__text" data-draw="table">
+        <table class="table">
+          <tbody>
+            <tr class="view-table__head">
+              <th scope="row">${tx(ctx, P.designation)}</th>
+              <td><h3 class="view-table__title" id="${titleId}">${tx(ctx, p.title)}</h3></td>
+            </tr>
+            <tr>
+              <th scope="row">${tx(ctx, P.name)}</th>
+              <td>${tx(ctx, ch.tagline)}</td>
+            </tr>
+            <tr>
+              <th scope="row">${tx(ctx, ui.sheet.status)}</th>
+              <td data-status="${p.status}">${tx(ctx, ui.status[p.status])}</td>
+            </tr>
+            ${ch.hotspots.map(
+              (hs, k) =>
+                html`<tr data-part="${hs.id}">
+                  <th scope="row">
+                    <span class="view-table__pos draft-num" aria-hidden="true"
+                      >${String(k + 1)}</span
+                    >${tx(ctx, fmt(P.node, { n: k + 1 }))}
+                  </th>
+                  <td>${tx(ctx, hs.label)}</td>
+                </tr>`,
+            )}
+            <tr>
+              <th scope="row">${tx(ctx, P.page)}</th>
+              <td>
+                <a class="link" ${projectHref(ctx, p)}
+                  >${tx(ctx, P.pageLink)}<span class="visually-hidden"
+                    >: ${tx(ctx, p.title)}</span
+                  ></a
                 >
-                  <span class="chapter__explode-on">${tx(ctx, S.explode)}</span
-                  ><span class="chapter__explode-off">${tx(ctx, S.assemble)}</span>
-                </button>`
-              : null
-          }
-        </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="view-table__caption draft">${tx(ctx, fmt(P.caption, { n: i + 1, total }))}</p>
       </div>
     </div>
   </article>`;
 }
 
-/** 7 глав подряд + «Пропустить проекты» в начале. */
+/** Главы подряд. */
 export function chapters(ctx: Ctx, projects: Project[]): SafeHtml {
   const list = chapterProjects(projects);
   if (!list.length) return html``;
@@ -201,67 +146,52 @@ export function chapters(ctx: Ctx, projects: Project[]): SafeHtml {
   </div>`;
 }
 
-/** Ссылка «Пропустить проекты ↓» (видна при фокусе и как мелкая кнопка у заголовка). */
-export function skipProjects(ctx: Ctx): SafeHtml {
-  return html`<a class="skip-chapters" href="#projects-index"
-    >${tx(ctx, ctx.content.ui.showcase.skip)} <span aria-hidden="true">↓</span></a
-  >`;
-}
-
-export interface RailItem {
-  href: string;
-  label: SafeHtml;
-  target: string;
-  kind: 'section' | 'chapter';
-}
-
 /**
- * Рейка глав — «высотомер» (showcase.md §2, гибрид: рейка-высотомер из А):
- * ссылки-якоря работают без JS; активную отмечает src/ui/rail.ts (aria-current).
- * Видна от 1024 px; на телефоне те же пункты — в меню «Главы» (шапка).
+ * Спецификация всех проектов (spec §10): «Поз. | Наименование | Модель 3D | Статус»;
+ * «вид А…Ж» у глав, «—» у остальных; строка текущей главы подсвечена (src/ui/showcase.ts,
+ * класс is-current). Строка — ссылка на описание проекта (вся строка нажимается).
  */
-export function rail(ctx: Ctx, items: RailItem[]): SafeHtml {
-  return html`<nav class="rail" data-rail ${ta(ctx, { 'aria-label': ctx.content.ui.rail.label })}>
-    <p class="rail__count" aria-hidden="true">
-      <span class="rail__now" data-rail-now>01</span
-      ><span class="rail__total"> / ${pad(items.length)}</span>
-    </p>
-    <ol class="rail__list" role="list">
-      ${items.map(
-        (it, i) =>
-          html`<li class="rail__item rail__item--${it.kind}">
-            <a class="rail__link" href="${it.href}" data-rail-target="${it.target}"
-              ><span class="rail__num" aria-hidden="true">${pad(i + 1)}</span
-              ><span class="rail__label">${it.label}</span></a
-            >
-          </li>`,
-      )}
-    </ol>
-    <span class="rail__track" aria-hidden="true"><span class="rail__fill"></span></span>
-  </nav>`;
-}
-
-/** Пункты рейки главной: старт, 70 %, 7 глав, индекс, навыки, опыт, контакты. */
-export function railItems(ctx: Ctx, projects: Project[]): RailItem[] {
-  const { site, ui } = ctx.content;
-  const R = ui.rail;
-  const items: RailItem[] = [];
-  for (const id of site.layout.order) {
-    if (id === 'projects') {
-      for (const p of chapterProjects(projects))
-        items.push({
-          href: `#project-${p.slug}`,
-          label: tx(ctx, p.chapter.shortTitle),
-          target: `project-${p.slug}`,
-          kind: 'chapter',
-        });
-      items.push({
-        href: '#projects-index',
-        label: tx(ctx, R.index),
-        target: 'projects-index',
-        kind: 'section',
-      });
-    } else items.push({ href: `#${id}`, label: tx(ctx, R[id]), target: id, kind: 'section' });
-  }
-  return items;
+export function specTable(ctx: Ctx, all: Project[], featured: Project[]): SafeHtml {
+  const { ui } = ctx.content;
+  const P = ui.projects;
+  const views = new Map(chapterProjects(featured).map((p, i) => [p.slug, i]));
+  return html`<div class="spec-wrap" id="projects-index" tabindex="-1">
+    <table class="table spec" data-draw="table">
+      <caption class="visually-hidden">
+        ${tx(ctx, P.spec)}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col" class="col-pos">${tx(ctx, ui.sheet.pos)}</th>
+          <th scope="col">${tx(ctx, P.name)}</th>
+          <th scope="col" class="spec__model">
+            <span class="when-wide">${tx(ctx, P.model3d)}</span
+            ><span class="when-narrow" aria-hidden="true">${tx(ctx, P.model3dShort)}</span>
+          </th>
+          <th scope="col" class="spec__status">${tx(ctx, ui.sheet.status)}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${all.map((p, i) => {
+          const v = views.get(p.slug);
+          return html`<tr class="spec__row" data-spec-row="${p.slug}">
+            <td class="col-pos draft-num">${String(i + 1)}</td>
+            <td>
+              <a class="spec__link" ${projectHref(ctx, p)}>${tx(ctx, p.title)}</a>
+            </td>
+            <td class="spec__model draft">
+              ${
+                v === undefined
+                  ? raw('—')
+                  : html`<a class="spec__view" href="#project-${p.slug}"
+                      >${tx(ctx, fmt(P.view, { letter: '' }))}${tx(ctx, viewLetter(ctx, v))}</a
+                    >`
+              }
+            </td>
+            <td class="spec__status">${tx(ctx, ui.status[p.status])}</td>
+          </tr>`;
+        })}
+      </tbody>
+    </table>
+  </div>`;
 }

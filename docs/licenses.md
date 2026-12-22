@@ -36,6 +36,8 @@
 | Фото «Top of Atmosphere» (ISS013-E-54329), 3027×2010 — меньше требования ТЗ ≥3840×2160 | NASA Earth Observatory / Expedition 13 | Public domain (PD-USGov) | https://commons.wikimedia.org/wiki/File:Top_of_Atmosphere.jpg | кандидат (только второстепенно) |
 | Шрифт Geist (кириллица есть, VF 100–900) | The Geist Project Authors (Vercel) | SIL OFL 1.1 | https://fontsource.org/fonts/geist/about | кандидат (замечен у Mecha, Artis) |
 | Шрифт Geist Mono (кириллица есть, VF 100–900) | The Geist Project Authors (Vercel) | SIL OFL 1.1 | https://fontsource.org/fonts/geist-mono/about | кандидат (моно-метки; замечен у Exosat, indx, Artis) |
+| Шрифт Jura 400 (кириллица + латиница), `assets/fonts/jura/` | © 2019 The Jura Project Authors (https://github.com/ossobuffo/jura) | SIL OFL 1.1, Reserved Font Name нет; текст — `assets/fonts/jura/OFL.txt` | npm `@fontsource/jura` 5.3.1 (файлы woff2 без изменений) | подтверждён (v3, чертёжный слой вместо OpenGost Type B, UI/UX 2026-12-22) |
+| Шрифт IBM Plex Sans, переменный wght 100–700 / wdth 75–100 (используется как IBM Plex Sans Condensed, wdth 75), `assets/fonts/ibm-plex-sans-condensed/` | © 2019 IBM Corp. | SIL OFL 1.1, Reserved Font Name в LICENSE пакета не объявлен; текст — `assets/fonts/ibm-plex-sans-condensed/OFL.txt` | npm `@fontsource-variable/ibm-plex-sans` 5.3.1 (woff2 cyrillic/latin, normal/italic без изменений) | подтверждён (v3, текст; в `@fontsource/ibm-plex-sans-condensed` 5.3.1 нет основной кириллицы) |
 
 Примечание 2026-12-19: фото «Bliss» по решению владельца уходит из фона (plan.md, «Новое направление после КТ2»); строка выше оставлена для истории.
 
@@ -48,3 +50,5 @@
 - Dji Tello, DJI Inspire 2, ANAFI Parrot, RC Quadcopter — товарные знаки и/или NC/ND лицензии.
 
 Версия OFL (1.1) указана по общему правилу Google Fonts. Сверить с `OFL.txt` каждого семейства при скачивании.
+
+Примечание 2026-12-22 (UI/UX, v3): OpenGost Type B (OFL 1.1 по данным openSUSE и online-fonts) **не используется**: официальный репозиторий восстановленного проекта codeberg.org/nadevko/opengostfonts недоступен из сети среды, файл и LICENSE (в т. ч. Reserved Font Name) проверить нельзя. «GOST type B» АСКОН встраивать нельзя (лицензия КОМПАС). Замена — Jura (строка выше). Временные пакеты скачаны `npm pack` в /tmp, package.json не менялся.

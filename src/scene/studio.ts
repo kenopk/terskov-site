@@ -64,6 +64,12 @@ export interface ScanUniforms {
    */
   uRimColor: { value: Color };
   uRimStrength: { value: number };
+  /**
+   * v11: «проявление» — 1, пока плоскость скана идёт по модели: выше плоскости
+   * фрагменты модели отбрасываются (там облако точек proxy.ts), ниже — полные
+   * материалы. 0 — модель целиком (ветка по uniform, без перекомпиляции).
+   */
+  uReveal: { value: number };
 }
 
 /** design-tokens.json → lidar: цвет #8FD3FF × 1,6, ядро #EAF2FA. */
@@ -78,6 +84,7 @@ export function makeScanUniforms(color = '#8FD3FF', core = '#EAF2FA'): ScanUnifo
     uScanGrid: { value: 40 },
     uRimColor: { value: new Color('#9FD8FF') },
     uRimStrength: { value: 0.55 },
+    uReveal: { value: 0 },
   };
 }
 
@@ -92,8 +99,11 @@ uniform vec3 uScanCore;
 uniform float uScanGrid;
 uniform vec3 uRimColor;
 uniform float uRimStrength;
+uniform float uReveal;
 `;
 const SCAN_FRAG = `
+  // Проявление (v11): над плоскостью скана модели ещё нет — там облако точек.
+  if (uReveal > 0.5 && dot(vScanW, uScanAxis) > uScanPos) discard;
   {
     // Rim по силуэту: 1 − |N·V|, степень 3; сильнее у тёмных материалов.
     vec3 rimV = normalize(vViewPosition);
@@ -135,7 +145,7 @@ export function patchScan(material: Material, u: ScanUniforms): boolean {
       '#include <emissivemap_fragment>\n' + SCAN_FRAG,
     );
   };
-  m.customProgramCacheKey = () => 'scan-v2';
+  m.customProgramCacheKey = () => 'scan-v3';
   m.needsUpdate = true;
   return true;
 }
@@ -451,6 +461,8 @@ export interface Studio {
   /** Отражения: «тёмная студия» с двумя софтбоксами → PMREM (лениво, при первом показе). */
   ensureEnv(renderer: WebGLRenderer): void;
   setModel(m: PreparedModel | null): void;
+  /** v11: второй объект на вертушке поверх модели (облако точек при проявлении); null — нет. */
+  setOverlay(o: Object3D | null): void;
   /** Поставить модель по фазе: центр зоны в системе камеры и дистанция для радиуса 1. */
   pose(
     m: PreparedModel,
@@ -556,6 +568,7 @@ export function createStudio(fovDeg = 30): Studio {
   const scan = makeScanUniforms();
   let envTex: Texture | null = null;
   let current: PreparedModel | null = null;
+  let overlay: Object3D | null = null;
   const tmp = new Vector3();
   const axis = new Vector3();
 
@@ -586,6 +599,12 @@ export function createStudio(fovDeg = 30): Studio {
       if (current) turntable.remove(current.root);
       current = m;
       if (m) turntable.add(m.root);
+    },
+    setOverlay(o) {
+      if (overlay === o) return;
+      if (overlay) turntable.remove(overlay);
+      overlay = o;
+      if (o) turntable.add(o);
     },
     pose(m, phase, place, zone, extraYawDeg = 0, scanFrame) {
       // Масштаб «камеры»: собранная модель крупнее, при раскрытии кадр отъезжает.
@@ -630,6 +649,8 @@ export function createStudio(fovDeg = 30): Studio {
     dispose() {
       if (current) turntable.remove(current.root);
       current = null;
+      if (overlay) turntable.remove(overlay);
+      overlay = null;
       envTex?.dispose();
       shadowTex.dispose();
       shadow.geometry.dispose();

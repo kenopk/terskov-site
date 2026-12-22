@@ -69,6 +69,12 @@ export interface WarmQueueOptions {
    * лишь ставит шаг первым и планирует его без ожидания простоя.
    */
   strictQuiet?: boolean;
+  /**
+   * v11: порядок несрочных шагов — меньше раньше (расстояние главы от текущей
+   * вперёд): компиляция ближней модели не ждёт разбора дальних. Без него — по
+   * очереди постановки.
+   */
+  rank?(id: string): number;
 }
 
 /**
@@ -142,6 +148,16 @@ export class WarmQueue {
         return;
       }
       job = keep[0] as WarmJob;
+      if (this.o.rank) {
+        let best = this.o.rank(job.id);
+        for (const j of keep) {
+          const r = this.o.rank(j.id);
+          if (r < best) {
+            best = r;
+            job = j;
+          }
+        }
+      }
     }
     const picked = job;
     this.jobs = keep.filter((j) => j !== picked);

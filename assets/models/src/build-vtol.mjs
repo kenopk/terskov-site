@@ -4,6 +4,10 @@
  *
  *   node assets/models/src/build-vtol.mjs            # собрать drone.glb
  *   node assets/models/src/build-vtol.mjs --out x.glb
+ *   node assets/models/src/build-vtol.mjs --raw      # без упаковки (float32, matrix)
+ *
+ * По умолчанию результат упаковывается ./pack-glb.mjs (matrix → TRS +
+ * KHR_mesh_quantization): ≈ 1027 → 706 КиБ, сцена читает без декодеров.
  *
  * Модель — собственная разработка команды сайта по заказу владельца
  * (без сторонних файлов, марок, надписей и логотипов). Размеры условные
@@ -29,6 +33,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packGLB } from './pack-glb.mjs';
 import {
   BufferGeometry,
   Float32BufferAttribute,
@@ -1111,9 +1116,10 @@ scene.updateMatrixWorld(true);
 
 const { tris, per } = countTriangles(scene);
 const exporter = new GLTFExporter();
-const glb = await exporter.parseAsync(scene, { binary: true, onlyVisible: true });
+const raw = await exporter.parseAsync(scene, { binary: true, onlyVisible: true });
+const glb = process.argv.includes('--raw') ? Buffer.from(raw) : packGLB(Buffer.from(raw)).glb;
 mkdirSync(dirname(OUT), { recursive: true });
-writeFileSync(OUT, Buffer.from(glb));
+writeFileSync(OUT, glb);
 
 if (!process.argv.includes('--quiet')) {
   const top = per.sort((a, b) => b[1] - a[1]).slice(0, 8);

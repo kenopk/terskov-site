@@ -33,6 +33,7 @@ import {
   type Atmosphere,
   type PresetDef,
   type PresetId,
+  type SkyTheme,
 } from './presets.ts';
 import { encodeSrgb, skyUniforms } from './sky-model.ts';
 import { featureDefines, makeSkyUniforms, writeSky, type U } from './uniforms.ts';
@@ -86,6 +87,11 @@ export interface EnvironmentOptions {
   ease?: (t: number) => number;
   /** Профиль качества машины (src/scene/perf.ts); по умолчанию mid. */
   quality?: Quality;
+  /**
+   * v13: тема страницы (html[data-theme]) — время суток неба одно на всю страницу
+   * (presets.ts → themes). null — время суток по секциям (как до ТЗ v3).
+   */
+  theme?: SkyTheme | null;
 }
 
 /** Дрон на экране для пресета flow: центр и радиус силуэта, CSS px; скорость, ширин экрана/с. */
@@ -108,6 +114,8 @@ export interface EnvironmentHandle {
   lightingAt(u?: number): DroneLighting;
   /** Сменить пресет без пересоздания холста (кроссфейд 0,5 с). */
   setPreset(id: string): void;
+  /** v13: тема страницы — дневное или ночное небо при той же высоте; null — по секциям. */
+  setTheme(theme: SkyTheme | null): void;
   /** Ведущая координата секций снаружи (null — своя, по прокрутке). */
   setSectionCoordinate(u: number | null): void;
   /** Положение дрона для линий тока (пресет flow); null — дрона нет (поток без тела). */
@@ -207,8 +215,12 @@ function particleGeometry(count: number): BufferGeometry {
 }
 
 const DEG = Math.PI / 180;
-/** Под текстом: множители звёзд и лучей (design-tokens.json → scene.textMask). */
-const TEXT_MASK = { stars: 0, rays: 0.25 };
+/**
+ * Под текстом: множители звёзд и лучей (design-tokens.json → scene.textMask).
+ * Лучи ×0,6 (было ×0,25): по замечанию владельца 21.12 лучи проходят за именем,
+ * а не обрываются; маска мягкая (glsl.ts → shadeSky) и гаснет вместе с именем.
+ */
+const TEXT_MASK = { stars: 0, rays: 0.6 };
 const damp = (a: number, b: number, tau: number, dt: number) =>
   tau <= 0 ? b : b + (a - b) * Math.exp(-dt / tau);
 
@@ -232,7 +244,8 @@ export function initEnvironment(
   /** Высокое окно (высота > ширины): поправки portrait пресета (горизонт ниже). */
   let portrait = window.innerHeight > window.innerWidth;
   const ids = sections.map((s) => s.id);
-  let list = sectionAtmospheres(def, ids, portrait);
+  let theme: SkyTheme | null = opts.theme ?? null;
+  let list = sectionAtmospheres(def, ids, portrait, theme);
 
   const renderer = new WebGLRenderer({
     antialias: false,
@@ -496,7 +509,7 @@ export function initEnvironment(
     textDoc = null;
     if (height > width !== portrait) {
       portrait = height > width;
-      list = sectionAtmospheres(def, ids, portrait);
+      list = sectionAtmospheres(def, ids, portrait, theme);
     }
     const sy = window.scrollY;
     centers = sections.map((s) => {
@@ -675,6 +688,8 @@ export function initEnvironment(
   let textMissAt = -1e9;
   const TEXT_READ_MS = 400;
   const bufSize = new Vector2();
+  const nameEl =
+    typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('.hero__name');
   function writeTextMask(): void {
     const u = uniforms.uTextRect?.value as Vector4 | undefined;
     if (!u) return;
@@ -706,7 +721,15 @@ export function initEnvironment(
     const sy = bufSize.y / height;
     // DOM: верх = y0; буфер: y снизу.
     u.set(textRect.x * sx, (height - textRect.w) * sy, textRect.z * sx, (height - textRect.y) * sy);
-    (uniforms.uTextMask?.value as Vector2 | undefined)?.set(TEXT_MASK.stars, TEXT_MASK.rays);
+    // Имя уходит вверх и гаснет при прокрутке героя (src/motion/parallax.ts), а коробка
+    // [data-env-text] стоит на месте: маска ослабевает вместе с именем, иначе на небе
+    // остаётся «пустой» прямоугольник без лучей. Чтение inline-стиля — без раскладки.
+    const op = nameEl?.style.opacity ? parseFloat(nameEl.style.opacity) : 1;
+    const a = Number.isFinite(op) ? Math.min(1, Math.max(0, op)) : 1;
+    (uniforms.uTextMask?.value as Vector2 | undefined)?.set(
+      1 - (1 - TEXT_MASK.stars) * a,
+      1 - (1 - TEXT_MASK.rays) * a,
+    );
   }
 
   /** Uniform-ы пресета flow: цвета атмосферы (в sRGB, как в эталоне Б), дрон, маски текста. */
@@ -845,6 +868,14 @@ export function initEnvironment(
     lightingAt(u) {
       return droneLighting(def, atmosphereAt(list, u ?? uSmooth));
     },
+    setTheme(next) {
+      if (next === theme) return;
+      theme = next;
+      list = sectionAtmospheres(def, ids, portrait, theme);
+      lastNotifyU = -1;
+      needsRender = true;
+      request();
+    },
     setPreset(id) {
       const next = readEnvironmentConfig(opts.rawEnv, id);
       if (!next.def || next.def.id === def.id) return;
@@ -857,7 +888,7 @@ export function initEnvironment(
       window.setTimeout(() => {
         if (destroyed || !cfg.def) return;
         def = cfg.def;
-        list = sectionAtmospheres(def, ids, portrait);
+        list = sectionAtmospheres(def, ids, portrait, theme);
         gov = makeGov();
         scale = gov.value;
         applyScale();

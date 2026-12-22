@@ -204,9 +204,15 @@ float gridLine(float coord, float fw, float widthPx) {
 vec3 shadeSky(vec3 dir) {
   vec3 col = skyBase(dir, false);
   // Под текстом (имя, data-env-text) — без звёзд, лучи слабее (контраст имени, дизайнер Б).
+  // Маска мягкая: расстояние до прямоугольника имени со скруглением и растушёвкой
+  // на высоту строки (было ±6 px буфера — на экране читалась резкая прямоугольная
+  // граница, лучи обрывались по ней; замечание владельца 21.12).
   vec2 fc = gl_FragCoord.xy;
-  vec2 inR = smoothstep(uTextRect.xy - 6.0, uTextRect.xy, fc) * (1.0 - smoothstep(uTextRect.zw, uTextRect.zw + 6.0, fc));
-  float inText = inR.x * inR.y;
+  vec2 tHalf = max(0.5 * (uTextRect.zw - uTextRect.xy), vec2(0.0));
+  vec2 tQ = abs(fc - 0.5 * (uTextRect.xy + uTextRect.zw)) - tHalf;
+  float tDist = length(max(tQ, vec2(0.0))) + min(max(tQ.x, tQ.y), 0.0);
+  float tFeather = max(8.0, 0.5 * min(tHalf.x, tHalf.y));
+  float inText = 1.0 - smoothstep(-0.5 * tFeather, tFeather, tDist);
   float x = (dir.y - uMuH) / (1.0 - uMuH);
 #ifdef FEAT_LIMB
   float ax = abs(dir.y - uMuH);

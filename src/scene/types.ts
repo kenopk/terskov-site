@@ -42,6 +42,8 @@ export type AvoidRect = DroneRect;
  * - rect: экранный прямоугольник силуэта дрона (с дисками винтов) или null,
  *   если подписи не активны / дрон за кадром;
  * - hover: 1 — висит, 0 — маршевый полёт.
+ * - introDone (v7): влёт закончен или пропущен — страница показывает чипы только
+ *   после прилёта (introDone и hover ≥ 0,95, src/ui/place.ts → chipsArrived).
  * В режиме proximity: active = opacity > 0,01; opacity уже плавно растёт от
  * (threshold − fade) до threshold и учитывает прозрачность холста.
  */
@@ -52,6 +54,7 @@ export interface CalloutsFrame extends Omit<ApiCalloutsFrame, 'points'> {
   threshold: number;
   rect: DroneRect | null;
   hover: number;
+  introDone: boolean;
 }
 
 /** Имя DOM-события на container (bubbles), detail: CalloutsFrame. */

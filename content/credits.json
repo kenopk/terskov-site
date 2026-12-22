@@ -26,17 +26,17 @@
     },
     {
       "kind": "font",
-      "title": "Geologica",
-      "author": "Monokrom (Sindre Bremnes, Frode Helland)",
+      "title": "Jura",
+      "author": "The Jura Project Authors",
       "license": "SIL Open Font License 1.1",
-      "url": "https://github.com/google/fonts/tree/main/ofl/geologica"
+      "url": "https://github.com/ossobuffo/jura"
     },
     {
       "kind": "font",
-      "title": "Geist Mono",
-      "author": "Vercel",
+      "title": "IBM Plex Sans (Condensed, wdth 75)",
+      "author": "IBM Corp.",
       "license": "SIL Open Font License 1.1",
-      "url": "https://github.com/google/fonts/tree/main/ofl/geistmono"
+      "url": "https://github.com/IBM/plex"
     },
     {
       "kind": "library",
@@ -44,13 +44,6 @@
       "author": "three.js authors",
       "license": "MIT",
       "url": "https://threejs.org/"
-    },
-    {
-      "kind": "library",
-      "title": "GSAP 3.15.1",
-      "author": "GreenSock / Webflow",
-      "license": "GSAP Standard “No Charge” License",
-      "url": "https://gsap.com/standard-license"
     },
     {
       "kind": "library",

@@ -1142,6 +1142,11 @@ html[data-scene='webgl'] .sheet--about:not(.is-arrived) .specs {
     display: grid;
     grid-template-columns: 56px minmax(0, 1fr);
   }
+  /* Без этого у ячейки остаётся width: 330px из широкой раскладки,
+     и шапка кончается раньше строк тела (QA-13 П3). */
+  .path thead .path__org {
+    width: auto;
+  }
 }
 
 /* Альбом документов — таблица с общими линиями (не карточки). */

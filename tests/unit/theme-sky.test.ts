@@ -9,10 +9,12 @@ import { readFileSync } from 'node:fs';
 import {
   clampSky,
   contrastRatio,
+  daySkyStops,
   luminance,
   parseSkyGradient,
   skyGradient,
   themedSkyStops,
+  tintSky,
 } from '../../src/lib/theme-sky.ts';
 
 const tokens = JSON.parse(readFileSync(new URL('../../design-tokens.json', import.meta.url), 'utf8'));
@@ -70,4 +72,33 @@ test('запасной цвет без кадра (--sky-light / --sky-dark) д�
   assert.ok(contrastRatio(MUTED.light, SKY.light) >= 4.5);
   assert.ok(contrastRatio(INK.dark, SKY.dark) >= 4.5);
   assert.ok(contrastRatio(MUTED.dark, SKY.dark) >= 4.5);
+});
+
+// QA-10, арт-директор п. 5: дневное небо чище и холоднее — ближе к ватману, без сиреневого.
+const TINT = tokens.theme.sky.tint as string;
+const TINT_MIX = tokens.theme.sky.tintMix as number;
+const rgb = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255] as const;
+};
+
+test('день: подмес к ватману — холодно (R ≤ G ≤ B), не темнее предела, текст ≥ 4,5:1', () => {
+  const inks = [INK.light, MUTED.light, SIGNAL.light];
+  // Кадр дня с Pages (QA-10, снимок 01): серо-сиреневый #D5D7DC сверху.
+  const QA10_DAY =
+    'linear-gradient(180deg, #D5D7DC 0%, #D4D8DE 25%, #D3D8E0 50%, #CFD8E4 75%, #D1D9D9 100%)';
+  for (const src of [QA10_DAY, STRATO_DAY]) {
+    const stops = daySkyStops(parseSkyGradient(src), TINT, TINT_MIX, SKY.light, inks);
+    for (const s of stops) {
+      const [r, g, b] = rgb(s.hex);
+      assert.ok(r <= g && g <= b, `${s.hex} не холодный`);
+      assert.ok(luminance(s.hex) >= luminance(SKY.light) - 1e-4, `${s.hex} темнее предела`);
+      for (const ink of inks) assert.ok(contrastRatio(ink, s.hex) >= 4.5, `${ink}/${s.hex}`);
+    }
+  }
+});
+
+test('подмес: 0 — без изменений, 1 — ровно tint', () => {
+  assert.equal(tintSky('#D5D7DC', TINT, 0), '#D5D7DC');
+  assert.equal(tintSky('#D5D7DC', TINT, 1), TINT.toUpperCase());
 });

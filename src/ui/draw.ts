@@ -2,19 +2,34 @@
  * «Черчение» (spec §13, хуки — docs/design/v3/handoff-motion.md). Одно движение:
  * сначала прочерчиваются линии, потом проявляется текст. Анимации — CSS (v3.css,
  * блок «черчение»), здесь только классы и один наблюдатель:
- * - data-draw="table" | "dim" получают is-drawn, когда ≥ 25 % их высоты (или 25 %
- *   окна для высоких) попало в окно — один раз; событие draw:in { el };
+ * - data-draw="table" | "dim" получают is-drawn, когда их верх поднялся выше нижних
+ *   10 % окна — один раз; событие draw:in { el }. Прокрученное мимо (якорь, End,
+ *   высотомер) — сразу конечный вид. Решение — по getBoundingClientRect элемента
+ *   (draw-plan.ts → verdict), а IntersectionObserver смотрит на НЕобрезанную обёртку
+ *   и только будит проверку: на самом элементе clip-path inset(0 100% 0 0), и его
+ *   пересечение с окном нулевое (QA-10 П1). Страховка — проверка через 300 мс после
+ *   остановки прокрутки, на scrollend, hashchange, load и resize;
  * - через totalMs() — is-done: анимация и will-change сняты, остаётся конечный вид;
  * - строки, миниатюры альбома, засечки цепи получают data-draw-row и --i (ступенька);
- * - html.draw-ready ставится здесь: до него (без JS, модуль не загрузился) всё видно,
- *   CSS прячет непрорисованное только под html.draw-ready[data-motion='full'];
+ * - html.draw-ready ставится здесь последним, после успешной настройки: до него (без
+ *   JS, модуль не загрузился, ошибка) всё видно, CSS прячет непрорисованное только под
+ *   html.draw-ready[data-motion='full']; ошибка в проверке снимает draw-ready;
  * - рамка листа и разделители шапки рисуются чистым CSS с первой отрисовки (режим
  *   ставит скрипт в <head>), здесь — html.frame-drawn, чтобы не повторять их при
  *   смене режима;
  * - мягкий режим и уже видимое при загрузке — сразу конечный вид (draw-plan.ts).
  */
 import { motion } from '../motion/env';
-import { DONE, DRAWN, firstPass, settle, stepDelay, totalMs, type DrawKind } from './draw-plan';
+import {
+  DONE,
+  DRAWN,
+  firstPass,
+  settle,
+  sortByView,
+  stepDelay,
+  totalMs,
+  type DrawKind,
+} from './draw-plan';
 
 export const DRAW_EVENT = 'draw:in';
 
@@ -108,40 +123,124 @@ export function initDraw(): void {
     el.dispatchEvent(new CustomEvent(DRAW_EVENT, { bubbles: true, detail: { el } }));
   };
 
-  const rest = firstPass(
-    els,
-    {
-      reduced: motion.reduced,
-      hasObserver: typeof IntersectionObserver !== 'undefined',
-      vh: window.innerHeight,
-    },
-    (el) => el.getBoundingClientRect(),
-  );
-
-  if (rest.length) {
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (!e.isIntersecting) continue;
-          const r = e.boundingClientRect;
-          const need = Math.min(r.height * 0.25, window.innerHeight * 0.25);
-          if (e.intersectionRect.height >= need - 1) {
-            mark(e.target as HTMLElement);
-            io.unobserve(e.target);
-          }
-        }
+  const pending = new Set(
+    firstPass(
+      els,
+      {
+        reduced: motion.reduced,
+        hasObserver: typeof IntersectionObserver !== 'undefined',
+        vh: window.innerHeight,
       },
-      { threshold: [0, 0.1, 0.25, 0.5] },
-    );
-    rest.forEach((el) => io.observe(el));
-  }
-  html.classList.add('draw-ready');
+      (el) => el.getBoundingClientRect(),
+    ),
+  );
+  let stop = () => {};
   // Движение выключили посреди прорисовки — сразу конечный вид у всего.
   motion.onChange(() => {
     if (!motion.reduced) return;
     html.classList.add('frame-drawn');
     els.forEach(settle);
+    pending.clear();
+    stop();
   });
+  if (!pending.size) {
+    html.classList.add('draw-ready');
+    return;
+  }
+
+  // Наблюдаем обёртку без clip-path: ближайший предок, который сам не прячется.
+  const wrapOf = (el: HTMLElement): Element => {
+    let w: HTMLElement | null = el.parentElement;
+    while (w?.matches('[data-draw="table"], [data-draw="dim"]')) w = w.parentElement;
+    return w ?? el;
+  };
+  let io: IntersectionObserver | null = null;
+  let raf = 0;
+  let idle = 0;
+  let tick = 0;
+  const off: Array<() => void> = [];
+  const listen = (t: EventTarget, type: string, fn: () => void) => {
+    t.addEventListener(type, fn, { passive: true });
+    off.push(() => t.removeEventListener(type, fn));
+  };
+  stop = () => {
+    io?.disconnect();
+    io = null;
+    cancelAnimationFrame(raf);
+    window.clearTimeout(idle);
+    window.clearTimeout(tick);
+    off.splice(0).forEach((f) => f());
+  };
+  /** Аварийно: показать всё как без скрипта. */
+  const bail = (err: unknown) => {
+    console.error('[draw]', err);
+    stop();
+    html.classList.remove('draw-ready');
+  };
+
+  const sweep = () => {
+    raf = 0;
+    if (!pending.size || motion.reduced) return;
+    try {
+      // Сначала все чтения, потом записи классов — один пересчёт раскладки.
+      const v = sortByView(pending, window.innerHeight, (el) => el.getBoundingClientRect());
+      for (const el of v.settle) {
+        pending.delete(el);
+        settle(el);
+      }
+      for (const el of v.play) {
+        pending.delete(el);
+        mark(el);
+      }
+      if (!pending.size) stop();
+    } catch (err) {
+      bail(err);
+    }
+  };
+  const soon = () => {
+    if (!raf) raf = requestAnimationFrame(sweep);
+  };
+  // Страховка: прокрутка остановилась (≈ 300 мс тишины) — проверить всё.
+  const later = (ms = 300) => {
+    window.clearTimeout(idle);
+    idle = window.setTimeout(sweep, ms);
+  };
+
+  try {
+    io = new IntersectionObserver(soon, {
+      rootMargin: '0px 0px 15% 0px',
+      threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+    });
+    const wraps = new Set(Array.from(pending, wrapOf));
+    wraps.forEach((w) => io!.observe(w));
+    // Во время прокрутки — не чаще раза в 120 мс (обёртка-лист может быть выше окна,
+    // и её доля пересечения долго не меняется), после остановки — ещё раз.
+    listen(window, 'scroll', () => {
+      later();
+      if (!tick)
+        tick = window.setTimeout(() => {
+          tick = 0;
+          soon();
+        }, 120);
+    });
+    listen(window, 'scrollend', sweep);
+    listen(window, 'resize', () => later());
+    listen(window, 'load', () => later(0));
+    // Переход по якорю (высотомер, ссылка #education): сразу и после плавной прокрутки.
+    listen(window, 'hashchange', () => {
+      soon();
+      later();
+    });
+  } catch (err) {
+    // Нет наблюдателя или он упал — без анимации, всё сразу видно.
+    console.error('[draw]', err);
+    stop();
+    pending.forEach(settle);
+    pending.clear();
+  }
+  html.classList.add('draw-ready');
+  // Прямая ссылка с #якорем: браузер может докрутить уже после запуска модуля.
+  later();
 }
 
 /** Ступенька для кода вне CSS (выноски): та же, что у строк. */

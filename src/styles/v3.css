@@ -771,28 +771,73 @@ button.cell:active {
   margin-bottom: var(--sheet-gap);
 }
 .about {
+  /* Поля блока: размерная линия под именем выходит на них до самой рамки. */
+  --about-pl: var(--pad);
+  --about-pr: var(--pad);
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
-  padding: 28px var(--pad) var(--s-6);
+  padding: 28px var(--about-pr) var(--s-6) var(--about-pl);
 }
+/* Контейнер для кегля имени: имя заполняет ширину поля листа, а не окна (cqi). */
 .about__id {
-  padding-left: 4px;
+  container-type: inline-size;
 }
-/* Имя прямо на небе, без подложки; строки — по словам (Терсков / Александр / Ильич). */
+/*
+ * Имя — плакат (QA-10, арт-директор п. 2). До 1023 px — по словам в три строки,
+ * самое длинное слово («Александр» 4,82 em в Plex Cond 600 при 75 %) — на ~95 %
+ * ширины поля; ≥ 1024 — одной строкой на ~96 % (11,6 em). EN короче — свой кегль.
+ * Без nowrap: пока шрифт не загрузился, запасной переносится, а не вылезает за рамку.
+ */
 .about__name {
-  display: inline-block;
+  display: block;
   width: min-content;
-  font-size: var(--t-name-size);
+  max-width: 100%;
+  font-size: min(19.6cqi, 7.5rem);
   font-weight: var(--t-name-weight);
-  line-height: var(--t-name-lh);
-  letter-spacing: var(--t-name-tracking);
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+}
+:lang(en) .about__name {
+  font-size: min(22cqi, 7.5rem);
+}
+/*
+ * Размерная линия от рамки до рамки: рамка листа — выносная линия, стрелки
+ * 10 × 3,4 px упираются в неё. Над линией по центру вместо числа — «кто я»
+ * (Jura наклонная, как размерные числа).
+ */
+.about__dim {
+  position: relative;
+  margin: var(--s-4) calc(-1 * var(--about-pr)) 0 calc(-1 * var(--about-pl));
+  padding: 0 calc(var(--about-pr) + 12px) 8px calc(var(--about-pl) + 12px);
+  border-bottom: var(--line-s2) solid var(--ink);
+  text-align: center;
+}
+.about__dim-arrow {
+  position: absolute;
+  bottom: -2.2px;
+  width: 0;
+  height: 0;
+  border-block: 1.7px solid transparent;
+}
+.about__dim-arrow--l {
+  left: 0;
+  border-right: 10px solid var(--ink);
+}
+.about__dim-arrow--r {
+  right: 0;
+  border-left: 10px solid var(--ink);
 }
 .about__role {
-  max-width: 34ch;
-  margin-top: var(--s-3);
+  display: inline-block;
+  max-width: 46ch;
   color: var(--ink);
+  font-family: var(--font-draft);
+  font-size: var(--t-draft-value-size);
+  font-style: oblique 15deg;
+  line-height: 1.3;
+  text-wrap: balance;
 }
 .facts {
   max-width: 380px;
@@ -824,6 +869,58 @@ button.cell:active {
 html:not(.js) .about__still,
 html[data-scene='static'] .about__still {
   display: block;
+}
+/*
+ * Без сцены дрон не висит в пустом небе (QA-10 АД п. 3): линия горизонта s/2 с
+ * засечками шагом сетки листа и отметка высоты под дроном (▼ на линии уровня,
+ * число — высота камеры, как у высотомера). Кадр drone-hero.webp: дрон по высоте
+ * 24–71 % кадра, по центру — отсюда 74 % и 88 %.
+ */
+.about__ground {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+html:not(.js) .about__ground,
+html[data-scene='static'] .about__ground {
+  display: block;
+}
+.about__horizon {
+  position: absolute;
+  top: 88%;
+  left: 0;
+  right: 0;
+  height: 7px;
+  border-top: var(--line-s2) solid var(--ink);
+  background: repeating-linear-gradient(
+      to right,
+      var(--line-thin) 0 1px,
+      transparent 1px var(--grid-step)
+    )
+    0 0 / 100% 6px no-repeat;
+}
+.about__level {
+  position: absolute;
+  top: 74%;
+  left: 50%;
+  width: 96px;
+  border-top: var(--line-s2) solid var(--line-thin);
+}
+.about__level::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: -5px;
+  border-inline: 5px solid transparent;
+  border-top: 8px solid var(--ink);
+}
+.about__level-text {
+  position: absolute;
+  bottom: 3px;
+  left: 12px;
+  font-size: var(--t-draft-value-size);
+  white-space: nowrap;
 }
 /* Со сценой таблица ждёт прилёта дрона; без сцены видна сразу. */
 html[data-scene='webgl'] .sheet--about:not(.is-arrived) .specs {
@@ -910,18 +1007,31 @@ html[data-scene='webgl'] .sheet--about:not(.is-arrived) .specs {
   }
 }
 @media (min-width: 1024px) {
+  /* Плакат: строка 1 — имя и размерная линия во всю ширину поля; строка 2 — факты,
+     дрон, характеристики; строка 3 — подсказка. Выноски и таблица — ниже линии. */
   .about {
+    --about-pl: 40px;
     grid-template-columns: minmax(300px, 380px) minmax(0, 1fr) minmax(280px, 320px);
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto auto 1fr auto;
     column-gap: var(--s-6);
     row-gap: var(--s-5);
     min-height: calc(100svh - var(--top) - var(--sheet-gap));
-    padding: 150px var(--pad) var(--s-5) 40px;
+    padding-top: 36px;
+    padding-bottom: var(--s-5);
   }
   .about__id {
-    grid-column: 1;
+    grid-column: 1 / -1;
     grid-row: 1;
-    padding: 0;
+  }
+  .about__name {
+    width: auto;
+    font-size: min(8.3cqi, 9rem);
+  }
+  :lang(en) .about__name {
+    font-size: min(12.3cqi, 10rem);
+  }
+  .about__dim {
+    margin-top: var(--s-4);
   }
   .facts {
     grid-column: 1;
@@ -930,21 +1040,19 @@ html[data-scene='webgl'] .sheet--about:not(.is-arrived) .specs {
   }
   .about__drone {
     grid-column: 2;
-    grid-row: 1 / 3;
+    grid-row: 2 / 4;
     align-self: start;
-    height: 400px;
-    margin-top: 10px;
+    height: 380px;
     aspect-ratio: auto;
   }
   .specs {
     grid-column: 3;
-    grid-row: 1 / 3;
+    grid-row: 2 / 4;
     align-self: start;
-    margin-top: 40px;
   }
   .about__hint {
     grid-column: 1 / -1;
-    grid-row: 3;
+    grid-row: 4;
     align-self: end;
   }
 }
@@ -956,15 +1064,14 @@ html[data-scene='webgl'] .sheet--about:not(.is-arrived) .specs {
   }
   .about__drone {
     grid-column: 2;
-    grid-row: 1 / 3;
-    height: 360px;
+    grid-row: 2;
+    height: 340px;
   }
   .specs {
     grid-column: 2;
     grid-row: 3;
     justify-self: end;
     width: min(100%, 420px);
-    margin-top: 0;
   }
   .about__hint {
     grid-row: 4;
@@ -1750,6 +1857,19 @@ html.has-dialog {
   position: relative;
   height: 170svh;
 }
+/*
+ * Ритм листа 4 (QA-10 АД п. 4): не семь одинаковых блоков. Первая глава — крупный
+ * вид и длиннее; остальные — компактный вид и короче (≥ 1,2 окна, чтобы кадр
+ * оставался липким: page-math isSticky), вид чередуется слева / справа. Сцена
+ * меряет [data-scene-showcase] своей главы при смене главы и resize
+ * (measureShowcaseZone), поэтому размер вида у глав может быть разным.
+ */
+.chapter--lead {
+  height: 190svh;
+}
+.chapter--compact {
+  height: 150svh;
+}
 .chapter__frame {
   position: sticky;
   top: 0;
@@ -1797,12 +1917,12 @@ html.has-dialog {
     transparent 22px 26px
   );
 }
-/* QA-8 П2-4: картинка в сетке с height: 100 % росла по своей высоте 800 px и вылезала
-   из рамки вида под подпись. Теперь — абсолютно в поле вида над подписью «Статичный
-   рендер…» (подпись ~34 px, запас на перенос). */
+/* QA-8 П2-4: картинка — абсолютно в поле вида (в сетке с height: 100 % росла по
+   своей высоте и вылезала из рамки). Подписи под постером больше нет: «Статичный
+   рендер…» — одна на лист (.chapters__fallback) и в title постера (QA-10 АД п. 3). */
 .chapter__posters {
   position: absolute;
-  inset: 0 0 40px;
+  inset: 0;
   overflow: hidden;
 }
 .chapter__poster {
@@ -1813,18 +1933,13 @@ html.has-dialog {
   max-width: none;
   object-fit: contain;
 }
-.view__fallback {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 6px 12px;
-  border-top: var(--thin-line);
-  background: var(--paper);
+.chapters__fallback {
+  margin-bottom: var(--s-3);
+  color: var(--ink-muted);
 }
 /* Постер — только запасной вариант (scene-api v7). */
 html[data-scene='webgl'] .chapter:not(.is-fallback) .chapter__posters,
-html[data-scene='webgl'] .chapter:not(.is-fallback) .view__fallback {
+html[data-scene='webgl'] .chapters:not(:has(.chapter.is-fallback)) .chapters__fallback {
   display: none;
 }
 /* Выноски к узлам: точка → наклонная линия → полка с номером (src/ui/showcase.ts). */
@@ -1923,6 +2038,14 @@ html[data-scene='webgl'] .chapter:not(.is-fallback) .view-table__turn {
     padding-top: var(--s-4);
   }
 }
+@media (max-width: 1023px) {
+  .chapter--lead .chapter__frame {
+    grid-template-rows: 360px auto;
+  }
+  .chapter--compact .chapter__frame {
+    grid-template-rows: 240px auto;
+  }
+}
 @media (min-width: 1024px) {
   .chapter__frame {
     grid-template-columns: minmax(0, 1fr) 446px;
@@ -1936,6 +2059,38 @@ html[data-scene='webgl'] .chapter:not(.is-fallback) .view-table__turn {
   }
   .view__label {
     font-size: var(--t-draft-view-size);
+  }
+  /* Крупный вид: на всю высоту кадра, таблица уже. */
+  .chapter--lead .chapter__frame {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+  .chapter--lead .view {
+    height: min(680px, calc(100svh - var(--top) - 48px));
+  }
+  .chapter--lead .view__label {
+    padding: 4px 16px;
+    font-size: 2.5rem;
+  }
+  /* Компактный вид: не шире 640 px, кадр ниже; таблица рядом, по центру высоты вида. */
+  .chapter--compact .chapter__frame {
+    grid-template-columns: minmax(0, 640px) 446px;
+    justify-content: space-between;
+    align-items: center;
+    align-content: center;
+  }
+  .chapter--compact .view {
+    height: min(400px, calc(100svh - var(--top) - 64px));
+  }
+  .chapter--compact.chapter--even .chapter__frame {
+    grid-template-columns: 446px minmax(0, 640px);
+  }
+  .chapter--compact.chapter--even .view {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .chapter--compact.chapter--even .view-table {
+    grid-column: 1;
+    grid-row: 1;
   }
 }
 
@@ -2404,8 +2559,14 @@ html[data-motion='full']:not(.frame-drawn) .head > .cell::after {
 }
 
 /* Таблицы, заголовки листов, альбом, штамп (data-draw="table"): контур и линии
-   прочерчиваются слева направо (clip-path, 420 мс), затем строки и миниатюры
-   проявляются (opacity 260 мс) со ступенькой 30 мс, с 300 мс. Один раз, при входе. */
+   прочерчиваются слева направо (clip-path, 760 мс — видно глазом), затем строки и
+   миниатюры проявляются (opacity 300 мс) со ступенькой 30 мс, с 440 мс; последняя
+   строка начинает не позже 740 мс. Кривая линий — плавная в обе стороны, без пружин
+   (у --ease-draw почти всё движение в первой трети: 760 мс выглядели бы как 300).
+   Один раз, при входе. */
+html.draw-ready {
+  --ease-sweep: cubic-bezier(0.45, 0, 0.25, 1);
+}
 html.draw-ready[data-motion='full'] :is([data-draw='table'], [data-draw='dim']):not(.is-drawn) {
   clip-path: inset(0 100% 0 0);
 }
@@ -2414,24 +2575,24 @@ html.draw-ready[data-motion='full'] [data-draw]:not(.is-drawn) [data-draw-row] {
 }
 html.draw-ready[data-motion='full']
   :is([data-draw='table'], [data-draw='dim']).is-drawn:not(.is-done) {
-  animation: draw-clip 0.42s var(--ease-draw) backwards;
+  animation: draw-clip 0.76s var(--ease-sweep) backwards;
   will-change: clip-path;
 }
 html.draw-ready[data-motion='full'] [data-draw].is-drawn:not(.is-done) [data-draw-row] {
-  animation: draw-in 0.26s var(--ease-draw) backwards;
-  animation-delay: calc(300ms + var(--i, 0) * 30ms);
+  animation: draw-in 0.3s var(--ease-draw) backwards;
+  animation-delay: calc(440ms + var(--i, 0) * 30ms);
 }
 html.draw-ready[data-motion='full'] .album.is-drawn:not(.is-done) [data-draw-row] {
   will-change: opacity;
 }
 
 /* Размерная цепь опыта (data-draw="dim"): поле прочерчивается, ось слева направо
-   (на узком — сверху вниз), засечки по очереди, размерные линии растут от середины
-   к стрелкам (500 мс), должность и длительность — последними. */
+   (на узком — сверху вниз, 760 мс), засечки по очереди, размерные линии растут от
+   середины к стрелкам (700 мс), должность и длительность — последними, с 640 мс. */
 html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) .chain__axis {
   --clip-from: inset(-2px 100% -2px 0);
   --clip-to: inset(-2px 0 -2px 0);
-  animation: draw-clip 0.42s var(--ease-draw) 80ms backwards;
+  animation: draw-clip 0.76s var(--ease-sweep) 80ms backwards;
 }
 html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) .chain__tick {
   animation: draw-in 0.26s var(--ease-draw) backwards;
@@ -2440,7 +2601,7 @@ html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) .chain__tick {
 html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) .chain__line {
   --clip-from: inset(-4px 50% -4px 50%);
   --clip-to: inset(-4px 0 -4px 0);
-  animation: draw-clip 0.5s var(--ease-draw) backwards;
+  animation: draw-clip 0.7s var(--ease-sweep) backwards;
   animation-delay: calc(300ms + var(--k, 0) * 40ms);
 }
 html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) .chain__ext {
@@ -2448,8 +2609,8 @@ html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) .chain__ext {
   animation-delay: calc(300ms + var(--k, 0) * 40ms);
 }
 html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) :is(.chain__title, .chain__len) {
-  animation: draw-in 0.26s var(--ease-draw) backwards;
-  animation-delay: calc(720ms + var(--k, 0) * 40ms);
+  animation: draw-in 0.3s var(--ease-draw) backwards;
+  animation-delay: calc(640ms + var(--k, 0) * 40ms);
 }
 @media (max-width: 1023px) {
   html.draw-ready[data-motion='full'] .chain.is-drawn:not(.is-done) .chain__axis {

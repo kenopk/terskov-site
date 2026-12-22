@@ -21,7 +21,7 @@ import {
 } from '../scene/environment/presets.ts';
 import type { Content } from '../content/load';
 import { theme as themeTokens } from '../../design-tokens.json';
-import { skyGradient, themedSkyStops } from '../lib/theme-sky.ts';
+import { daySkyStops, skyGradient, themedSkyStops } from '../lib/theme-sky.ts';
 
 export interface EnvFrame {
   preset: string;
@@ -57,8 +57,15 @@ export function envFrame(content: Content): EnvFrame | null {
     // (текст листа тёмный днём и светлый ночью, имя стоит прямо на небе).
     const vars = {
       ...light.vars,
+      // QA-10 АД п. 5: день — подмес к холодному ватману (theme.sky.tint), меньше сиреневого.
       '--env-bg-light': skyGradient(
-        themedSkyStops(light.stops, themeTokens.sky.light, 'light', inksOf('light')),
+        daySkyStops(
+          light.stops,
+          themeTokens.sky.tint,
+          themeTokens.sky.tintMix,
+          themeTokens.sky.light,
+          inksOf('light'),
+        ),
       ),
       '--env-bg-dark': skyGradient(
         themedSkyStops(dark.stops, themeTokens.sky.dark, 'dark', inksOf('dark')),

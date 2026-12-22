@@ -5,6 +5,7 @@ import { chapters, showcaseData, specTable, chapterProjects } from './showcase';
 import { album, viewerDialog } from './education';
 import { hasDraftMarker, type I18nText } from '../../content/schema';
 import { chainModel, chainWords } from './chain';
+import { envFrame } from '../env';
 
 /** [УТОЧНИТЬ] в английском тексте — [TBD] (решение руководителя после разбора). */
 export const tb = (pair: I18nText): I18nText => ({
@@ -77,6 +78,27 @@ export function renderHome(ctx: Ctx): string {
   }
 
   /**
+   * Земля под статичным рендером (QA-10 АД п. 3, spec §6): тонкая линия горизонта
+   * с засечками шагом сетки листа и отметка высоты ▽ под дроном — та же высота
+   * камеры, что у высотомера (presets.ts через envFrame). Видна только без сцены.
+   */
+  function ground(): SafeHtml {
+    const km = envFrame(ctx.content)?.altitudes(['hero'])[0];
+    return html`<span class="about__ground">
+      <span class="about__horizon"></span>
+      ${
+        km === undefined
+          ? null
+          : html`<span class="about__level"
+              ><span class="about__level-text draft"
+                >${String(km)} ${tx(ctx, ui.sheet.km)}</span
+              ></span
+            >`
+      }
+    </span>`;
+  }
+
+  /**
    * Таблица «Поз. | Характеристика | Значение» (spec §6): шесть строк из
    * drone.config.json → callouts; со сценой появляется после прилёта дрона
    * (src/ui/callouts.ts), без сцены видна сразу. Номера позиций = номера на полках
@@ -119,13 +141,22 @@ export function renderHome(ctx: Ctx): string {
     </div>`;
   }
 
+  /*
+   * Первый экран-плакат (QA-10, арт-директор п. 2): имя на всю ширину поля листа,
+   * под ним размерная линия от рамки до рамки (рамка — выносная линия), над линией
+   * вместо числа — пояснение «кто я» (spec §6).
+   */
   const about = () => {
     const A = ui.about;
     return html`<section class="sheet sheet--about" ${sheetAttrs('hero', 1)}>
       <div class="about">
         <div class="about__id" data-scene-avoid data-env-text>
           <h1 class="hero__name about__name" id="hero-title">${tx(ctx, site.name.full)}</h1>
-          <p class="about__role note">${tx(ctx, site.role)}</p>
+          <div class="about__dim">
+            <span class="about__dim-arrow about__dim-arrow--l" aria-hidden="true"></span>
+            <p class="about__role">${tx(ctx, site.role)}</p>
+            <span class="about__dim-arrow about__dim-arrow--r" aria-hidden="true"></span>
+          </div>
         </div>
         <table class="table facts" data-scene-avoid data-draw="table">
           <tbody>
@@ -139,7 +170,9 @@ export function renderHome(ctx: Ctx): string {
             </tr>
           </tbody>
         </table>
-        <div class="about__drone" data-scene-zone aria-hidden="true">${droneStill()}</div>
+        <div class="about__drone" data-scene-zone aria-hidden="true">
+          ${droneStill()}${ground()}
+        </div>
         ${specs()}
         <p class="about__hint note" data-scroll-hint>
           <span class="about__arrow" aria-hidden="true"></span>${tx(ctx, A.scrollHint)}

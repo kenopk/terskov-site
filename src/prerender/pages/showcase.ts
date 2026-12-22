@@ -54,8 +54,11 @@ function chapter(ctx: Ctx, p: Project, i: number, total: number): SafeHtml {
   const titleId = `${id}-title`;
   const alt = ch.alt ?? p.title;
   const letter = viewLetter(ctx, i);
+  // Ритм листа (QA-10 АД п. 4): первый проект — крупный вид, остальные компактнее,
+  // вид у компактных чередуется слева / справа от таблицы.
+  const size = i === 0 ? 'chapter--lead' : `chapter--compact chapter--${i % 2 ? 'odd' : 'even'}`;
   return html`<article
-    class="chapter"
+    class="chapter ${size}"
     id="${id}"
     data-chapter="${p.slug}"
     aria-labelledby="${titleId}"
@@ -72,14 +75,13 @@ function chapter(ctx: Ctx, p: Project, i: number, total: number): SafeHtml {
           <img
             class="chapter__poster"
             src="${media(ctx, ch.poster.assembled)}"
-            ${ta(ctx, { alt })}
+            ${ta(ctx, { alt, title: P.fallback })}
             width="1200"
             height="800"
             loading="lazy"
             decoding="async"
           />
         </div>
-        <figcaption class="view__fallback note">${tx(ctx, P.fallback)}</figcaption>
         ${
           ch.hotspots.length
             ? html`<ul class="chapter__hotspots" data-hotspots aria-hidden="true">
@@ -123,10 +125,16 @@ function chapter(ctx: Ctx, p: Project, i: number, total: number): SafeHtml {
             <tr>
               <th scope="row">${tx(ctx, P.page)}</th>
               <td>
-                <a class="link" ${projectHref(ctx, p)}
-                  >${tx(ctx, P.pageLink)}<span class="visually-hidden"
-                    >: ${tx(ctx, p.title)}</span
-                  ></a
+                <a
+                  class="link"
+                  ${projectHref(ctx, p)}
+                  ${ta(ctx, {
+                    'aria-label': {
+                      ru: `${P.pageLink.ru}: ${p.title.ru}`,
+                      en: `${P.pageLink.en}: ${p.title.en}`,
+                    },
+                  })}
+                  >${tx(ctx, P.pageLink)}</a
                 >
               </td>
             </tr>
@@ -161,7 +169,10 @@ function caption(ctx: Ctx, pair: I18nText): SafeHtml {
 export function chapters(ctx: Ctx, projects: Project[]): SafeHtml {
   const list = chapterProjects(projects);
   if (!list.length) return html``;
+  // Подпись «Статичный рендер…» — одна на лист, мелко, над первой главой (QA-10 АД п. 3);
+  // у каждого постера она же — в title.
   return html`<div class="chapters" data-chapters>
+    <p class="chapters__fallback note">${tx(ctx, ctx.content.ui.projects.fallback)}</p>
     ${list.map((p, i) => chapter(ctx, p, i, list.length))}
   </div>`;
 }

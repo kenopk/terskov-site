@@ -95,6 +95,42 @@ export const themedSkyStops = (
   inks: readonly string[] = [],
 ): SkyStop[] => stops.map((s) => ({ at: s.at, hex: clampSky(s.hex, limit, theme, inks) }));
 
+/**
+ * Дневной кадр ближе к ватману (QA-10, арт-директор п. 5): опорные цвета
+ * подмешиваются к холодному оттенку tint (theme.sky.tint) на долю mix
+ * (theme.sky.tintMix) — серо-сиреневое небо стратосферы становится холодным
+ * серо-голубым, перепад по высоте сохраняется. Предел яркости и контраст —
+ * в daySkyStops.
+ */
+export function tintSky(hex: string, tint: string, mix: number): string {
+  const k = Math.min(1, Math.max(0, mix));
+  const a = rgbOf(hex);
+  const b = rgbOf(tint);
+  return hexOf(a.map((v, i) => v + ((b[i] as number) - v) * k));
+}
+
+/**
+ * Небо дня: сначала предел темы (тёмная стратосфера осветляется белым), затем
+ * подмес к ватману, затем снова предел и контраст текста ≥ 4,5:1 (подмес мог
+ * чуть притемнить светлый цвет).
+ */
+export const daySkyStops = (
+  stops: readonly SkyStop[],
+  tint: string,
+  mix: number,
+  limit: string,
+  inks: readonly string[] = [],
+): SkyStop[] =>
+  themedSkyStops(
+    themedSkyStops(stops, limit, 'light', inks).map((s) => ({
+      at: s.at,
+      hex: tintSky(s.hex, tint, mix),
+    })),
+    limit,
+    'light',
+    inks,
+  );
+
 export const skyGradient = (stops: readonly SkyStop[]): string =>
   `linear-gradient(180deg, ${stops.map((s) => `${s.hex} ${s.at}%`).join(', ')})`;
 

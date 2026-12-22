@@ -20,7 +20,7 @@ import type { CalloutsController } from '../ui/callouts';
 import type { ShowcaseController } from '../ui/showcase';
 import { RELAYOUT_EVENT } from '../ui/resize-anchor';
 import { onTheme } from '../ui/theme';
-import { skyGradient, themedSkyStops } from './theme-sky';
+import { daySkyStops, skyGradient, themedSkyStops } from './theme-sky';
 
 /* Модуль сцены ищется через glob: пока файла нет, сборка не падает. */
 const sceneModules = import.meta.glob<SceneModule>('../scene/index.ts');
@@ -74,9 +74,17 @@ async function applyCssEnv(preset: string): Promise<void> {
     const cs = getComputedStyle(html);
     const limit = (name: string, dflt: string) => cs.getPropertyValue(name).trim() || dflt;
     // Цвета текста текущей темы (переменные другой темы здесь не видны) — только предел.
+    const mix = Number(limit('--sky-tint-mix', '0.55'));
     html.style.setProperty(
       '--env-bg-light',
-      skyGradient(themedSkyStops(css.stops, limit('--sky-light', '#C9D3DD'), 'light')),
+      skyGradient(
+        daySkyStops(
+          css.stops,
+          limit('--sky-tint', '#DCE5E9'),
+          Number.isFinite(mix) ? mix : 0.55,
+          limit('--sky-light', '#D3DCE2'),
+        ),
+      ),
     );
     html.style.setProperty(
       '--env-bg-dark',

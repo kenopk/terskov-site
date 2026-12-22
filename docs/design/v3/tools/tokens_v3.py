@@ -44,7 +44,9 @@ DARK = {
     'scrim': ('rgb(5 14 24 / 0.78)', 'подложка окна документа'),
 }
 # Самое светлое / тёмное небо сцены под текстом, по которому меряем контраст имени в блоке 1.
-SKY = {'light': '#C9D3DD', 'dark': '#0B1A2C'}
+SKY = {'light': '#D3DCE2', 'dark': '#0B1A2C'}
+# Дневной CSS-кадр неба подмешивается к холодному ватману (QA-10, арт-директор п. 5).
+SKY_TINT = {'tint': '#DCE5E9', 'tintMix': 0.55}
 
 
 def _theme(pal, sky):
@@ -74,7 +76,7 @@ V3 = {
             'recheck': 'раз в минуту и на visibilitychange; смена — 600 мс только у шапки, подвала и сетки, остальное мгновенно',
             'sky': {'light': 'дневные пресеты, зенит не темнее sky.light', 'dark': 'ночные пресеты, под именем не светлее sky.dark'},
         },
-        'sky': {'light': SKY['light'], 'dark': SKY['dark'], 'note': 'предельная яркость неба под именем блока 1 (имя без подложки)'},
+        'sky': {'light': SKY['light'], 'dark': SKY['dark'], **SKY_TINT, 'note': 'light/dark — предельная яркость неба под именем блока 1 (имя без подложки). tint — дневной CSS-кадр неба подмешивается к холодному ватману на долю tintMix до предела (меньше сиреневого, QA-10 АД п. 5)'},
         'light': _theme(LIGHT, SKY['light']),
         'dark': _theme(DARK, SKY['dark']),
         'css': 'scripts/tokens.mjs (заявка инженерам): html[data-theme=light|dark] { --paper, --paper-2, --ink, --ink-muted, --line-thin, --grid, --signal, --on-signal, --scrim }',

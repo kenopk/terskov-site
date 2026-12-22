@@ -8,7 +8,8 @@
  *                                    --grid, --signal, --on-signal, --scrim (две темы:
  *                                    :root = ватман, html[data-theme='dark'] = синька;
  *                                    без JS — prefers-color-scheme)
- *   theme.sky.*                    → --sky-light, --sky-dark (небо под именем без WebGL)
+ *   theme.sky.*                    → --sky-light, --sky-dark (небо под именем без WebGL),
+ *                                    --sky-tint, --sky-tint-mix (холодный ватман дневного кадра)
  *   drawing.grid.alpha.*           → --grid-alpha
  *   fontV3.draft / fontV3.text     → --font-draft, --font-text
  *   typeV3.<роль>                  → --t-<роль>-size, -weight, -lh, -tracking, -style
@@ -87,6 +88,8 @@ export function tokensToCss(design) {
   add('--ease-draw', design.motionV3?.easing);
   add('--sky-light', design.theme?.sky?.light);
   add('--sky-dark', design.theme?.sky?.dark);
+  add('--sky-tint', design.theme?.sky?.tint);
+  add('--sky-tint-mix', design.theme?.sky?.tintMix);
 
   const alpha = design.drawing?.grid?.alpha ?? {};
   const light = themeVars(design.theme?.light, alpha.light ?? 0.55);

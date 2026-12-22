@@ -37,7 +37,7 @@ import { motion } from '../motion/env';
 import { getLenis } from '../motion/smooth';
 import { layoutLabels, type LabelPlace, type Rect } from './place';
 import { REST, anchorOffset, inTurn, isStickyChapter, restOffset } from './chapter-rest';
-import { chapterLabelsOn, chapterPosterShown, landedAtAnchor, nextStop } from './page-math';
+import { chapterLabelsOn, chapterPosterShown, keyStop, landedAtAnchor } from './page-math';
 /** Окно притяжения к точке покоя после остановки прокрутки (|p − REST| меньше — snap). */
 const SNAP_WINDOW = 0.17;
 const SNAP_IDLE_MS = 220;
@@ -190,7 +190,8 @@ export function initShowcase(): ShowcaseController | null {
   addEventListener('pointerup', () => (pointerDown = false), { passive: true });
   addEventListener('pointercancel', () => (pointerDown = false), { passive: true });
 
-  // PageDown / PageUp / Пробел: в витрине — к соседней точке покоя (не через главу).
+  // PageDown / PageUp / Пробел: в витрине — к соседней точке покоя (не через главу),
+  // вне листа проектов — обычная прокрутка.
   const KEYS: Record<string, 1 | -1> = { PageDown: 1, PageUp: -1, ' ': 1 };
   document.addEventListener('keydown', (e) => {
     let dir = KEYS[e.key];
@@ -207,7 +208,12 @@ export function initShowcase(): ShowcaseController | null {
     // После последней главы — индекс проектов, а не пустой конец главы (QA-4 П3).
     const after = document.getElementById('projects-index');
     if (after) stops.push(Math.round(window.scrollY + after.getBoundingClientRect().top));
-    const next = nextStop(stops, window.scrollY, dir, window.innerHeight);
+    // Верх каждого листа: клавиша не перескакивает лист (QA-11 П2) — вне листа
+    // проектов PageDown/Пробел работают как обычная прокрутка.
+    const sheets = Array.from(document.querySelectorAll<HTMLElement>('[data-sheet-n]'), (s) =>
+      Math.round(window.scrollY + s.getBoundingClientRect().top),
+    );
+    const next = keyStop(stops, sheets, window.scrollY, dir, window.innerHeight);
     if (next === undefined) return;
     e.preventDefault();
     glideTo(next);

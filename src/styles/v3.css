@@ -67,6 +67,9 @@ html {
   text-size-adjust: 100%;
   /* Страховка от горизонтальной прокрутки на 390/1024 (выносные линии цепи, кромки рамки). */
   overflow-x: clip;
+  /* QA-11 П3-3: место полосы прокрутки держится и при html.has-dialog (overflow: hidden) —
+     ширина страницы не скачет при открытии и закрытии окна документа. */
+  scrollbar-gutter: stable;
 }
 body {
   margin: 0;
@@ -746,9 +749,16 @@ button.cell:active {
     transform: rotate(180deg);
     transform-origin: 50% 50%;
   }
-  .altimeter__link:hover .altimeter__text,
+  /* QA-11 П3-2: красный — только у текущего листа. Наведение (и «залипшее» после
+     нажатия на тачпаде/касании :hover) — чернилами, иначе рядом с текущим краснел
+     и только что нажатый лист. */
   .altimeter__tick.is-current .altimeter__text {
     color: var(--signal);
+  }
+  @media (hover: hover) {
+    .altimeter__tick:not(.is-current) .altimeter__link:hover .altimeter__text {
+      color: var(--ink);
+    }
   }
   .altimeter__link:focus-visible {
     outline-offset: -3px;
@@ -2071,18 +2081,23 @@ html[data-scene='webgl'] .chapter:not(.is-fallback) .view-table__turn {
     padding: 4px 16px;
     font-size: 2.5rem;
   }
-  /* Компактный вид: не шире 640 px, кадр ниже; таблица рядом, по центру высоты вида. */
+  /* Компактный вид: не шире 640 px, кадр ниже; таблица рядом, по центру высоты вида.
+     QA-11 П3-4: пара «вид + таблица» — сразу под шапкой (не по центру кадра, было
+     ~200 px поля над видом) и вместе, с зазором s-7 у стороны вида; небо — с другой
+     стороны, по очереди слева и справа (было ~200 px между видом и таблицей). */
   .chapter--compact .chapter__frame {
     grid-template-columns: minmax(0, 640px) 446px;
-    justify-content: space-between;
+    justify-content: start;
     align-items: center;
-    align-content: center;
+    align-content: start;
+    column-gap: var(--s-7);
   }
   .chapter--compact .view {
     height: min(400px, calc(100svh - var(--top) - 64px));
   }
   .chapter--compact.chapter--even .chapter__frame {
     grid-template-columns: 446px minmax(0, 640px);
+    justify-content: end;
   }
   .chapter--compact.chapter--even .view {
     grid-column: 2;

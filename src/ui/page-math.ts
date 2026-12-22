@@ -55,6 +55,27 @@ export function nextStop(
 }
 
 /**
+ * Остановка клавиши с учётом листов (QA-11 П2): если между текущим положением и
+ * остановкой лежит верх листа (`sheets`, px документа), клавиша работает как обычная
+ * прокрутка — иначе короткий лист («Опыт») пролетался целиком к первой витрине.
+ * Остановки перехватываются только внутри листа проектов.
+ */
+export function keyStop(
+  stops: readonly number[],
+  sheets: readonly number[],
+  now: number,
+  dir: 1 | -1,
+  vh: number,
+  maxScreens = 2.6,
+): number | undefined {
+  const next = nextStop(stops, now, dir, vh, maxScreens);
+  if (next === undefined) return undefined;
+  const lo = Math.min(now, next) + 4;
+  const hi = Math.max(now, next) - 4;
+  return sheets.some((y) => y > lo && y < hi) ? undefined : next;
+}
+
+/**
  * Браузер поставил цель якоря туда, куда ставит переход по #id: верх цели на
  * scroll-padding-top корня + scroll-margin-top цели (шапка, 88 px), либо на 0 (без
  * отступов). Если пользователь или восстановление прокрутки увели страницу — false.

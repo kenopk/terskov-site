@@ -10,6 +10,7 @@ import {
   chapterLabelsOn,
   chapterPosterShown,
   chapterProgress,
+  keyStop,
   landedAtAnchor,
   nextStop,
   restOffsetOf,
@@ -47,6 +48,43 @@ test('PageDown: от покоя к покою, после последней г�
   assert.equal(nextStop(stops, index, 1, VH), undefined);
   // Слишком далеко (> 2,6 экрана) — не перехватываем.
   assert.equal(nextStop(stops, 0, 1, VH), undefined);
+});
+
+test('QA-11 П2: с конца листа 2 PageDown не перескакивает короткий лист 3', () => {
+  // Лист 2 «Образование», лист 3 «Опыт» (короче 2,6 экрана), лист 4 — проекты.
+  const education = 1000;
+  const experience = education + 2 * VH;
+  const projects = experience + VH;
+  const rests = [0, 1, 2].map((i) => projects + 120 + i * CH + restOffsetOf(CH, VH));
+  const index = projects + 120 + 3 * CH;
+  const stops = [...rests, index];
+  const sheets = [0, education, experience, projects, index + 2 * VH];
+  // Конец «Образования»: внизу окна уже заголовок «Опыт».
+  const now = experience - VH + 60;
+  // Старое поведение: ближайшая остановка в 2,6 экрана — первая витрина, лист 3 пропущен.
+  assert.equal(nextStop(stops, now, 1, VH), rests[0]);
+  // Теперь между ними верх листа «Опыт» (и «Проекты») — обычная прокрутка.
+  assert.equal(keyStop(stops, sheets, now, 1, VH), undefined);
+  // Из «Опыта» к витрине — тоже обычная прокрутка (верх листа проектов между ними).
+  assert.equal(keyStop(stops, sheets, experience + 200, 1, VH), undefined);
+  // Внутри листа проектов — по-прежнему от покоя к покою и к индексу.
+  assert.equal(keyStop(stops, sheets, projects + 10, 1, VH), rests[0]);
+  assert.equal(keyStop(stops, sheets, rests[0]!, 1, VH), rests[1]);
+  assert.equal(keyStop(stops, sheets, rests[2]!, 1, VH), index);
+  assert.equal(keyStop(stops, sheets, index, -1, VH), rests[2]);
+  // PageUp с первой витрины вверх не уводит через верх листа.
+  assert.equal(keyStop(stops, sheets, rests[0]!, -1, VH), undefined);
+  // Ни один шаг PageDown (обычный шаг ≈ 0,875 экрана) от «Образования» не минует лист 3.
+  let y = education;
+  let sawExperience = false;
+  while (y < rests[0]!) {
+    const stop = keyStop(stops, sheets, y, 1, VH);
+    const nextY = stop ?? y + Math.round(0.875 * VH);
+    if (nextY + VH > experience && y < projects) sawExperience = true;
+    assert.ok(!(y < experience && nextY > projects), 'лист «Опыт» пролетели');
+    y = nextY;
+  }
+  assert.ok(sawExperience);
 });
 
 function page(vh: number, chapterH: number): Block[] {

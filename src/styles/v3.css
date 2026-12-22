@@ -125,6 +125,12 @@ caption {
   outline: 2px solid var(--signal);
   outline-offset: 2px;
 }
+/* Лист, в который перенесён фокус после перехода по якорю (src/motion/smooth.ts), —
+   не элемент управления: без рамки. Иначе её нижний край оставался красной линией
+   под спецификацией проектов во всю ширину рамки (QA-9). */
+[tabindex='-1']:focus {
+  outline: none;
+}
 .visually-hidden {
   position: absolute !important;
   width: 1px;
@@ -296,6 +302,27 @@ html[data-theme='dark'] .stage__env {
   border: var(--ink-line);
   box-shadow: 0 0 0 100vmax var(--paper);
   pointer-events: none;
+}
+/* QA-9 П3-9: неподвижные слои — каждый на своём слое композитора. Иначе без GPU
+   (облачный браузер, слабые ноутбуки) они рисуются вместе с прокручиваемым документом,
+   и во время плавной прокрутки (Lenis и штатная Home/PageDown) кадр собирался со
+   сдвигом на шаг прокрутки за кадр: рамка, шапка и высотомер уезжали на 50–80 px.
+   Все четыре — прямые дети body, предков с transform нет; меню «Ещё» — в верхнем
+   слое (popover), will-change на шапке его не задевает. */
+.stage,
+.sheet-frame,
+.head,
+.altimeter {
+  will-change: transform;
+}
+/* Базовые правила Lenis (lenis/dist/lenis.css, без lenis-stopped — stop() не вызываем):
+   окно документа с data-lenis-prevent прокручивается само. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis [data-lenis-prevent] {
+  overscroll-behavior: contain;
 }
 
 /* ---------- контент ---------- */

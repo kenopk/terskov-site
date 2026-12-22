@@ -152,3 +152,31 @@ export function chapterLabelsOn(o: {
 export function chapterPosterShown(o: { scene: 'webgl' | 'static'; failed: boolean }): boolean {
   return o.scene !== 'webgl' || o.failed;
 }
+
+/**
+ * Высотомер (QA-8 П2-1): засечки листов стоят равномерно (доля i / n, последний
+ * отрезок — под подпись «Контакты»), маркер идёт кусочно-линейно: между началом
+ * листа i и листа i + 1 — по отрезку между их засечками. `tops` — начала листов
+ * в координатах прокрутки, `max` — предельная прокрутка. Дальше последнего
+ * начала (или конца страницы) маркер стоит на засечке последнего листа.
+ */
+export const altimeterTickAt = (i: number, count: number): number =>
+  count > 0 ? Math.min(1, Math.max(0, i / count)) : 0;
+
+export function altimeterMarkAt(scrollY: number, tops: readonly number[], max: number): number {
+  const n = tops.length;
+  if (n === 0) return 0;
+  const knots = tops.map((t) => Math.min(Math.max(0, t), max));
+  // Последний лист обычно не доезжает до верха окна: конец страницы = его засечка.
+  for (let i = 1; i < n; i++) knots[i] = Math.max(knots[i] as number, knots[i - 1] as number);
+  if (scrollY <= (knots[0] as number)) return altimeterTickAt(0, n);
+  for (let i = 0; i < n - 1; i++) {
+    const a = knots[i] as number;
+    const b = knots[i + 1] as number;
+    if (scrollY < b) {
+      const f = b > a ? (scrollY - a) / (b - a) : 1;
+      return altimeterTickAt(i, n) + f * (altimeterTickAt(i + 1, n) - altimeterTickAt(i, n));
+    }
+  }
+  return altimeterTickAt(n - 1, n);
+}

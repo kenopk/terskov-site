@@ -124,3 +124,18 @@ test('витрина v7: метки узлов — после проявлени
   assert.equal(chapterLabelsOn({ ...base, frameProject: 'b', visual: null }), false);
   assert.equal(chapterLabelsOn({ ...base, visual: null }), true, 'сцена без события v11');
 });
+
+test('высотомер (QA-8 П2-1): засечки через 1/n, маркер кусочно по листам', async () => {
+  const { altimeterMarkAt, altimeterTickAt } = await import('../../src/ui/page-math.ts');
+  assert.deepEqual([0, 1, 2, 3, 4].map((i) => altimeterTickAt(i, 5)), [0, 0.2, 0.4, 0.6, 0.8]);
+  // Листы 1–3 короткие, пет-проекты длинные, контакты не доезжают до верха окна.
+  const tops = [0, 900, 2400, 4000, 16500];
+  const max = 16000;
+  assert.equal(altimeterMarkAt(0, tops, max), 0);
+  assert.equal(altimeterMarkAt(450, tops, max), 0.1);
+  assert.equal(altimeterMarkAt(2400, tops, max), 0.4);
+  assert.ok(Math.abs(altimeterMarkAt(10000, tops, max) - 0.7) < 1e-9);
+  assert.equal(altimeterMarkAt(max, tops, max), 0.8);
+  assert.equal(altimeterMarkAt(max + 50, tops, max), 0.8);
+  assert.equal(altimeterMarkAt(0, [], max), 0);
+});

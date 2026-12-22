@@ -2,6 +2,7 @@ import { html, raw, type SafeHtml } from '../html';
 import { fmt, ta, tx, type Ctx } from '../context';
 import { media, pageHrefs } from '../layout';
 import type { Project } from '../../content/load';
+import type { I18nText } from '../../content/schema';
 import type { ShowcaseProject } from '../../scene-api';
 
 /**
@@ -131,10 +132,29 @@ function chapter(ctx: Ctx, p: Project, i: number, total: number): SafeHtml {
             </tr>
           </tbody>
         </table>
-        <p class="view-table__caption draft">${tx(ctx, fmt(P.caption, { n: i + 1, total }))}</p>
+        <p class="view-table__caption draft">
+          ${caption(ctx, fmt(P.caption, { n: i + 1, total }))}
+        </p>
       </div>
     </div>
   </article>`;
+}
+
+/**
+ * Подпись главы «Проект N из M. Модель поворачивается при прокрутке»: вторая фраза —
+ * отдельно (view-table__turn), её не видно при статичном рендере (QA-8 П3-6).
+ */
+function caption(ctx: Ctx, pair: I18nText): SafeHtml {
+  const cut = (s: string): [string, string] => {
+    const k = s.indexOf('. ');
+    return k < 0 ? [s, ''] : [s.slice(0, k + 1), s.slice(k + 2)];
+  };
+  const [ru0, ru1] = cut(pair.ru);
+  const [en0, en1] = cut(pair.en);
+  if (!ru1 && !en1) return tx(ctx, pair);
+  return html`${tx(ctx, { ru: ru0, en: en0 })}<span class="view-table__turn">
+      ${tx(ctx, { ru: ru1, en: en1 })}</span
+    >`;
 }
 
 /** Главы подряд. */

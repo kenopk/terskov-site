@@ -23,6 +23,12 @@ export function initHeader(): void {
   let current = -1;
 
   const pick = (): number => {
+    // Конец страницы: последний лист (подвал «Контакты») короче половины окна и
+    // до середины не доезжает — включаем его по достижении низа (QA-8 П3-2).
+    const doc = document.documentElement;
+    if (window.scrollY > 0 && window.scrollY >= doc.scrollHeight - window.innerHeight - 4) {
+      return sheets.length - 1;
+    }
     const mid = window.innerHeight / 2;
     let idx = 0;
     for (let i = 0; i < sheets.length; i++) {

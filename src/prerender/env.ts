@@ -20,6 +20,8 @@ import {
   type SkyTheme,
 } from '../scene/environment/presets.ts';
 import type { Content } from '../content/load';
+import { theme as themeTokens } from '../../design-tokens.json';
+import { skyGradient, themedSkyStops } from '../lib/theme-sky.ts';
 
 export interface EnvFrame {
   preset: string;
@@ -31,6 +33,13 @@ export interface EnvFrame {
 }
 
 const cache = new WeakMap<Content, EnvFrame | null>();
+
+/** Цвета текста темы, который стоит прямо на небе (имя, роль, подсказка, выноски). */
+const inksOf = (t: 'light' | 'dark') => [
+  themeTokens[t].ink.value,
+  themeTokens[t]['ink-muted'].value,
+  themeTokens[t].signal.value,
+];
 
 const frameOf = (def: PresetDef, theme: SkyTheme) =>
   fallbackCss(def, atmosphereAt(sectionAtmospheres(def, ['hero'], false, theme), 0));
@@ -44,10 +53,16 @@ export function envFrame(content: Content): EnvFrame | null {
   if (def) {
     const light = frameOf(def, 'light');
     const dark = frameOf(def, 'dark');
+    // QA-8 П1-1: кадр дня не темнее theme.sky.light, ночи — не светлее theme.sky.dark
+    // (текст листа тёмный днём и светлый ночью, имя стоит прямо на небе).
     const vars = {
       ...light.vars,
-      '--env-bg-light': light.vars['--env-bg'] ?? '',
-      '--env-bg-dark': dark.vars['--env-bg'] ?? '',
+      '--env-bg-light': skyGradient(
+        themedSkyStops(light.stops, themeTokens.sky.light, 'light', inksOf('light')),
+      ),
+      '--env-bg-dark': skyGradient(
+        themedSkyStops(dark.stops, themeTokens.sky.dark, 'dark', inksOf('dark')),
+      ),
     };
     const style = Object.entries(vars)
       .map(([k, v]) => `${k}: ${v}`)

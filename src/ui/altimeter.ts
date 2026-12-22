@@ -10,6 +10,7 @@
  * Числа высоты — те же, что у сцены (presets.ts → пререндер, envFrame().altitudes).
  */
 import { SHEET_EVENT, type SheetChange } from './header';
+import { altimeterMarkAt, altimeterTickAt } from './page-math';
 
 export function initAltimeter(): void {
   const root = document.querySelector<HTMLElement>('[data-altimeter]');
@@ -21,24 +22,27 @@ export function initAltimeter(): void {
     return id ? document.getElementById(id) : null;
   });
 
+  // QA-8 П2-1: засечки равномерно (по доле документа листы 1–3 слипались вверху —
+  // пет-проекты занимают большую часть страницы), маркер — кусочно по листам.
+  ticks.forEach((t, i) => t.style.setProperty('--at', altimeterTickAt(i, ticks.length).toFixed(4)));
   let max = 1;
+  let tops: number[] = [];
   const layout = () => {
     const doc = document.documentElement;
     max = Math.max(1, doc.scrollHeight - window.innerHeight);
     const sy = window.scrollY;
-    ticks.forEach((t, i) => {
-      const el = targets[i];
-      if (!el) return;
-      const top = el.getBoundingClientRect().top + sy;
-      const at = Math.min(1, Math.max(0, top / max));
-      t.style.setProperty('--at', at.toFixed(4));
-    });
+    // Лист «начался», когда его верх дошёл до шапки (scroll-padding-top, как у якорей).
+    const pad = parseFloat(getComputedStyle(doc).scrollPaddingTop) || 0;
+    tops = targets.map((el, i) =>
+      el ? el.getBoundingClientRect().top + sy - pad : (tops[i - 1] ?? 0),
+    );
+    last = '';
     move();
   };
 
   let last = '';
   const move = () => {
-    const p = Math.min(1, Math.max(0, window.scrollY / max)).toFixed(4);
+    const p = altimeterMarkAt(window.scrollY, tops, max).toFixed(4);
     if (p === last) return;
     last = p;
     mark.style.setProperty('--at', p);

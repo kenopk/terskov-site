@@ -20,6 +20,7 @@ import type { CalloutsController } from '../ui/callouts';
 import type { ShowcaseController } from '../ui/showcase';
 import { RELAYOUT_EVENT } from '../ui/resize-anchor';
 import { onTheme } from '../ui/theme';
+import { skyGradient, themedSkyStops } from './theme-sky';
 
 /* Модуль сцены ищется через glob: пока файла нет, сборка не падает. */
 const sceneModules = import.meta.glob<SceneModule>('../scene/index.ts');
@@ -68,9 +69,19 @@ async function applyCssEnv(preset: string): Promise<void> {
   const html = document.documentElement;
   const css = applyEnvFallback(html, rawEnv, 'hero', preset);
   // v3: кадр неба для обеих тем — один и тот же (другой пресет — только для показов).
+  // QA-8 П1-1: каждой теме — свой предел яркости (theme.sky → --sky-light / --sky-dark).
   if (css) {
-    html.style.setProperty('--env-bg-light', css.vars['--env-bg'] ?? '');
-    html.style.setProperty('--env-bg-dark', css.vars['--env-bg'] ?? '');
+    const cs = getComputedStyle(html);
+    const limit = (name: string, dflt: string) => cs.getPropertyValue(name).trim() || dflt;
+    // Цвета текста текущей темы (переменные другой темы здесь не видны) — только предел.
+    html.style.setProperty(
+      '--env-bg-light',
+      skyGradient(themedSkyStops(css.stops, limit('--sky-light', '#C9D3DD'), 'light')),
+    );
+    html.style.setProperty(
+      '--env-bg-dark',
+      skyGradient(themedSkyStops(css.stops, limit('--sky-dark', '#0B1A2C'), 'dark')),
+    );
   }
 }
 

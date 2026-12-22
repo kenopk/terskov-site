@@ -169,6 +169,8 @@ caption {
 /* [УТОЧНИТЬ] — красный карандаш; текст в скобках виден всегда (не только цвет). */
 .tbd {
   color: var(--signal);
+  /* «[УТОЧНИТЬ]» не рвётся посреди слова в ячейках с overflow-wrap: anywhere (QA-8 П3-3). */
+  overflow-wrap: normal;
 }
 .link,
 .cell__u {
@@ -250,7 +252,8 @@ html[data-motion='soft'] .when-full {
   position: absolute;
   inset: 0;
   z-index: 0;
-  background: var(--env-bg-light, var(--sky-light));
+  /* Без кадра пресета (404): предел дня чуть светлее — [УТОЧНИТЬ] красным ≥ 4,5:1 (QA-8 П1-1). */
+  background: var(--env-bg-light, color-mix(in srgb, var(--sky-light) 80%, #fff));
 }
 html[data-theme='dark'] .stage__env {
   background: var(--env-bg-dark, var(--sky-dark));
@@ -309,6 +312,13 @@ html[data-theme='dark'] .stage__env {
 }
 .sheet > :not(.sheet__head, .about, .leaders, .chapters) {
   margin-inline: var(--pad);
+}
+/* Таблица прямо в листе: width 100 % плюс поле слева упирала её в правую рамку
+   (QA-8 П2-3) — ширина за вычетом полей с обеих сторон. До 1023 px полей нет. */
+@media (min-width: 1024px) {
+  .sheet > .table {
+    width: calc(100% - 2 * var(--pad));
+  }
 }
 /* Строка заголовка листа — бумага во всю ширину рамки. */
 .sheet__head {
@@ -397,6 +407,8 @@ html[data-theme='dark'] .stage__env {
 }
 .table .col-pos {
   width: 56px;
+  padding-inline: 4px;
+  overflow-wrap: normal;
   text-align: center;
 }
 .table td.col-pos {
@@ -451,6 +463,12 @@ html[data-theme='dark'] .stage__env {
 .cell--more,
 .cell--sheets {
   border-right: 0;
+}
+/* Подпись или значение длиннее графы не залезает в соседнюю (QA-8 П2-2). */
+@media (min-width: 1024px) {
+  .cell {
+    overflow: hidden;
+  }
 }
 a.cell:active,
 button.cell:active {
@@ -534,8 +552,8 @@ button.cell:active {
 @media (min-width: 1024px) {
   .head {
     grid-template-columns:
-      minmax(120px, 232px) minmax(200px, 250px) minmax(96px, 128px) minmax(100px, 120px)
-      minmax(0, 1fr) minmax(76px, 92px) minmax(92px, 104px) minmax(60px, 72px) 56px 64px;
+      minmax(120px, 232px) minmax(200px, 250px) minmax(96px, 128px) minmax(116px, 136px)
+      minmax(0, 1fr) minmax(76px, 92px) minmax(92px, 104px) minmax(96px, 108px) 56px 64px;
   }
   .cell {
     padding: 0 var(--s-3);
@@ -554,10 +572,21 @@ button.cell:active {
   .cell--section {
     display: none;
   }
+  /* QA-8 П2-2: графы по самой длинной подписи EN/RU («Language», «Движение», «PDF, RU / EN»),
+     поля графы 8 px — ничего не обрезается и не наезжает на соседнюю графу. */
   .head {
     grid-template-columns:
-      minmax(110px, 150px) minmax(196px, 230px) 100px 104px minmax(76px, 92px)
-      minmax(92px, 104px) minmax(60px, 72px) 52px 60px;
+      minmax(104px, 150px) minmax(176px, 230px) minmax(76px, 100px) 112px 84px
+      88px 92px 52px 64px;
+  }
+  .cell {
+    padding: 0 var(--s-2);
+  }
+  .cell--sheet {
+    padding: 0 6px;
+  }
+  .cell--name {
+    font-size: 1rem;
   }
 }
 /* Значения в графах темы и движения не перескакивают по ширине. */
@@ -670,12 +699,16 @@ button.cell:active {
     height: 44px;
     text-decoration: none;
   }
+  /* QA-8 П2-1: высота и название — двумя столбцами (длина подписи = длине названия),
+     засечки через 1/5 высоты: подпись листа не доходит до следующей даже на 768 px. */
   .altimeter__text {
     position: absolute;
     top: 30px;
-    left: 4px;
+    left: 2px;
     display: flex;
-    gap: 12px;
+    flex-direction: column;
+    gap: 0;
+    line-height: 16px;
     color: var(--ink-muted);
     font-family: var(--font-draft);
     font-size: var(--t-draft-label-size);
@@ -737,6 +770,12 @@ button.cell:active {
 .facts {
   max-width: 380px;
 }
+/* До 1023 px таблица фактов — на всю ширину рамки (макет §6, QA-8 П3-8). */
+@media (max-width: 1023px) {
+  .facts {
+    max-width: none;
+  }
+}
 .facts th {
   width: 150px;
 }
@@ -768,7 +807,7 @@ html[data-scene='webgl'] .sheet--about:not(.is-arrived) .specs {
   opacity: 0;
 }
 .specs__table .col-pos {
-  width: 44px;
+  width: 48px;
 }
 .specs__value .draft {
   font-size: 0.9375rem;
@@ -1066,10 +1105,16 @@ html[data-scene='webgl'] .sheet--about:not(.is-arrived) .specs {
     height: 218px;
     padding: 14px;
   }
+  /* QA-8 П2-5: строка под названием — место для «Открыть» (при наведении/фокусе),
+     чтобы оно не печаталось поверх второй строки названия. */
   .album__caption {
     flex-direction: row;
     align-items: flex-end;
-    min-height: 60px;
+    min-height: 84px;
+    padding-bottom: 30px;
+  }
+  .album__open {
+    bottom: 7px;
   }
   .album__meta {
     flex-shrink: 0;
@@ -1262,7 +1307,7 @@ html.has-dialog {
     padding: 40px;
   }
   .viewer__top {
-    grid-template-columns: 130px minmax(0, 1fr) minmax(140px, 250px) minmax(120px, 190px) 80px 110px;
+    grid-template-columns: 130px minmax(0, 1fr) minmax(140px, 250px) minmax(120px, 190px) 120px 110px;
   }
   .vcell {
     min-height: 52px;
@@ -1475,6 +1520,12 @@ html.has-dialog {
     top: -3px;
     left: 18px;
     transform: translateY(-100%);
+  }
+  /* Год — под засечкой, смена должности — над: «2026» и «март 2026» стоят рядом
+     и не накладываются (QA-8 П3-4). */
+  .chain__tick--year .chain__tick-label {
+    top: 3px;
+    transform: none;
   }
   .chain__dim {
     top: calc(var(--y0) + var(--hh) * (1 - var(--b)));
@@ -1719,16 +1770,20 @@ html.has-dialog {
     transparent 22px 26px
   );
 }
+/* QA-8 П2-4: картинка в сетке с height: 100 % росла по своей высоте 800 px и вылезала
+   из рамки вида под подпись. Теперь — абсолютно в поле вида над подписью «Статичный
+   рендер…» (подпись ~34 px, запас на перенос). */
 .chapter__posters {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 24px;
+  inset: 0 0 40px;
+  overflow: hidden;
 }
 .chapter__poster {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 24px;
+  width: calc(100% - 48px);
+  height: calc(100% - 48px);
+  max-width: none;
   object-fit: contain;
 }
 .view__fallback {
@@ -1812,6 +1867,13 @@ html[data-scene='webgl'] .chapter:not(.is-fallback) .view__fallback {
   margin-top: var(--s-3);
   color: var(--ink-muted);
   font-size: var(--t-draft-label-size);
+}
+/* «Модель поворачивается при прокрутке» — только когда модель живая (QA-8 П3-6). */
+.view-table__turn {
+  display: none;
+}
+html[data-scene='webgl'] .chapter:not(.is-fallback) .view-table__turn {
+  display: inline;
 }
 @media (max-width: 1023px) {
   .view-table .table th {

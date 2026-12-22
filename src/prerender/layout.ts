@@ -377,7 +377,7 @@ function altimeter(ctx: Ctx): SafeHtml | null {
     <ol class="altimeter__list" role="list">
       ${SHEETS.map(
         (s, i) =>
-          html`<li class="altimeter__tick" style="--at: ${(i / (SHEETS.length - 1)).toFixed(3)}">
+          html`<li class="altimeter__tick" style="--at: ${(i / SHEETS.length).toFixed(3)}">
             <a
               class="altimeter__link"
               href="#${s.id}"

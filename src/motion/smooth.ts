@@ -39,7 +39,13 @@ export function stopSmooth(): void {
  * главы, где модели ещё нет и висел бы постер (QA-3 П2-2).
  */
 export function scrollToTarget(target: HTMLElement, onDone?: () => void): void {
-  const top = target.getBoundingClientRect().top + restOffset(target);
+  // Явная прокрутка (Lenis и window.scrollTo с top) scroll-padding-top не учитывает:
+  // заголовок листа уходил под шапку (QA-8 П3-1). Главе — точка покоя, без поля.
+  const rest = restOffset(target);
+  const pad = rest
+    ? 0
+    : parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  const top = target.getBoundingClientRect().top + rest - pad;
   if (!lenis || motion.reduced) {
     window.scrollTo({ top: window.scrollY + top, behavior: motion.reduced ? 'auto' : 'smooth' });
     onDone?.();
